@@ -8,6 +8,7 @@ import type { OpOutput } from '@shared/services';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
+import { LuzBanner } from '@/components/Luz';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
 import { GoalBar, RateBars, RingsChart, TrendChart, type Ring } from '@/components/charts';
@@ -96,7 +97,7 @@ function Panel({ title, meta, action, children, className, pad = true }: { title
 const linkCls = 'inline-flex shrink-0 items-center gap-1 text-[13px] text-accent hover:underline';
 
 export function Dashboard() {
-  const { isAdmin, user } = useApp();
+  const { isAdmin, user, version } = useApp();
   const L = useLookups();
   const nav = useNavigate();
   const [month, setMonth] = useState<string | undefined>(undefined);
@@ -165,6 +166,11 @@ export function Dashboard() {
           {k.openTasks > 0 && <span className="num absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">{k.openTasks}</span>}
         </Link>
       </div>
+
+      {version === 'luz' && (
+        <LuzBanner title={live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')} no estúdio.` : 'Hoje o estúdio descansa.'}
+          lines={live.slice(0, 3).map((s) => `${s.startTime} ${L.modName(s.modalityId)}`)} />
+      )}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">

@@ -4,13 +4,14 @@ import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
   RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone,
 } from 'lucide-react';
-import { useApp, type Theme } from '@/lib/app';
+import { useApp, type Theme, type Version } from '@/lib/app';
 import { demo } from '@/lib/demo';
 import { useMutation, useOp } from '@/lib/hooks';
 import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui';
 import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { PasswordForm } from './PasswordForm';
+import { SidebarPhoto } from './Luz';
 
 export const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
   {
@@ -245,7 +246,7 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { isAdmin } = useApp();
+  const { isAdmin, version } = useApp();
   return (
     <nav aria-label="Navegação principal" className="flex h-full flex-col gap-5 px-3 py-5">
       <div className="space-y-4">
@@ -279,6 +280,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </div>
+      {version === 'luz' && <SidebarPhoto />}
       <UserMenu />
     </nav>
   );
@@ -313,6 +315,45 @@ const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
   { value: 'lima-escuro', label: 'Escuro', swatch: ['#0B0C0D', '#F2F3EE', '#C6F35E'] },
 ];
 
+/** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida. */
+export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
+  { value: 'viva', label: 'Lima Viva', hint: 'Verde-lima e tinta', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
+  { value: 'luz', label: 'Luz', hint: 'Tons quentes e fotos', swatch: ['#FAF6F0', '#261E19', '#E6A27A'] },
+];
+/** Seletor compacto de versão, no cabeçalho. */
+export function VersionSwitch({ className }: { className?: string }) {
+  const { version, setVersion } = useApp();
+  return (
+    <div role="radiogroup" aria-label="Versão do design" className={cx('inline-flex items-center gap-0.5 rounded-full bg-raised p-0.5', className)}>
+      {VERSIONS.map((v) => (
+        <button key={v.value} role="radio" aria-checked={version === v.value} title={v.hint} onClick={() => setVersion(v.value)}
+          className={cx('flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors', version === v.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
+          <span className="size-2 rounded-full" style={{ background: v.swatch[2] }} aria-hidden />{v.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+function VersionOptions({ onPick }: { onPick?: () => void }) {
+  const { version, setVersion } = useApp();
+  return (
+    <>
+      <div className="my-1 h-px bg-line/70" />
+      <p className="px-3 pb-1 pt-2 text-xs text-muted">Versão do design</p>
+      {VERSIONS.map((v) => (
+        <button key={v.value} role="menuitemradio" aria-checked={version === v.value} onClick={() => { setVersion(v.value); onPick?.(); }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
+          <span className="flex shrink-0 overflow-hidden rounded-full border border-line" aria-hidden>
+            {v.swatch.map((c) => <span key={c} className="h-4 w-2.5" style={{ background: c }} />)}
+          </span>
+          <span className="flex-1"><span className="block text-ink">{v.label}</span><span className="block text-xs text-muted">{v.hint}</span></span>
+          {version === v.value && <Check className="size-4 text-accent" aria-hidden />}
+        </button>
+      ))}
+    </>
+  );
+}
+
 /** Escolha do tema: Lima (claro) ou Lima escuro. */
 export function ThemeToggle() {
   const { theme, setTheme } = useApp();
@@ -344,6 +385,7 @@ export function ThemeToggle() {
               {theme === t.value && <Check className="size-4 text-accent" aria-hidden />}
             </button>
           ))}
+          <VersionOptions onPick={() => setOpen(false)} />
         </div>
       )}
     </div>
@@ -437,6 +479,7 @@ export function Layout() {
           ) : (
             <Badge className="hidden py-1 md:inline-flex">Equipa</Badge>
           )}
+          <VersionSwitch className="hidden md:inline-flex" />
           <ThemeToggle />
         </header>
         <main className="mx-auto w-full max-w-[1320px] px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">

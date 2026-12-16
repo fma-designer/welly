@@ -7,6 +7,8 @@ import { invalidate } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
+/** Versões de design: «viva» (Lima Viva, verde-lima e tinta) e «luz» (tons quentes e fotos de saúde e bem-estar). */
+export type Version = 'viva' | 'luz';
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -24,6 +26,8 @@ interface AppState {
   switchStudio: (id: string) => void;
   replaceUser: (u: PublicStaff) => void;
   changePassword: (current: string, next: string) => Promise<void>;
+  version: Version;
+  setVersion: (v: Version) => void;
 }
 
 /** Usa o estúdio lembrado neste browser se a pessoa lhe tiver acesso; senão o primeiro dela. */
@@ -48,11 +52,27 @@ function readTheme(): Theme {
   } catch { return 'lima'; }
 }
 
+/** ?v=luz ou ?v=viva no endereço tem prioridade (e fica guardado); senão a última escolha neste browser. */
+function readVersion(): Version {
+  const ok = (v: string | null): v is Version => v === 'viva' || v === 'luz';
+  try {
+    const q = new URLSearchParams(window.location.search).get('v');
+    if (ok(q)) { localStorage.setItem('welly-version', q); return q; }
+    const stored = localStorage.getItem('welly-version');
+    if (ok(stored)) return stored;
+  } catch { /* sem armazenamento */ }
+  return import.meta.env.VITE_DEFAULT_VERSION === 'luz' ? 'luz' : 'viva';
+}
+
+/** Versão atual sem rebentar fora do AppProvider. */
+export const useVersion = (): Version => useContext(Ctx)?.version ?? 'viva';
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<PublicStaff | null>(null);
   const [mode, setMode] = useState<Mode>('server');
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [version, setVersion] = useState<Version>(readVersion);
   const [studioId, setStudioId] = useState<string | null>(null);
 
   // Sempre que muda a pessoa, confirma o estúdio ativo antes de qualquer pedido.
@@ -65,15 +85,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
-  // Uma só versão de design, a Lima Viva: a base da Lima (.theme-lima) com a sua pele por cima (.theme-viva).
+  // As duas versões partem da Lima Viva (.theme-lima .theme-viva); a Luz acrescenta a sua pele (.theme-luz).
   useEffect(() => {
     const root = document.documentElement;
     const dark = theme === 'lima-escuro';
     root.classList.add('theme-lima', 'theme-viva');
+    root.classList.toggle('theme-luz', version === 'luz');
     root.classList.toggle('dark', dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B0C0D' : '#FFFFFF');
-    try { localStorage.setItem('welly-theme-v3', theme); localStorage.removeItem('welly-version'); } catch { /* ignore */ }
-  }, [theme]);
+    const color = version === 'luz' ? (dark ? '#181411' : '#FAF6F0') : (dark ? '#0B0C0D' : '#FFFFFF');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+    try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', version); } catch { /* ignore */ }
+  }, [theme, version]);
 
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
   useEffect(() => {
@@ -159,7 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     ready, user: active, mode, isAdmin: active?.role === 'admin', theme,
-    setTheme,
+    setTheme, version, setVersion,
     signInServer, signInDemo, switchDemoUser: signInDemo, resetDemo, signOut,
     studioId, switchStudio, replaceUser, changePassword,
   };

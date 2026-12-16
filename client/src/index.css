@@ -1,4 +1,6 @@
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/fraunces/wght-italic.css';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -231,6 +233,63 @@
   /* Listas de verificação e confirmações: o visto num círculo verde-lima com o traço a tinta. */
   .check-lime { color: rgb(14 15 17); }
   .check-lime circle { fill: rgb(var(--lime)); stroke: rgb(var(--lime)); }
+  /* ── «Luz» ─────────────────────────────────────────────────────────────────────────────────────
+     Segunda versão, para quem trabalha com saúde e bem-estar: parte da Lima Viva (mesma estrutura e movimento)
+     e troca o verde-lima por um pêssego-argila, o branco por um creme quente e a tinta por um castanho-café.
+     Os títulos passam a uma serifada editorial (Fraunces) e as fotos entram na landing e na app. */
+  .theme-lima.theme-viva.theme-luz {
+    --bg: 250 246 240;
+    --surface: 255 252 247;
+    --panel: 243 237 228;
+    --raised: 233 225 213;
+    --line: 226 217 204;
+    --ink: 38 30 25;
+    --muted: 118 104 93;
+    --accent: 232 162 122;
+    --accent-ink: 38 30 25;
+    --accent-soft: 248 228 214;
+    --lime: 232 162 122;
+    --chart: 38 30 25;
+    --goal-revenue: 232 162 122;
+    --goal-clients: 176 160 144;
+    --goal-occupancy: 38 30 25;
+    --goal-active: 150 134 120;
+    --ok: 74 112 64;
+    --danger: 190 52 44;
+    --clay: 168 84 50;
+    --avatar-bg: 52 40 33;
+  }
+  .dark.theme-lima.theme-viva.theme-luz {
+    --bg: 24 20 17;
+    --surface: 34 29 25;
+    --panel: 34 29 25;
+    --raised: 47 40 35;
+    --line: 58 50 44;
+    --ink: 244 236 226;
+    --muted: 172 158 145;
+    --accent-soft: 70 48 36;
+    --chart: 232 162 122;
+    --goal-clients: 128 114 102;
+    --goal-occupancy: 244 236 226;
+    --dot-ring: 24 20 17;
+    --clay: 236 170 130;
+  }
+  .theme-luz .font-serif, .theme-luz h1, .theme-luz .luz-serif { font-family: 'Fraunces Variable', ui-serif, Georgia, serif; font-optical-sizing: auto; font-variation-settings: 'SOFT' 60, 'WONK' 0; }
+  .theme-luz h1 { font-weight: 380; letter-spacing: -0.02em; }
+  .theme-luz section[aria-label="Metas do mês"] p.text-\[36px\] { font-family: 'Fraunces Variable', ui-serif, serif; font-weight: 340; letter-spacing: -0.03em; }
+  /* O bloco tinta passa a café, o bloco lima a pêssego. */
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(52 40 33); color: #F4ECE2; }
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(244 236 226 / 0.65); }
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(38 30 25); }
+  .theme-luz section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(38 30 25) !important; }
+  .dark.theme-luz section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 38 30 25; --muted: 90 70 58; color: rgb(38 30 25); }
+  .theme-luz .viva-pill { background: rgb(var(--ink)); }
+  .theme-luz ::selection { background: rgb(var(--lime) / 0.5); }
+  .luz-photo { position: relative; overflow: hidden; background: rgb(var(--raised)); }
+  .luz-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
@@ -302,3 +361,6 @@
 @keyframes ring-grow { from { stroke-dashoffset: var(--ring-len); } to { stroke-dashoffset: 0; } }
 .ring-grow { animation: ring-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) { .ring-grow { animation: none; } }
+
+/* Luz: os fundos «tinta» fixos (etiquetas, botões da landing) passam a café. */
+.theme-luz .bg-\[\#0E0F11\], .theme-luz .bg-ink.text-lime { background-color: rgb(52 40 33); }

@@ -102,7 +102,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
   return (
-    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-medium', s)} style={{ background: '#0E0F11', color: '#D0FF71' }} aria-hidden>
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-medium', s)} style={{ background: 'rgb(var(--avatar-bg, 14 15 17))', color: 'rgb(var(--lime))' }} aria-hidden>
       {initials(name)}
     </span>
   );

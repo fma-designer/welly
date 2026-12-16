@@ -20,7 +20,7 @@ const EASE = 'power3.out';
 /** No fim de cada entrada o elemento volta ao CSS (sem transform inline): nada fica desalinhado a meio. */
 const CLEAR = 'transform,transformOrigin,opacity,visibility,translate,rotate,scale';
 
-const PLANS: Array<{ name: string; price: number; pitch: string; features: string[]; featured?: boolean }> = [
+export const PLANS: Array<{ name: string; price: number; pitch: string; features: string[]; featured?: boolean }> = [
   {
     name: 'Essencial', price: 29, pitch: 'Para espaços a começar, com uma equipa pequena.',
     features: ['1 espaço', 'Até 3 pessoas na equipa', 'Agenda com aulas e sessões semanais', 'Presenças e alertas de faltas', 'Clientes com consentimentos RGPD'],
@@ -35,7 +35,7 @@ const PLANS: Array<{ name: string; price: number; pitch: string; features: strin
   },
 ];
 
-const AREAS: Array<{ name: string; text: string }> = [
+export const AREAS: Array<{ name: string; text: string }> = [
   { name: 'Pilates e Reformer', text: 'Turmas pequenas com a lotação certa, lista de espera agrupada por procura e os lugares que vão ficar livres à vista.' },
   { name: 'Yoga e meditação', text: 'Aulas por nível, alunos avulsos registados na hora e packs de aulas na faturação.' },
   { name: 'Fisioterapia e reabilitação', text: 'Sessões individuais todas as semanas, notas de saúde só para administradores e consentimento próprio para dados de saúde.' },
@@ -45,7 +45,7 @@ const AREAS: Array<{ name: string; text: string }> = [
 ];
 
 /** As seis funcionalidades que não têm cartão próprio na grelha (o mês e as presenças têm). */
-const MORE: Array<{ title: string; text: string }> = [
+export const MORE: Array<{ title: string; text: string }> = [
   { title: 'Agenda que se escreve sozinha', text: 'Crias as aulas e sessões uma vez por semana. Cancelamentos e substituições ficam só no dia em causa.' },
   { title: 'A vaga certa, à primeira', text: 'Vagas por dia e período, choques de horário, lista de espera e os lugares que ficam livres quando alguém sai.' },
   { title: 'Faturação sem folhas de cálculo', text: 'Faturas numeradas com descontos na mensalidade, pagamentos por MB WAY, Multibanco ou cartão e recibos internos.' },
@@ -54,7 +54,7 @@ const MORE: Array<{ title: string; text: string }> = [
   { title: 'Dados de saúde protegidos', text: 'Notas de saúde só para administradores, exportação e anonimização RGPD num clique.' },
 ];
 
-const FAQ: Array<{ q: string; a: string }> = [
+export const FAQ: Array<{ q: string; a: string }> = [
   { q: 'Preciso de instalar alguma coisa?', a: 'Não. O Welly funciona no browser, no computador ao balcão e no telemóvel.' },
   { q: 'Serve para fisioterapia ou terapias individuais?', a: 'Sim, para a agenda, os clientes, os pagamentos e as notas de saúde, que só os administradores veem. Cada cliente com sessão fixa ocupa um horário semanal só seu. O Welly não substitui um software clínico com relatórios ou faturação a seguradoras.' },
   { q: 'Posso experimentar antes de decidir?', a: 'Sim. A demonstração abre com dados de exemplo de dois estúdios e não precisa de conta.' },
@@ -62,7 +62,7 @@ const FAQ: Array<{ q: string; a: string }> = [
   { q: 'As faturas são certificadas pela AT?', a: 'Ainda não. Hoje o Welly emite faturas e recibos internos; a ligação a um programa de faturação certificado está em preparação.' },
 ];
 
-const SAMPLE_RINGS: Ring[] = [
+export const SAMPLE_RINGS: Ring[] = [
   { key: 'a', label: 'Assiduidade', value: 0.86, target: 1, color: '--goal-revenue', display: '43 de 50 inscritos vieram', targetDisplay: '' },
   { key: 'c', label: 'Cobrança', value: 0.92, target: 1, color: '--goal-clients', display: '240 € por receber', targetDisplay: '' },
   { key: 'r', label: 'Retenção', value: 0.81, target: 1, color: '--goal-occupancy', display: '34 de 42 voltaram este mês', targetDisplay: '' },

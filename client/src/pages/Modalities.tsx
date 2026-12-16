@@ -4,6 +4,7 @@ import { Armchair, CalendarDays, Hourglass } from 'lucide-react';
 import { Pencil, Plus, Shapes, Trash2 } from 'lucide-react';
 import type { Modality } from '@shared/types';
 import { useApp } from '@/lib/app';
+import { Photo, modalityPhoto } from '@/components/Luz';
 import { useMutation, useOp } from '@/lib/hooks';
 import { eur, pct } from '@/lib/format';
 import { Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Textarea } from '@/components/ui';
@@ -45,7 +46,7 @@ function ModalityForm({ m, onClose }: { m?: Modality; onClose: () => void }) {
 }
 
 export function Modalities() {
-  const { isAdmin } = useApp();
+  const { isAdmin, version } = useApp();
   const { data, error, loading, reload } = useOp('modalities.list');
   const { run } = useMutation();
   const toast = useToast();
@@ -72,7 +73,9 @@ export function Modalities() {
           {data.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
               <div className="flex min-w-[240px] flex-1 items-start gap-3">
-                <span className="mt-1.5"><Dot color={m.color} /></span>
+                {version === 'luz'
+                  ? <Photo k={modalityPhoto(m.name)} decorative className="size-16 shrink-0 rounded-2xl" />
+                  : <span className="mt-1.5"><Dot color={m.color} /></span>}
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium">{m.name}<Badge>{m.level}</Badge></p>
                   <p className="mt-0.5 max-w-prose text-sm text-muted">{m.description}</p>
