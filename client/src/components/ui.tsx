@@ -82,15 +82,20 @@ export function Checkbox({ checked, onChange, label, description, disabled }: { 
 }
 
 type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger';
+/**
+ * Etiquetas de estado na paleta da Lima Viva: o verde-lima para o que está bem (ativo, paga), a tinta para o que
+ * é novo (experimental), um neutro quente com um ponto âmbar para o que espera por alguém (pendente), e o vermelho
+ * só para problemas. O texto é sempre tinta ou lima, por isso o contraste fica bom nos dois modos.
+ */
 const TONES: Record<Tone, string> = {
   neutral: 'bg-raised text-muted',
-  accent: 'bg-accent/15 text-accent',
-  ok: 'bg-ok-soft text-ok',
-  warn: 'bg-warn-soft text-warn',
+  accent: 'bg-[#0E0F11] text-lime dark:bg-raised dark:ring-1 dark:ring-inset dark:ring-lime/45',
+  ok: 'bg-lime text-[#0E0F11]',
+  warn: 'bg-raised text-ink before:size-1.5 before:shrink-0 before:rounded-full before:bg-[#E08A1E] before:content-[\'\']',
   danger: 'bg-danger-soft text-danger',
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
+  return <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
 }
 
 /** Iniciais num círculo: fundo preto e letras verde-lima em toda a app (clientes, equipa, presenças, utilizadores). */

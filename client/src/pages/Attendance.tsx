@@ -15,7 +15,7 @@ import { SessionRow } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
 
 const OPTIONS: Array<{ value: AttendanceStatus; label: string; icon: React.ReactNode; on: string }> = [
-  { value: 'presente', label: 'Presente', icon: <Check className="size-3.5" />, on: 'bg-ok-soft text-ok border-[rgb(var(--ok)/0.45)]' },
+  { value: 'presente', label: 'Presente', icon: <Check className="size-3.5" />, on: 'bg-lime text-[#0E0F11] border-transparent' },
   { value: 'falta', label: 'Falta', icon: <X className="size-3.5" />, on: 'bg-danger-soft text-danger border-[rgb(var(--danger)/0.45)]' },
   { value: 'justificada', label: 'Justificada', icon: <Clock className="size-3.5" />, on: 'bg-raised text-ink border-muted/50' },
 ];

@@ -237,7 +237,7 @@ export function Dashboard() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <p className="text-[34px] font-semibold leading-none tracking-tight text-ink">{eur0(g.actual.revenue)}</p>
                 {revDelta != null && (
-                  <span className={cx('num rounded-full px-2.5 py-1 text-xs font-medium', revDelta >= 0 ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger')}>
+                  <span className={cx('num rounded-full px-2.5 py-1 text-xs font-medium', revDelta >= 0 ? 'bg-lime text-[#0E0F11]' : 'bg-danger-soft text-danger')}>
                     {revDelta >= 0 ? '+' : '−'}{Math.abs(Math.round(revDelta * 100))}%
                   </span>
                 )}
