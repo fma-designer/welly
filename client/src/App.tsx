@@ -5,9 +5,11 @@ import { ConfirmProvider } from '@/components/confirm';
 import { AppProvider, useApp } from '@/lib/app';
 import { ToastProvider } from '@/components/toast';
 import { Layout } from '@/components/Layout';
+import { LayoutV2 } from '@/components/LayoutV2';
 import { Spinner } from '@/components/ui';
 import { Login } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
+import { DashboardV2 } from '@/pages/DashboardV2';
 import { Clients } from '@/pages/Clients';
 import { ClientDetail } from '@/pages/ClientDetail';
 import { Teachers } from '@/pages/Teachers';
@@ -36,7 +38,7 @@ function DemoEntry() {
 }
 
 function Routed() {
-  const { ready, user, mode } = useApp();
+  const { ready, user, mode, version } = useApp();
   const { pathname } = useLocation();
   // A landing page e a entrada na demo são públicas: não dependem de sessão.
   if (pathname.startsWith('/site')) return <Landing />;
@@ -46,8 +48,9 @@ function Routed() {
   if (mode === 'server' && user.mustChangePassword) return <SetPassword />;
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
+      {/* Duas versões de design com as mesmas páginas: a moldura e a visão geral mudam; o resto adapta-se aos tokens. */}
+      <Route element={version === 2 ? <LayoutV2 /> : <Layout />}>
+        <Route index element={version === 2 ? <DashboardV2 /> : <Dashboard />} />
         <Route path="clientes" element={<Clients />} />
         <Route path="clientes/:id" element={<ClientDetail />} />
         <Route path="acompanhamento" element={<FollowUp />} />

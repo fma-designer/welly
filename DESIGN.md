@@ -75,3 +75,18 @@ Página pública de venda (`client/src/pages/Landing.tsx`), sempre no tema Lima.
   - Rodapé preto com a marca em grande.
 - **Botões:** são todos verde-lima com texto preto. «Experimentar a demo» leva a `/demo`, que entra no Modo Demo.
 - **Limitação:** não há checkout nem pagamento; os planos ainda não limitam funcionalidades na app.
+
+## Versão 2 · «Pinho» (dezembro de 2026)
+
+Segunda versão de design, ao lado da Lima, com as mesmas páginas e ferramentas (pedido do utilizador: poder alternar e escolher mais tarde). A Lima não mudou.
+
+- **Trocar de versão:** seletor «Lima / Pinho» na barra de topo da versão 2, secção «Versão do design» no menu de tema da versão 1, ou `?v=1` / `?v=2` no endereço. A escolha fica guardada em `welly-version`. Claro/escuro continua em `welly-theme-v3` e vale para as duas.
+- **Direção:** o próprio estúdio (paredes de cal, madeira do reformer, linho). Carácter: calmo, exato, um pouco quente.
+- **Cores (`.theme-v2`):** fundo pedra `#F3F1EC`, painéis brancos com linha fina e sem sombra, texto `#1A1D1B`, acento verde-pinho `#24473A` (botões, seleção, gráficos), carvalho `#B08155` só como segunda cor. Escuro: `#111312` com acento sálvia `#A9CDB8`.
+- **Letra:** Instrument Sans na interface; Newsreader (serifa) em títulos de página e números grandes.
+- **Forma:** cantos 8/10/14 px, botões retangulares, filtros num só controlo segmentado, etiquetas com contorno fino.
+- **Moldura (`LayoutV2.tsx`):** barra lateral branca e densa com marcador de pinho no item ativo; barra de topo com caminho (grupo / página), estado demo em texto, troca de versão e tema; paleta de comandos «Ir para…» (⌘K, Ctrl+K ou /); no telemóvel, separadores colados ao fundo com «Mais».
+- **Visão geral (`DashboardV2.tsx`):** o mês num só painel de quatro colunas; o dia como uma régua de horas com as aulas e a hora atual; faturação e «Saúde do mês» lado a lado; ocupação, tarefas e atividade em linha do tempo.
+- **Assinatura:** a «régua» (`Ruler`), progresso desenhado como uma escala de marcas, como as molas do reformer.
+- **Resto das páginas:** usam os mesmos ficheiros; mudam pelos tokens e pelas variantes v2 dos componentes base (`ui.tsx`, `SummaryCards.tsx`).
+- A landing page (`/site`) continua igual nas duas versões.

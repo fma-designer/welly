@@ -1,4 +1,7 @@
 @import '@fontsource-variable/figtree';
+/* Versão 2 (Pinho): Instrument Sans na interface e Newsreader nos títulos e números grandes. */
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/newsreader/opsz.css';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -146,6 +149,90 @@
   .dark.theme-lima .progress-fill { background: rgb(var(--lime)) !important; }
   /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
   .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
+
+  /* ── Versão 2 · «Pinho» ─────────────────────────────────────────────────────────────────────────
+     Direção: o próprio estúdio. Paredes de cal, madeira clara do reformer, linho, luz da manhã.
+     Carácter: calmo, exato, um pouco quente. Neutros de pedra (quase cinzentos), um só acento verde-pinho
+     para ações e seleção, carvalho como segunda cor só nos gráficos. Cantos mais retos (6/10/14 px),
+     linhas finas em vez de sombras, títulos e números grandes em serifa. Assinatura: a «régua»,
+     progresso desenhado como uma escala com marcas, como a escala das molas do reformer. */
+  .theme-v2 {
+    --font-sans: 'Instrument Sans Variable';
+    --font-display: 'Newsreader Variable';
+    --r-xl: 0.5rem;
+    --r-2xl: 0.625rem;
+    --r-3xl: 0.875rem;
+    --bg: 243 241 236;
+    --surface: 255 255 255;
+    --panel: 255 255 255;
+    --raised: 236 233 226;
+    --line: 223 220 212;
+    --ink: 26 29 27;
+    --muted: 104 108 102;
+    --accent: 36 71 58;
+    --accent-ink: 248 247 242;
+    --accent-soft: 223 233 226;
+    --lime: 36 71 58;
+    --chart: 36 71 58;
+    --oak: 176 129 85;
+    --inverse: 26 29 27;
+    --inverse-ink: 248 247 242;
+    --goal-revenue: 36 71 58;
+    --goal-clients: 176 129 85;
+    --goal-occupancy: 120 148 134;
+    --goal-active: 104 108 102;
+    --tile-ink: 26 29 27;
+    --dot-ring: 255 255 255;
+    --ok: 36 120 74;
+    --warn: 164 108 20;
+    --danger: 184 50 48;
+    color-scheme: light;
+  }
+  .dark.theme-v2 {
+    --bg: 17 19 18;
+    --surface: 25 28 26;
+    --panel: 25 28 26;
+    --raised: 34 38 35;
+    --line: 44 49 46;
+    --ink: 234 235 229;
+    --muted: 152 158 150;
+    --accent: 169 205 184;
+    --accent-ink: 17 19 18;
+    --accent-soft: 35 52 44;
+    --lime: 169 205 184;
+    --chart: 169 205 184;
+    --oak: 206 162 118;
+    --inverse: 234 235 229;
+    --inverse-ink: 17 19 18;
+    --goal-revenue: 169 205 184;
+    --goal-clients: 206 162 118;
+    --goal-occupancy: 110 140 126;
+    --goal-active: 152 158 150;
+    --tile-ink: 234 235 229;
+    --dot-ring: 25 28 26;
+    --ok: 120 200 150;
+    --warn: 226 176 92;
+    --danger: 240 120 110;
+    color-scheme: dark;
+  }
+  .theme-v2 body, body.theme-v2 { background-image: none; font-feature-settings: 'kern'; }
+  /* Painéis: brancos com linha fina, sem sombra. A profundidade vem do degrau entre a pedra e o branco. */
+  .theme-v2 .panel { background: rgb(var(--surface)); border-color: rgb(var(--line)); box-shadow: none; }
+  .theme-v2 .shadow-soft { box-shadow: none; }
+  .theme-v2 .shadow-pop { box-shadow: 0 1px 0 rgb(var(--line)), 0 18px 40px -20px rgb(20 24 22 / 0.28); }
+  /* Blocos de resumo e metas: superfícies brancas; o destaque é uma linha de pinho no topo, não um bloco de cor. */
+  .theme-v2 .goal-tile { background: rgb(var(--surface)); border: 1px solid rgb(var(--line)); box-shadow: inset 0 2px 0 rgb(var(--accent)); }
+  .theme-v2 .goal-icon { color: rgb(var(--muted)); }
+  .theme-v2 .goal-bar { background: rgb(var(--accent)); }
+  /* Barras de progresso: finas e retas, em pinho. */
+  .theme-v2 .progress-fill { border-radius: 1px; }
+  .theme-v2 .text-accent { color: rgb(var(--accent)); }
+  /* Títulos de página e números grandes em serifa. */
+  .theme-v2 .font-display { font-family: var(--font-display), ui-serif, Georgia, serif; font-optical-sizing: auto; }
+  .theme-v2 h1 { font-family: var(--font-display), ui-serif, Georgia, serif; font-weight: 400; letter-spacing: -0.02em; }
+  .theme-v2 .field { border-radius: var(--r-xl); }
+  .theme-v2 ::selection { background: rgb(var(--accent) / 0.18); }
+  .theme-v2 :focus-visible { outline-color: rgb(var(--accent)); }
 
   html { -webkit-tap-highlight-color: transparent; }
   body {
