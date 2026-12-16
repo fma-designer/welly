@@ -17,7 +17,7 @@ import { NAV, StudioSwitcher, UserMenu, VERSIONS } from './Layout';
  */
 
 /** Uma linha sobre cada página, para os menus. */
-const BLURB: Record<string, string> = {
+export const BLURB: Record<string, string> = {
   '/': 'O mês e o dia num olhar',
   '/agenda': 'Aulas da semana e séries semanais',
   '/vagas': 'Lugares livres por aula',
@@ -54,13 +54,13 @@ export function WordmarkV2({ className }: { className?: string }) {
   );
 }
 
-function useNavGroups() {
+export function useNavGroups() {
   const { isAdmin } = useApp();
   return useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.adminOnly || isAdmin) })), [isAdmin]);
 }
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-function CommandPalette({ onClose }: { onClose: () => void }) {
+export function CommandPalette({ onClose }: { onClose: () => void }) {
   const groups = useNavGroups();
   const { theme, setTheme, setVersion } = useApp();
   const nav = useNavigate();
@@ -128,7 +128,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   );
 }
 
-function VersionSwitch({ className = 'hidden xl:inline-flex' }: { className?: string }) {
+export function VersionSwitch({ className = 'hidden xl:inline-flex' }: { className?: string }) {
   const { version, setVersion } = useApp();
   return (
     <div role="radiogroup" aria-label="Versão do design" className={cx('items-center gap-0.5 rounded-full border border-ink/15 p-0.5', className)}>
@@ -136,7 +136,7 @@ function VersionSwitch({ className = 'hidden xl:inline-flex' }: { className?: st
         <button key={v.value} role="radio" aria-checked={version === v.value} onClick={() => setVersion(v.value)} title={v.hint}
           className={cx('flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors',
             version === v.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
-          <span className="size-2 rounded-full" style={{ background: v.value === 2 ? '#9B8A3E' : '#D0FF71' }} aria-hidden />
+          <span className="size-2 rounded-full" style={{ background: v.swatch[2] }} aria-hidden />
           {v.label}
         </button>
       ))}
@@ -221,8 +221,8 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
         <button onClick={() => nav('/presencas')} className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-medium text-bg transition-colors hover:bg-ink/85">
           <CalendarCheck2 className="size-4" aria-hidden />Registar presenças
         </button>
-        <div className="flex items-center justify-between gap-2">
-          <VersionSwitch className="inline-flex" />
+        <div className="flex items-center gap-1">
+          <VersionSwitch className="flex min-w-0 flex-1 [&>button]:flex-1 [&>button]:justify-center [&>button]:px-1.5" />
           <IconButton label={theme === 'lima' ? 'Tema escuro' : 'Tema claro'} onClick={() => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima')}>
             {theme === 'lima' ? <Moon className="size-[18px]" /> : <Sun className="size-[18px]" />}
           </IconButton>

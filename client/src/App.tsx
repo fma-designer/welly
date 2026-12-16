@@ -6,10 +6,12 @@ import { AppProvider, useApp } from '@/lib/app';
 import { ToastProvider } from '@/components/toast';
 import { Layout } from '@/components/Layout';
 import { LayoutV2 } from '@/components/LayoutV2';
+import { LayoutV3 } from '@/components/LayoutV3';
 import { Spinner } from '@/components/ui';
 import { Login } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
 import { DashboardV2 } from '@/pages/DashboardV2';
+import { DashboardV3 } from '@/pages/DashboardV3';
 import { Clients } from '@/pages/Clients';
 import { ClientDetail } from '@/pages/ClientDetail';
 import { Teachers } from '@/pages/Teachers';
@@ -49,8 +51,8 @@ function Routed() {
   return (
     <Routes>
       {/* Duas versões de design com as mesmas páginas: a moldura e a visão geral mudam; o resto adapta-se aos tokens. */}
-      <Route element={version === 2 ? <LayoutV2 /> : <Layout />}>
-        <Route index element={version === 2 ? <DashboardV2 /> : <Dashboard />} />
+      <Route element={version === 3 ? <LayoutV3 /> : version === 2 ? <LayoutV2 /> : <Layout />}>
+        <Route index element={version === 3 ? <DashboardV3 /> : version === 2 ? <DashboardV2 /> : <Dashboard />} />
         <Route path="clientes" element={<Clients />} />
         <Route path="clientes/:id" element={<ClientDetail />} />
         <Route path="acompanhamento" element={<FollowUp />} />

@@ -14,6 +14,13 @@ const VARIANTS_V2: Record<Variant, string> = {
   ghost: 'text-muted hover:bg-raised hover:text-ink',
   danger: 'border border-danger/60 text-danger hover:bg-danger hover:text-white',
 };
+/** Versão 3 (Mola): botões de controlo (raio de 8 px); a principal é bordeaux, a secundária branca com fio. */
+const VARIANTS_V3: Record<Variant, string> = {
+  primary: 'bg-accent text-accent-ink hover:bg-accent/90',
+  secondary: 'border border-line bg-surface text-ink hover:border-ink/30',
+  ghost: 'text-muted hover:bg-raised hover:text-ink',
+  danger: 'border border-danger/40 bg-surface text-danger hover:bg-danger hover:text-white',
+};
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent/90 shadow-[0_8px_20px_-8px_rgb(var(--accent)/0.6)]',
   secondary: 'border border-line bg-surface text-ink hover:bg-raised',
@@ -23,15 +30,15 @@ const VARIANTS: Record<Variant, string> = {
 
 export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode }>(
   function Button({ variant = 'secondary', size = 'md', loading, icon, className, children, disabled, ...rest }, ref) {
-    const v2 = useVersion() === 2;
-    if (v2) return (
+    const ver = useVersion();
+    if (ver >= 2) return (
       <button
         ref={ref}
         disabled={disabled || loading}
         className={cx(
           'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
           size === 'sm' ? 'h-9 px-4 text-[13.5px]' : 'h-11 px-5 text-[15px]',
-          VARIANTS_V2[variant],
+          ver === 3 ? VARIANTS_V3[variant] : VARIANTS_V2[variant],
           className,
         )}
         {...rest}
@@ -60,7 +67,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
 );
 
 export function IconButton({ label, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  const v2 = useVersion() === 2;
+  const v2 = useVersion() >= 2;
   return (
     <button
       aria-label={label}
@@ -124,7 +131,7 @@ const TONES_V2: Record<Tone, string> = {
   danger: 'bg-danger-soft text-danger',
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  if (useVersion() === 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
+  if (useVersion() >= 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
   return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
 }
 
@@ -132,7 +139,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
   // Versão 2: iniciais a tinta sobre a sálvia da parede.
-  if (useVersion() === 2) return (
+  if (useVersion() >= 2) return (
     <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full bg-[rgb(var(--sand))] font-semibold text-ink', s)} aria-hidden>
       {initials(name)}
     </span>
@@ -178,7 +185,7 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   // Versão 2: título grande de peso médio, descrição em texto corrido e ações em pílula.
-  if (useVersion() === 2) return (
+  if (useVersion() >= 2) return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-2">
       <div className="min-w-0">
         <h1 className="text-[44px] text-ink sm:text-[60px]">{title}<span className="text-[rgb(var(--periwinkle))]">.</span></h1>
@@ -200,7 +207,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: ReactNode }>; label: string }) {
   // Versão 2: um só controlo segmentado; a opção escolhida é uma superfície branca elevada dentro da calha.
-  if (useVersion() === 2) return (
+  if (useVersion() >= 2) return (
     <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto p-0.5">
       {options.map((o) => (
         <button
@@ -241,7 +248,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** Diálogo modal acessível: foco preso, Esc fecha, devolve o foco ao fechar. */
 export function Modal({ open, onClose, title, description, children, footer, wide }: { open: boolean; onClose: () => void; title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const v2 = useVersion() === 2;
+  const v2 = useVersion() >= 2;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;

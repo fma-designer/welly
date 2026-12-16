@@ -8,7 +8,7 @@ import { invalidate } from './hooks';
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
 /** Versões de design que convivem na app: 1 = Lima (original), 2 = Pinho (nova). As funcionalidades são as mesmas. */
-export type Version = 1 | 2;
+export type Version = 1 | 2 | 3;
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -56,11 +56,12 @@ function readTheme(): Theme {
 function readVersion(): Version {
   try {
     const q = new URLSearchParams(window.location.search).get('v');
-    if (q === '1' || q === '2') { localStorage.setItem('welly-version', q); return Number(q) as Version; }
+    if (q === '1' || q === '2' || q === '3') { localStorage.setItem('welly-version', q); return Number(q) as Version; }
     const stored = localStorage.getItem('welly-version');
-    if (stored === '1' || stored === '2') return Number(stored) as Version;
+    if (stored === '1' || stored === '2' || stored === '3') return Number(stored) as Version;
   } catch { /* sem armazenamento: usa a versão por omissão */ }
-  return import.meta.env.VITE_DEFAULT_VERSION === '2' ? 2 : 1;
+  const d = import.meta.env.VITE_DEFAULT_VERSION;
+  return d === '3' ? 3 : d === '2' ? 2 : 1;
 }
 
 /** Versão atual sem rebentar fora do AppProvider (os componentes base também a usam). */
@@ -91,7 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     root.classList.toggle('dark', dark);
     root.classList.toggle('theme-lima', version === 1);
     root.classList.toggle('theme-v2', version === 2);
-    const color = version === 2 ? (dark ? '#121A15' : '#DFE2D3') : (dark ? '#0A0B0C' : '#FFFFFF');
+    root.classList.toggle('theme-v3', version === 3);
+    const color = version === 3 ? (dark ? '#121419' : '#F4F5F7') : version === 2 ? (dark ? '#121A15' : '#DFE2D3') : (dark ? '#0A0B0C' : '#FFFFFF');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', String(version)); } catch { /* ignore */ }
   }, [theme, version]);
