@@ -4,7 +4,7 @@ import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
   RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone,
 } from 'lucide-react';
-import { useApp, type Theme, type Version } from '@/lib/app';
+import { useApp, type Theme } from '@/lib/app';
 import { demo } from '@/lib/demo';
 import { useMutation, useOp } from '@/lib/hooks';
 import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui';
@@ -309,36 +309,9 @@ function BottomNav() {
 }
 
 const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
-  { value: 'lima', label: 'Lima', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
-  { value: 'lima-escuro', label: 'Lima escuro', swatch: ['#0A0B0C', '#F0F1EC', '#D0FF71'] },
+  { value: 'lima', label: 'Claro', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
+  { value: 'lima-escuro', label: 'Escuro', swatch: ['#0B0C0D', '#F2F3EE', '#C6F35E'] },
 ];
-
-/** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida mais tarde. */
-export const VERSIONS: Array<{ value: Version; label: string; short?: string; hint: string; swatch: string[] }> = [
-  { value: 1, label: 'Lima', hint: 'Versão original', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
-  { value: 2, label: 'Sálvia', hint: 'Versão 2', swatch: ['#DFE2D3', '#1E3227', '#9B8A3E'] },
-  { value: 3, label: 'Mola', hint: 'Versão 3', swatch: ['#F4F5F7', '#161A22', '#8C2F3E'] },
-  { value: 4, label: 'Lima Viva', short: 'Viva', hint: 'Versão 4', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
-];
-export function VersionOptions({ onPick }: { onPick?: () => void }) {
-  const { version, setVersion } = useApp();
-  return (
-    <>
-      <div className="my-1 h-px bg-line/70" />
-      <p className="px-3 pb-1 pt-2 text-xs text-muted">Versão do design</p>
-      {VERSIONS.map((v) => (
-        <button key={v.value} role="menuitemradio" aria-checked={version === v.value} onClick={() => { setVersion(v.value); onPick?.(); }}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
-          <span className="flex shrink-0 overflow-hidden rounded-full border border-line" aria-hidden>
-            {v.swatch.map((c) => <span key={c} className="h-4 w-2.5" style={{ background: c }} />)}
-          </span>
-          <span className="flex-1"><span className="block text-ink">{v.label}</span><span className="block text-xs text-muted">{v.hint}</span></span>
-          {version === v.value && <Check className="size-4 text-accent" aria-hidden />}
-        </button>
-      ))}
-    </>
-  );
-}
 
 /** Escolha do tema: Lima (claro) ou Lima escuro. */
 export function ThemeToggle() {
@@ -371,7 +344,6 @@ export function ThemeToggle() {
               {theme === t.value && <Check className="size-4 text-accent" aria-hidden />}
             </button>
           ))}
-          <VersionOptions onPick={() => setOpen(false)} />
         </div>
       )}
     </div>

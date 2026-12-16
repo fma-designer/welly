@@ -1,6 +1,4 @@
 @import '@fontsource-variable/figtree';
-@import '@fontsource-variable/outfit';
-@import '@fontsource-variable/instrument-sans';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -149,199 +147,12 @@
   /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
   .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
 
-  /* ── Versão 2 · «Sálvia» ────────────────────────────────────────────────────────────────────────
-     Tirada do design «Halora» do MotionSites (dezembro de 2026): uma parede verde-sálvia ao sol, tinta
-     verde-floresta, um dourado-oliva para os destaques e o cobre do anel como terceira cor. Cartões de
-     vidro sálvia com um fio de contorno e sem sombras; números grandes numa geométrica leve (Outfit 300);
-     texto em Figtree. Os nomes antigos das variáveis (--periwinkle, --tomato, --sand) ficam, com as cores novas. */
-  .theme-v2 {
-    --font-sans: 'Figtree Variable';
-    --font-display: 'Outfit Variable';
-    --r-xl: 0.875rem;
-    --r-2xl: 1.25rem;
-    --r-3xl: 1.25rem;
-    --bg: 223 226 211;
-    --surface: 236 238 228;
-    --panel: 236 238 228;
-    --raised: 210 214 194;
-    --line: 194 200 184;
-    --ink: 30 50 39;
-    --muted: 74 92 80;
-    --accent: 30 50 39;
-    --accent-ink: 236 238 228;
-    --accent-soft: 210 214 194;
-    --lime: 155 138 62;
-    --chart: 155 138 62;
-    --periwinkle: 155 138 62;
-    --tomato: 178 112 82;
-    --sand: 203 207 184;
-    --moss: 62 86 70;
-    --inverse: 30 50 39;
-    --inverse-ink: 236 238 228;
-    --goal-revenue: 155 138 62;
-    --goal-clients: 178 112 82;
-    --goal-occupancy: 30 50 39;
-    --goal-active: 74 92 80;
-    --tile-ink: 30 50 39;
-    --dot-ring: 236 238 228;
-    --ok: 46 112 70;
-    --warn: 150 110 20;
-    --danger: 176 58 46;
-    color-scheme: light;
-  }
-  .dark.theme-v2 {
-    --bg: 18 26 21;
-    --surface: 26 37 30;
-    --panel: 26 37 30;
-    --raised: 36 49 40;
-    --line: 48 60 51;
-    --ink: 228 232 216;
-    --muted: 160 170 150;
-    --accent: 228 232 216;
-    --accent-ink: 18 26 21;
-    --accent-soft: 36 49 40;
-    --periwinkle: 196 178 98;
-    --lime: 196 178 98;
-    --chart: 196 178 98;
-    --tomato: 212 146 112;
-    --sand: 58 72 60;
-    --inverse: 228 232 216;
-    --inverse-ink: 18 26 21;
-    --goal-revenue: 196 178 98;
-    --goal-clients: 212 146 112;
-    --goal-occupancy: 228 232 216;
-    --tile-ink: 228 232 216;
-    --dot-ring: 26 37 30;
-    --ok: 130 200 150;
-    --warn: 226 190 100;
-    --danger: 240 130 112;
-    color-scheme: dark;
-  }
-  .theme-v2 body, body.theme-v2 { background-image: none; font-feature-settings: 'ss01'; }
-  .theme-v2 .panel { background: rgb(var(--surface) / 0.72); border: 1px solid rgb(var(--line)); box-shadow: none; }
-  .theme-v2 .shadow-soft { box-shadow: none; }
-  .theme-v2 .shadow-pop { box-shadow: 0 0 0 1px rgb(var(--line)), 0 24px 48px -28px rgb(20 34 26 / 0.4); }
-  .theme-v2 .goal-tile { background: rgb(var(--raised)); }
-  .theme-v2 .goal-icon { color: rgb(var(--ink)); }
-  .theme-v2 .goal-bar { background: rgb(var(--ink)); }
-  .theme-v2 .progress-fill { background: rgb(var(--periwinkle)) !important; }
-  .theme-v2 .text-accent { color: rgb(var(--ink)); }
-  /* Números e títulos de cartão: a geométrica leve. Título da página: Figtree de peso médio, apertado. */
-  .theme-v2 .font-display { font-family: var(--font-display), ui-sans-serif, sans-serif; font-weight: 300; letter-spacing: -0.02em; }
-  .theme-v2 h1 { font-weight: 500; letter-spacing: -0.035em; line-height: 1.02; }
-  .theme-v2 .field { border-radius: 0.875rem; background: rgb(var(--surface)); border-color: rgb(var(--line)); }
-  .theme-v2 .field:focus { border-color: rgb(var(--ink) / 0.6); --tw-ring-color: rgb(var(--ink) / 0.12); }
-  .theme-v2 :focus-visible { outline-color: rgb(var(--ink)); }
-  .theme-v2 ::selection { background: rgb(var(--periwinkle) / 0.35); }
-  /* Vidro sálvia: os cartões das métricas sobre a fotografia, como no Halora. */
-  .glass-sage { background: rgb(218 222 204 / 0.58); border: 1px solid rgb(30 50 39 / 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
-  .glass-panel { background: rgb(var(--surface) / 0.88); border: 1px solid rgb(var(--line)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
-  .pill-moss { background: rgb(62 86 70 / 0.52); color: #EEF0E5; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-
-  /* ── Versão 3 · «Mola» ──────────────────────────────────────────────────────────────────────────
-     Feita com os skills de design do projeto (Frontend Design, Impeccable em modo Operate, Emil Kowalski,
-     No AI Design Slop). Parte do material de um estúdio de Pilates: o alumínio das calhas do reformer (fundo
-     frio), o estofo escuro (tinta) e o couro bordeaux de algumas marquesas (acento, só para ações, seleção e
-     estado). Uma família só (Instrument Sans), escala fixa, raios pequenos com hierarquia, painéis brancos com
-     um fio de contorno e uma segunda camada neutra para a barra lateral. Sem maiúsculas em etiquetas, sem
-     coreografia ao abrir: o movimento só responde a ações (160 ms, ease-out forte). */
-  .theme-v3 {
-    --font-sans: 'Instrument Sans Variable';
-    --r-xl: 0.5rem;
-    --r-2xl: 0.625rem;
-    --r-3xl: 0.875rem;
-    --bg: 244 245 247;
-    --surface: 255 255 255;
-    --panel: 255 255 255;
-    --raised: 236 238 242;
-    --side: 232 234 238;
-    --line: 220 223 229;
-    --ink: 22 26 34;
-    --muted: 91 98 113;
-    --accent: 140 47 62;
-    --accent-ink: 255 255 255;
-    --accent-soft: 246 230 233;
-    --lime: 140 47 62;
-    --chart: 140 47 62;
-    --periwinkle: 140 47 62;
-    --tomato: 140 47 62;
-    --sand: 228 231 236;
-    --inverse: 22 26 34;
-    --inverse-ink: 255 255 255;
-    --goal-revenue: 140 47 62;
-    --goal-clients: 22 26 34;
-    --goal-occupancy: 91 98 113;
-    --goal-active: 150 156 168;
-    --tile-ink: 22 26 34;
-    --dot-ring: 255 255 255;
-    --ok: 28 124 84;
-    --warn: 166 104 10;
-    --danger: 190 40 52;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    color-scheme: light;
-  }
-  .dark.theme-v3 {
-    --bg: 18 20 25;
-    --surface: 26 29 36;
-    --panel: 26 29 36;
-    --raised: 34 38 46;
-    --side: 14 16 20;
-    --line: 42 46 55;
-    --ink: 231 233 238;
-    --muted: 154 161 174;
-    --accent: 228 138 150;
-    --accent-ink: 18 20 25;
-    --accent-soft: 62 34 40;
-    --lime: 228 138 150;
-    --chart: 228 138 150;
-    --periwinkle: 228 138 150;
-    --tomato: 228 138 150;
-    --sand: 42 46 55;
-    --inverse: 231 233 238;
-    --inverse-ink: 18 20 25;
-    --goal-revenue: 228 138 150;
-    --goal-clients: 231 233 238;
-    --goal-occupancy: 154 161 174;
-    --tile-ink: 231 233 238;
-    --dot-ring: 26 29 36;
-    --ok: 110 208 160;
-    --warn: 232 180 90;
-    --danger: 250 120 128;
-    color-scheme: dark;
-  }
-  .theme-v3 body, body.theme-v3 { background-image: none; font-feature-settings: 'tnum' 0; }
-  .theme-v3 .panel { background: rgb(var(--surface)); border: 1px solid rgb(var(--line)); box-shadow: none; border-radius: var(--r-3xl); }
-  .theme-v3 .shadow-soft { box-shadow: none; }
-  .theme-v3 .shadow-pop { box-shadow: 0 1px 0 rgb(var(--line)), 0 12px 32px -12px rgb(16 20 28 / 0.28); }
-  .theme-v3 .goal-tile { background: rgb(var(--raised)); }
-  .theme-v3 .goal-icon { color: rgb(var(--ink)); }
-  .theme-v3 .goal-bar { background: rgb(var(--ink)); }
-  .theme-v3 .progress-fill { background: rgb(var(--ink)) !important; }
-  .dark.theme-v3 .progress-fill { background: rgb(var(--ink) / 0.85) !important; }
-  .theme-v3 .text-accent { color: rgb(var(--accent)); }
-  .theme-v3 [role='meter'].h-2\.5 { height: 6px; }
-  .theme-v3 .font-display.num { font-size: 2rem; }
-  /* Escala fixa e uma família: títulos de página a 28 px, de cartão a 16 px. Os componentes partilhados com a
-     Sálvia trazem tamanhos de montra; aqui voltam à escala de ferramenta. */
-  .theme-v3 h1 { font-size: 1.75rem !important; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
-  .theme-v3 h1 > span:last-child:empty, .theme-v3 h1 .text-\[rgb\(var\(--periwinkle\)\)\] { display: none; }
-  .theme-v3 .font-display { font-family: inherit; font-weight: 600; letter-spacing: -0.015em; }
-  .theme-v3 .uppercase { text-transform: none; letter-spacing: 0; }
-  .theme-v3 .v2-settle, .theme-v3 .v2-drop, .theme-v3 .v2-line > span, .theme-v3 .v2-dot { animation: none; }
-  .theme-v3 .field { border-radius: var(--r-xl); background: rgb(var(--surface)); border-color: rgb(var(--line)); box-shadow: 0 1px 0 rgb(16 20 28 / 0.03); }
-  .theme-v3 .field:focus { border-color: rgb(var(--accent)); --tw-ring-color: rgb(var(--accent) / 0.16); }
-  .theme-v3 :focus-visible { outline-color: rgb(var(--accent)); }
-  .theme-v3 ::selection { background: rgb(var(--accent) / 0.18); }
-  /* Botões e pílulas dos componentes partilhados: raio de controlo (8 px) em vez de pílula. */
-  .theme-v3 button.rounded-full:not([class^="size-"]):not([class*=" size-"]), .theme-v3 a.rounded-full:not([class^="size-"]):not([class*=" size-"]) { border-radius: var(--r-xl); }
-  .theme-v3 .transition-colors, .theme-v3 .transition-\[background-color\2c border-color\2c color\2c transform\] { transition-duration: 160ms; transition-timing-function: var(--ease-out); }
-
-  /* ── Versão 4 · «Lima Viva» ─────────────────────────────────────────────────────────────────────
+  /* ── «Lima Viva» ─────────────────────────────────────────────────────────────────────
      A Lima com os skills de design do projeto: a mesma estrutura, letra (Oldschool Grotesk) e o verde-lima
      como assinatura, mas com hierarquia de cor (um bloco tinta, um bloco lima, os outros neutros, em vez de
      quatro blocos lima iguais), números grandes na Light, painéis num cinzento quente, uma pílula tinta que
-     desliza no menu e movimento com GSAP (components/MotionV4.tsx). Leva as classes .theme-lima e .theme-v4. */
-  .theme-lima.theme-v4 {
+     desliza no menu e movimento com GSAP (components/Motion.tsx). Leva as classes .theme-lima e .theme-viva. */
+  .theme-lima.theme-viva {
     --bg: 255 255 255;
     --surface: 255 255 255;
     --panel: 245 245 242;
@@ -356,7 +167,7 @@
     --goal-revenue: 198 243 94;
     --ok: 34 120 60;
   }
-  .dark.theme-lima.theme-v4 {
+  .dark.theme-lima.theme-viva {
     --bg: 11 12 13;
     --surface: 22 23 25;
     --panel: 22 23 25;
@@ -366,55 +177,55 @@
     --muted: 152 154 158;
     --accent-soft: 44 56 18;
   }
-  .theme-v4 h1 { font-weight: 500; letter-spacing: -0.035em; }
-  .theme-v4 .panel { border-radius: 1.75rem; }
-  .theme-v4 ::selection { background: rgb(var(--lime) / 0.6); }
-  .theme-v4 :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
+  .theme-viva h1 { font-weight: 500; letter-spacing: -0.035em; }
+  .theme-viva .panel { border-radius: 1.75rem; }
+  .theme-viva ::selection { background: rgb(var(--lime) / 0.6); }
+  .theme-viva :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
   /* Blocos do mês: hierarquia em vez de quatro blocos iguais. */
-  .theme-v4 section[aria-label="Metas do mês"] > * { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1); border-radius: 1.75rem; }
-  .theme-v4 section[aria-label="Metas do mês"] > :hover { transform: translateY(-2px); }
-  .theme-v4 section[aria-label="Metas do mês"] > :active { transform: translateY(0) scale(0.99); transition-duration: 120ms; }
-  .theme-v4 section[aria-label="Metas do mês"] .goal-tile, .theme-v4 .goal-tile { background: rgb(var(--panel)); color: rgb(var(--ink)); }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(14 15 17); color: #F2F3EE; }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(242 243 238 / 0.65); }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) { background: rgb(var(--lime)); color: rgb(14 15 17); }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(14 15 17); }
+  .theme-viva section[aria-label="Metas do mês"] > * { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1); border-radius: 1.75rem; }
+  .theme-viva section[aria-label="Metas do mês"] > :hover { transform: translateY(-2px); }
+  .theme-viva section[aria-label="Metas do mês"] > :active { transform: translateY(0) scale(0.99); transition-duration: 120ms; }
+  .theme-viva section[aria-label="Metas do mês"] .goal-tile, .theme-viva .goal-tile { background: rgb(var(--panel)); color: rgb(var(--ink)); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(14 15 17); color: #F2F3EE; }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(242 243 238 / 0.65); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) { background: rgb(var(--lime)); color: rgb(14 15 17); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(14 15 17); }
   /* A Lima escura pinta os blocos de lima com tinta escura; aqui só o bloco da faturação é lima. */
-  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile { --ink: 242 243 238; --muted: 152 154 158; color: rgb(var(--ink)); background: rgb(var(--panel)); }
-  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile:nth-child(1) { background: rgb(var(--raised)); }
-  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
-  .theme-v4 section[aria-label="Metas do mês"] .goal-icon { color: rgb(var(--ink)); }
-  .theme-v4 section[aria-label="Metas do mês"] .goal-icon > svg { width: 22px; height: 22px; stroke-width: 1.6; }
-  .theme-v4 section[aria-label="Metas do mês"] p.text-\[36px\] { font-size: 3.5rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
-  .theme-v4 section[aria-label="Metas do mês"] h2 { font-size: 0.9375rem; opacity: 0.8; }
-  .theme-v4 section[aria-label="Metas do mês"] .goal-bar { background: rgb(var(--ink)) !important; }
-  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(14 15 17) !important; }
-  .theme-v4 section[aria-label="Metas do mês"] [role="meter"] > :first-child { background: rgb(var(--ink) / 0.1); }
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile { --ink: 242 243 238; --muted: 152 154 158; color: rgb(var(--ink)); background: rgb(var(--panel)); }
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile:nth-child(1) { background: rgb(var(--raised)); }
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
+  .theme-viva section[aria-label="Metas do mês"] .goal-icon { color: rgb(var(--ink)); }
+  .theme-viva section[aria-label="Metas do mês"] .goal-icon > svg { width: 22px; height: 22px; stroke-width: 1.6; }
+  .theme-viva section[aria-label="Metas do mês"] p.text-\[36px\] { font-size: 3.5rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  .theme-viva section[aria-label="Metas do mês"] h2 { font-size: 0.9375rem; opacity: 0.8; }
+  .theme-viva section[aria-label="Metas do mês"] .goal-bar { background: rgb(var(--ink)) !important; }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(14 15 17) !important; }
+  .theme-viva section[aria-label="Metas do mês"] [role="meter"] > :first-child { background: rgb(var(--ink) / 0.1); }
   /* Menu lateral: a pílula tinta desliza por trás da entrada ativa (MotionV4); o ícone ativo fica lima. */
-  .theme-v4 .v4-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9999px; background: rgb(var(--ink)); pointer-events: none; visibility: hidden; }
-  .theme-v4 nav[aria-label="Navegação principal"] .overflow-y-auto li { position: relative; z-index: 1; }
-  .theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] { background: transparent; box-shadow: none; color: rgb(var(--bg)); transition: color 200ms ease; }
-  .theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(var(--lime)); }
-  .dark.theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(14 15 17); }
+  .theme-viva .viva-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9999px; background: rgb(var(--ink)); pointer-events: none; visibility: hidden; }
+  .theme-viva nav[aria-label="Navegação principal"] .overflow-y-auto li { position: relative; z-index: 1; }
+  .theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] { background: transparent; box-shadow: none; color: rgb(var(--bg)); transition: color 200ms ease; }
+  .theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(var(--lime)); }
+  .dark.theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(14 15 17); }
   /* Botões em pílula: respondem ao toque (Emil Kowalski: 100–160 ms, nunca a partir de scale 0). */
-  .theme-v4 button.rounded-full, .theme-v4 a.rounded-full { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: 160ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
-  .theme-v4 button.rounded-full:active, .theme-v4 a.rounded-full:active { transform: scale(0.97); }
-  .theme-v4 [role="menu"] { transform-origin: top right; }
+  .theme-viva button.rounded-full, .theme-viva a.rounded-full { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: 160ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  .theme-viva button.rounded-full:active, .theme-viva a.rounded-full:active { transform: scale(0.97); }
+  .theme-viva [role="menu"] { transform-origin: top right; }
 
   /* Landing da Lima Viva: toque, linhas e cartões. */
-  .theme-v4 .v4-press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease; }
-  .theme-v4 .v4-press:active { transform: scale(0.97); }
-  .theme-v4 .v4-row::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: rgb(var(--lime)); transform: scaleY(0); transform-origin: bottom; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .theme-viva .viva-press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease; }
+  .theme-viva .viva-press:active { transform: scale(0.97); }
+  .theme-viva .viva-row::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: rgb(var(--lime)); transform: scaleY(0); transform-origin: bottom; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
   @media (hover: hover) {
-    .theme-v4 .v4-row:hover::before { transform: scaleY(1); }
-    .theme-v4 .v4-row:hover > * { color: rgb(var(--ink)); }
-    .theme-v4 .v4-card { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); }
-    .theme-v4 .v4-card:hover { transform: translateY(-3px); }
+    .theme-viva .viva-row:hover::before { transform: scaleY(1); }
+    .theme-viva .viva-row:hover > * { color: rgb(var(--ink)); }
+    .theme-viva .viva-card { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .theme-viva .viva-card:hover { transform: translateY(-3px); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .theme-v4 .v4-row::before, .theme-v4 .v4-card, .theme-v4 .v4-press { transition: none; }
+    .theme-viva .viva-row::before, .theme-viva .viva-card, .theme-viva .viva-press { transition: none; }
   }
 
   html { -webkit-tap-highlight-color: transparent; }
@@ -463,21 +274,7 @@
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .anim-rise { animation: rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .anim-fade { animation: fade 180ms ease-out both; }
-/* Versão 2: a entrada do Halora. Os cabeçalhos descem, as linhas do título sobem dentro da sua máscara,
-   o resto assenta e os cartões de vidro sobem um a seguir ao outro. O atraso vem de --d. */
-@keyframes v2-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
-@keyframes v2-line { from { transform: translateY(105%); } to { transform: none; } }
-@keyframes v2-settle { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes v2-dot { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
-.v2-drop { animation: v2-drop 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.v2-line { display: block; overflow: hidden; padding-bottom: 0.06em; }
-.v2-line > span { display: block; animation: v2-line 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.v2-settle { animation: v2-settle 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.v2-breathe { transform-origin: 50% 100%; animation: v2-breathe 7s ease-in-out infinite; }
-@keyframes v2-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.012); } }
-.v2-dot { animation: v2-dot 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
 @media (prefers-reduced-motion: reduce) {
-  .v2-drop, .v2-line > span, .v2-settle, .v2-dot, .v2-breathe { animation: none; }
   .anim-rise, .anim-fade, .anim-grow { animation: none; }
   * { transition-duration: 0ms !important; }
 }

@@ -7,8 +7,6 @@ import { invalidate } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
-/** Versões de design que convivem na app: 1 = Lima (original), 2 = Pinho (nova). As funcionalidades são as mesmas. */
-export type Version = 1 | 2 | 3 | 4;
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -16,8 +14,6 @@ interface AppState {
   isAdmin: boolean;
   theme: Theme;
   setTheme: (t: Theme) => void;
-  version: Version;
-  setVersion: (v: Version) => void;
   signInServer: (email: string, password: string) => Promise<void>;
   signInDemo: (userId: string) => void;
   switchDemoUser: (userId: string) => void;
@@ -52,29 +48,11 @@ function readTheme(): Theme {
   } catch { return 'lima'; }
 }
 
-/** Versão de design: ?v=1 ou ?v=2 no endereço tem prioridade (e fica guardada); senão a última escolhida neste browser. */
-function readVersion(): Version {
-  try {
-    const q = new URLSearchParams(window.location.search).get('v');
-    if (q === '1' || q === '2' || q === '3' || q === '4') { localStorage.setItem('welly-version', q); return Number(q) as Version; }
-    const stored = localStorage.getItem('welly-version');
-    if (stored === '1' || stored === '2' || stored === '3' || stored === '4') return Number(stored) as Version;
-  } catch { /* sem armazenamento: usa a versão por omissão */ }
-  const d = import.meta.env.VITE_DEFAULT_VERSION;
-  return d === '4' ? 4 : d === '3' ? 3 : d === '2' ? 2 : 1;
-}
-
-/** Versão atual sem rebentar fora do AppProvider (os componentes base também a usam). */
-export const useVersion = (): Version => useContext(Ctx)?.version ?? 1;
-/** Sálvia e Mola partilham os componentes base de montra; a Lima e a Lima Viva usam os originais. */
-export const useAltBase = (): boolean => { const v = useVersion(); return v === 2 || v === 3; };
-
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<PublicStaff | null>(null);
   const [mode, setMode] = useState<Mode>('server');
   const [theme, setTheme] = useState<Theme>(readTheme);
-  const [version, setVersion] = useState<Version>(readVersion);
   const [studioId, setStudioId] = useState<string | null>(null);
 
   // Sempre que muda a pessoa, confirma o estúdio ativo antes de qualquer pedido.
@@ -87,20 +65,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
-  // O tema (claro/escuro) vale para as duas versões; cada versão tem a sua classe no <html>.
+  // Uma só versão de design, a Lima Viva: a base da Lima (.theme-lima) com a sua pele por cima (.theme-viva).
   useEffect(() => {
     const root = document.documentElement;
     const dark = theme === 'lima-escuro';
+    root.classList.add('theme-lima', 'theme-viva');
     root.classList.toggle('dark', dark);
-    // A versão 4 é a Lima com outra pele e movimento: leva a classe da Lima e a sua.
-    root.classList.toggle('theme-lima', version === 1 || version === 4);
-    root.classList.toggle('theme-v4', version === 4);
-    root.classList.toggle('theme-v2', version === 2);
-    root.classList.toggle('theme-v3', version === 3);
-    const color = version === 4 ? (dark ? '#0B0C0D' : '#FFFFFF') : version === 3 ? (dark ? '#121419' : '#F4F5F7') : version === 2 ? (dark ? '#121A15' : '#DFE2D3') : (dark ? '#0A0B0C' : '#FFFFFF');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
-    try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', String(version)); } catch { /* ignore */ }
-  }, [theme, version]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B0C0D' : '#FFFFFF');
+    try { localStorage.setItem('welly-theme-v3', theme); localStorage.removeItem('welly-version'); } catch { /* ignore */ }
+  }, [theme]);
 
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
   useEffect(() => {
@@ -186,7 +159,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     ready, user: active, mode, isAdmin: active?.role === 'admin', theme,
-    setTheme, version, setVersion,
+    setTheme,
     signInServer, signInDemo, switchDemoUser: signInDemo, resetDemo, signOut,
     studioId, switchStudio, replaceUser, changePassword,
   };

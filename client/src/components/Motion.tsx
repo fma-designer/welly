@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 
 /**
- * Camada de movimento da versão 4 («Lima Viva»). A versão 4 usa a mesma estrutura da Lima (moldura e páginas);
+ * Camada de movimento da «Lima Viva», que usa a estrutura da Lima (moldura e páginas);
  * esta camada só acrescenta movimento, com GSAP, seguindo os skills de animação do projeto (Emil Kowalski, GSAP):
  * - o indicador da página ativa no menu lateral é uma pílula que desliza de uma entrada para a outra;
  * - na visão geral há um só momento orquestrado ao abrir: o título, os quatro blocos do mês em cascata com os
@@ -62,10 +62,10 @@ function useNavIndicator(path: string) {
       const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
       if (!list) continue;
       list.style.position = 'relative';
-      let pill = list.querySelector<HTMLElement>(':scope > .v4-pill');
+      let pill = list.querySelector<HTMLElement>(':scope > .viva-pill');
       if (!pill) {
         pill = document.createElement('span');
-        pill.className = 'v4-pill';
+        pill.className = 'viva-pill';
         pill.setAttribute('aria-hidden', 'true');
         list.prepend(pill);
       }
@@ -83,7 +83,7 @@ function useNavIndicator(path: string) {
   }, [path]);
 }
 
-export function MotionV4() {
+export function Motion() {
   const { pathname } = useLocation();
   useNavIndicator(pathname);
 

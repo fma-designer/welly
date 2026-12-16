@@ -5,14 +5,10 @@ import { ConfirmProvider } from '@/components/confirm';
 import { AppProvider, useApp } from '@/lib/app';
 import { ToastProvider } from '@/components/toast';
 import { Layout } from '@/components/Layout';
-import { LayoutV2 } from '@/components/LayoutV2';
-import { LayoutV3 } from '@/components/LayoutV3';
-import { MotionV4 } from '@/components/MotionV4';
+import { Motion } from '@/components/Motion';
 import { Spinner } from '@/components/ui';
 import { Login } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
-import { DashboardV2 } from '@/pages/DashboardV2';
-import { DashboardV3 } from '@/pages/DashboardV3';
 import { Clients } from '@/pages/Clients';
 import { ClientDetail } from '@/pages/ClientDetail';
 import { Teachers } from '@/pages/Teachers';
@@ -31,7 +27,6 @@ import { Campaigns } from '@/pages/Campaigns';
 import { Tasks } from '@/pages/Tasks';
 import { Chat } from '@/pages/Chat';
 import { Landing } from '@/pages/Landing';
-import { LandingV4 } from '@/pages/LandingV4';
 
 /** /demo: entra no Modo Demo com o perfil da diretora e abre a app (usado pela landing page). */
 function DemoEntry() {
@@ -42,21 +37,20 @@ function DemoEntry() {
 }
 
 function Routed() {
-  const { ready, user, mode, version } = useApp();
+  const { ready, user, mode } = useApp();
   const { pathname } = useLocation();
   // A landing page e a entrada na demo são públicas: não dependem de sessão.
-  if (pathname.startsWith('/site')) return version === 4 ? <LandingV4 /> : <Landing />;
+  if (pathname.startsWith('/site')) return <Landing />;
   if (!ready) return <Spinner label="A preparar o estúdio…" />;
   if (pathname.startsWith('/demo')) return <DemoEntry />;
   if (!user) return <Login />;
   if (mode === 'server' && user.mustChangePassword) return <SetPassword />;
   return (
     <>
-    {version === 4 && <MotionV4 />}
+    <Motion />
     <Routes>
-      {/* Duas versões de design com as mesmas páginas: a moldura e a visão geral mudam; o resto adapta-se aos tokens. */}
-      <Route element={version === 3 ? <LayoutV3 /> : version === 2 ? <LayoutV2 /> : <Layout />}>
-        <Route index element={version === 3 ? <DashboardV3 /> : version === 2 ? <DashboardV2 /> : <Dashboard />} />
+            <Route element={<Layout />}>
+        <Route index element={<Dashboard />} />
         <Route path="clientes" element={<Clients />} />
         <Route path="clientes/:id" element={<ClientDetail />} />
         <Route path="acompanhamento" element={<FollowUp />} />

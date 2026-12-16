@@ -1,7 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cx } from './ui';
-import { useAltBase } from '@/lib/app';
 
 export interface SummaryItem {
   label: string;
@@ -18,7 +17,6 @@ export interface SummaryItem {
  * ícone sem fundo, número grande, etiqueta e, se houver, uma linha de contexto.
  */
 export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]; label?: string }) {
-  if (useAltBase()) return <SummaryStrip items={items} label={label} />;
   return (
     <section aria-label={label} className={cx('mb-6 grid grid-cols-2 gap-3 sm:gap-4', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
       {items.map((it) => {
@@ -45,31 +43,3 @@ export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]
   );
 }
 
-/**
- * Versão 2 (Sálvia): cartões de vidro sálvia com um fio de contorno, como os do Halora: etiqueta pequena
- * em maiúsculas com o ícone em linha, o número grande na geométrica leve e uma nota por baixo.
- */
-function SummaryStrip({ items, label }: { items: SummaryItem[]; label: string }) {
-  return (
-    <section aria-label={label} className={cx('mb-8 grid grid-cols-2 gap-3 sm:gap-4', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
-      {items.map((it, i) => {
-        const body = (
-          <>
-            <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted [&>svg]:size-3.5">
-              <span className="text-ink [&>svg]:size-3.5" aria-hidden>{it.icon}</span>
-              <span className="truncate">{it.label}</span>
-            </p>
-            <p className={cx('font-display num mt-5 truncate text-[40px] leading-none sm:text-[48px]', it.tone === 'alert' ? 'text-danger' : 'text-ink')}>{it.value}</p>
-            {it.hint && <p className="mt-2 truncate text-[12.5px] text-muted">{it.hint}</p>}
-          </>
-        );
-        const cls = cx('v2-settle flex min-w-0 flex-col rounded-[20px] border border-line p-5 transition-colors sm:p-6',
-          it.tone === 'highlight' ? 'bg-[rgb(var(--sand))]' : 'bg-surface/70', it.to && 'hover:border-ink/40');
-        const style = { '--d': `${80 + i * 70}ms` } as CSSProperties;
-        return it.to
-          ? <Link key={it.label} to={it.to} className={cls} style={style}>{body}</Link>
-          : <div key={it.label} className={cls} style={style}>{body}</div>;
-      })}
-    </section>
-  );
-}
