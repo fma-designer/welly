@@ -1,0 +1,101 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { hashPassword, openDatabase, verifyPassword } from './database';
+import { emailQueue, mailEnabled } from './mail';
+import { ApiError, passwordProblem, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import type { Ctx, PublicStaff, Staff } from '../shared/types';
+
+const PORT = Number(process.env.PORT ?? 3001);
+const db = openDatabase();
+const queueEmails = emailQueue(db);
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+
+type AuthedRequest = Request & { user?: PublicStaff };
+
+app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'welly-api', time: new Date().toISOString() }));
+
+app.post('/api/auth/login', (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const password = String(req.body?.password ?? '');
+  const row = db.sql.prepare('SELECT id FROM staff WHERE lower(email) = ?').get(email) as { id: string } | undefined;
+  const staff = row ? (db.get('staff', row.id) as Staff) : undefined;
+  if (!staff || !verifyPassword(password, staff.passwordHash)) {
+    return res.status(401).json({ error: 'Email ou palavra-passe incorretos.' });
+  }
+  if (!staff.memberships?.length) return res.status(403).json({ error: 'A tua conta já não tem acesso a nenhum estúdio.' });
+  const token = randomBytes(24).toString('hex');
+  db.sql.prepare('INSERT INTO auth_sessions (token, staff_id, created_at) VALUES (?, ?, ?)').run(token, staff.id, new Date().toISOString());
+  res.json({ token, user: publicStaff(staff) });
+});
+
+function auth(req: AuthedRequest, res: Response, next: NextFunction) {
+  const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  const row = token ? (db.sql.prepare('SELECT staff_id FROM auth_sessions WHERE token = ?').get(token) as { staff_id: string } | undefined) : undefined;
+  const staff = row ? db.get('staff', row.staff_id) : undefined;
+  if (!staff) return res.status(401).json({ error: 'A tua sessão terminou. Entra novamente.' });
+  req.user = publicStaff(staff);
+  next();
+}
+
+app.get('/api/auth/me', auth, (req: AuthedRequest, res) => res.json({ user: req.user }));
+
+/** Mudar a própria palavra-passe. Pede a atual e termina as outras sessões abertas. */
+app.post('/api/auth/password', auth, (req: AuthedRequest, res) => {
+  const current = String(req.body?.current ?? '');
+  const next = String(req.body?.next ?? '');
+  const staff = db.get('staff', req.user!.id)!;
+  if (!verifyPassword(current, staff.passwordHash)) return res.status(400).json({ error: 'A palavra-passe atual não está certa.' });
+  const problem = passwordProblem(next, { email: staff.email, current });
+  if (problem) return res.status(400).json({ error: problem });
+  db.update('staff', staff.id, { passwordHash: hashPassword(next), mustChangePassword: false });
+  const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  db.sql.prepare('DELETE FROM auth_sessions WHERE staff_id = ? AND token <> ?').run(staff.id, token);
+  res.json({ user: publicStaff(db.get('staff', staff.id)!) });
+});
+
+app.post('/api/auth/logout', auth, (req, res) => {
+  const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  db.sql.prepare('DELETE FROM auth_sessions WHERE token = ?').run(token);
+  res.json({ ok: true });
+});
+
+/** Todas as operações de negócio: GET para leituras (?input=JSON), POST para escritas (corpo JSON). */
+app.all('/api/rpc/:op', auth, (req: AuthedRequest, res) => {
+  const op = req.params.op as OpName;
+  // Com palavra-passe temporária, nada mais funciona até a pessoa a mudar.
+  if (req.user!.mustChangePassword) return res.status(403).json({ error: 'Muda primeiro a palavra-passe temporária.', code: 'password_change_required' });
+  if (!(op in services)) return res.status(404).json({ error: `Operação desconhecida: ${op}` });
+  const isRead = READ_OPS.has(op);
+  if (isRead && req.method !== 'GET') return res.status(405).json({ error: 'Usa GET para leituras.' });
+  if (!isRead && req.method !== 'POST') return res.status(405).json({ error: 'Usa POST para escritas.' });
+  try {
+    const input = isRead ? (req.query.input ? JSON.parse(String(req.query.input)) : {}) : req.body ?? {};
+    const requested = req.headers['x-welly-studio'];
+    const ctx: Ctx = { user: req.user!, now: new Date(), studioId: resolveStudioId(req.user!, typeof requested === 'string' ? requested : null), hashPassword,
+      revokeSessions: (staffId: string) => { db.sql.prepare('DELETE FROM auth_sessions WHERE staff_id = ?').run(staffId); },
+      queueEmails,
+    };
+    res.json({ data: runOp(db, ctx, op, input) });
+  } catch (e) {
+    if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof SyntaxError) return res.status(400).json({ error: 'Pedido inválido (JSON).' });
+    console.error(e);
+    res.status(500).json({ error: 'Algo correu mal do nosso lado. Tenta outra vez.' });
+  }
+});
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
+
+// Em produção (npm start) o próprio Express serve o frontend compilado.
+const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+if (process.env.NODE_ENV === 'production' && existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get('*', (_req, res) => res.sendFile(resolve(dist, 'index.html')));
+}
+
+app.listen(PORT, () => console.log(`[welly] API a correr em http://localhost:${PORT}${mailEnabled ? ' · envio de emails ativo' : ''}`));

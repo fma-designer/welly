@@ -1,0 +1,212 @@
+@import '@fontsource-variable/figtree';
+
+/* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
+   Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
+@font-face { font-family: 'Oldschool Grotesk'; src: url('./assets/fonts/OldschoolGrotesk_W-Light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Oldschool Grotesk'; src: url('./assets/fonts/OldschoolGrotesk_W-Book.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Oldschool Grotesk'; src: url('./assets/fonts/OldschoolGrotesk_W-Regular.woff2') format('woff2'); font-weight: 500 700; font-display: swap; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tokens em RGB para suportar opacidade no Tailwind. :root e .dark são a base; os temas em uso são
+   o Lima (.theme-lima) e o Lima escuro (.dark.theme-lima), que redefinem quase todos os tokens.
+   Visual suave inspirado em apps de bem-estar: fundo lilás muito claro, cartões brancos muito redondos,
+   blocos das metas nas cores das modalidades e um acento lilás-violeta para ações. */
+@layer base {
+  :root {
+    /* Forma e letra também mudam com o tema */
+    --font-sans: 'Figtree Variable';
+    --r-xl: 0.875rem;
+    --r-2xl: 1.25rem;
+    --r-3xl: 1.75rem;
+    --bg: 250 249 255;
+    --surface: 255 255 255;
+    --raised: 243 241 252;
+    --line: 230 227 241;
+    --ink: 27 26 34;
+    --muted: 112 109 131;
+    --accent: 124 104 238;
+    --chart: 124 104 238;
+    --accent-ink: 255 255 255;
+    --accent-soft: 230 225 255;
+    --inverse: 27 26 34;
+    --inverse-ink: 255 255 255;
+    /* Metas: as mesmas cores usadas nas modalidades (verde, azul, rosa) */
+    --goal-revenue: 52 211 153;
+    --goal-clients: 105 128 253;
+    --goal-occupancy: 244 114 182;
+    --goal-active: 56 189 248;
+    --tile-ink: 27 26 34;
+    --ok: 34 139 80;
+    --warn: 190 120 10;
+    --danger: 214 51 108;
+    color-scheme: light;
+  }
+  .dark {
+    --bg: 21 19 31;
+    --surface: 31 28 44;
+    --raised: 41 37 57;
+    --line: 52 47 72;
+    --ink: 241 239 248;
+    --muted: 163 159 184;
+    --accent: 167 151 255;
+    --chart: 167 151 255;
+    --accent-ink: 21 19 31;
+    --accent-soft: 56 48 94;
+    --inverse: 241 239 248;
+    --inverse-ink: 21 19 31;
+    --goal-revenue: 52 211 153;
+    --goal-clients: 125 145 255;
+    --goal-occupancy: 244 114 182;
+    --goal-active: 56 189 248;
+    --tile-ink: 241 239 248;
+    --ok: 94 214 140;
+    --warn: 246 190 80;
+    --danger: 255 120 165;
+    color-scheme: dark;
+  }
+  /* Tema «Lima», ao estilo de estúdio de design: branco, preto quase puro, verde-lima como destaque,
+     blocos de cor (sálvia, mostarda, vermelho, ciano), letra Oldschool Grotesk e pílulas.
+     O acento das ações é preto com texto lima, para o texto de links e ícones continuar legível no branco. */
+  .theme-lima {
+    --font-sans: 'Oldschool Grotesk';
+    --r-xl: 0.75rem;
+    --r-2xl: 1rem;
+    --r-3xl: 1.5rem;
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --raised: 233 233 233;
+    --panel: 247 247 247;
+    --line: 226 226 226;
+    --ink: 14 15 17;
+    --muted: 104 105 108;
+    /* Botões e seleções: verde-lima com texto preto. O texto «acento» (links, ícones) fica preto, ver abaixo. */
+    --accent: 208 255 113;
+    --accent-ink: 14 15 17;
+    --accent-soft: 234 255 196;
+    --lime: 208 255 113;
+    --chart: 14 15 17;
+    --inverse: 14 15 17;
+    --inverse-ink: 255 255 255;
+    /* Anéis: de fora para dentro, verde (faturação), cinzento (novos clientes) e preto (ocupação) */
+    --goal-active: 110 111 114;
+    --goal-revenue: 208 255 113;
+    --goal-clients: 150 151 154;
+    --goal-occupancy: 14 15 17;
+    --ok: 22 128 72;
+    --warn: 176 120 10;
+    --danger: 214 35 49;
+    color-scheme: light;
+  }
+  .theme-lima body, body.theme-lima { background-image: none; }
+  /* Lima: o lima não se lê como texto sobre branco, por isso links e ícones de destaque ficam a preto,
+     e os painéis são cinzentos lisos, sem contorno nem sombra, como os cartões dos planos. */
+  .theme-lima .text-accent { color: rgb(var(--ink)); }
+  .theme-lima .panel { background: rgb(var(--panel)); border-color: transparent; box-shadow: none; }
+  .theme-lima .shadow-soft { box-shadow: none; }
+  /* Lima: os blocos das metas usam o verde forte dos botões, com ícone, texto e barra a preto. */
+  .theme-lima .goal-tile { background: rgb(var(--lime)); color: rgb(var(--ink)); }
+  .theme-lima .goal-icon { color: rgb(var(--ink)); }
+  .theme-lima .goal-sub { color: rgb(var(--ink) / 0.7); }
+  .theme-lima .goal-bar { background: rgb(var(--ink)); }
+  /* Lima: em todas as barras de progresso horizontais, a parte preenchida é preta. */
+  .theme-lima .progress-fill { background: rgb(var(--ink)) !important; }
+
+  /* Tema «Lima escuro»: o mesmo Lima em fundo quase preto. Aplica-se com .dark e .theme-lima no <html>,
+     por isso herda as regras do Lima (painéis lisos, blocos das metas a lima) e só troca os tons. */
+  .dark.theme-lima {
+    --bg: 10 11 12;
+    --surface: 24 25 27;
+    --panel: 24 25 27;
+    --raised: 36 37 40;
+    --line: 46 47 51;
+    --ink: 240 241 236;
+    --muted: 150 152 156;
+    --accent-soft: 46 58 22;
+    --chart: 208 255 113;
+    --inverse: 240 241 236;
+    --inverse-ink: 14 15 17;
+    /* Anéis: verde por fora, cinzento no meio, branco por dentro (o preto do Lima claro não se via) */
+    --goal-revenue: 208 255 113;
+    --goal-clients: 120 121 125;
+    --goal-occupancy: 240 241 236;
+    --goal-active: 90 91 95;
+    /* Contorno das bolas do gráfico de faturação: preto, como no Lima claro */
+    --dot-ring: 10 11 12;
+    --ok: 120 220 150;
+    --warn: 246 190 80;
+    --danger: 255 105 115;
+    color-scheme: dark;
+  }
+  /* No escuro, links e ícones de destaque passam a lima (lê-se bem sobre preto). */
+  .dark.theme-lima .text-accent { color: rgb(var(--lime)); }
+  /* Barras de progresso: o preenchimento é lima em vez de preto. */
+  .dark.theme-lima .progress-fill { background: rgb(var(--lime)) !important; }
+  /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
+  .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
+
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    background-image: radial-gradient(1200px 600px at 70% -10%, rgb(var(--accent-soft) / 0.35), transparent 60%);
+    background-attachment: fixed;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  ::selection { background: rgb(var(--accent) / 0.35); color: rgb(var(--ink)); }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 6px; }
+  input, textarea, select { caret-color: rgb(var(--accent)); }
+  a { text-underline-offset: 3px; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
+  .dark input[type='date']::-webkit-calendar-picker-indicator,
+  .dark input[type='time']::-webkit-calendar-picker-indicator { filter: invert(1); }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  .panel { @apply rounded-3xl border border-line/60 bg-surface shadow-soft; }
+  .field {
+    @apply w-full rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/80
+      transition-[border-color,box-shadow] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25
+      disabled:opacity-60;
+  }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-muted; }
+  .bg-ok-soft { background: rgb(var(--ok) / 0.12); }
+  .bg-warn-soft { background: rgb(var(--warn) / 0.14); }
+  .bg-danger-soft { background: rgb(var(--danger) / 0.12); }
+}
+
+/* Movimento: uma entrada suave para diálogos e toasts; respeita preferências de acessibilidade. */
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+/* O único momento de movimento da home: as barras de progresso das metas crescem até ao valor ao abrir. */
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.anim-grow { transform-origin: left; animation: grow 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.anim-rise { animation: rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.anim-fade { animation: fade 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise, .anim-fade, .anim-grow { animation: none; }
+  * { transition-duration: 0ms !important; }
+}
+
+@media print {
+  body { background: white; color: black; }
+  .no-print { display: none !important; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; color: black !important; }
+  .print-area { position: fixed; inset: 0; padding: 32px; background: white; }
+}
+
+/* Anéis das metas: cada arco desenha-se do início até ao valor ao abrir a página. */
+@keyframes ring-grow { from { stroke-dashoffset: var(--ring-len); } to { stroke-dashoffset: 0; } }
+.ring-grow { animation: ring-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .ring-grow { animation: none; } }

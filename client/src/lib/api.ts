@@ -1,0 +1,88 @@
+import { ApiError, READ_OPS, resolveStudioId, runOp, type OpInput, type OpName, type OpOutput } from '@shared/services';
+import type { PublicStaff } from '@shared/types';
+import { demo } from './demo';
+
+export type Mode = 'server' | 'demo';
+const TOKEN_KEY = 'welly-auth';
+
+export class RequestError extends Error {
+  constructor(message: string, public status = 0) {
+    super(message);
+  }
+}
+
+// O output é clonado para que o estado da demo nunca seja mutado por componentes.
+const clone = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+let mode: Mode = 'server';
+let token: string | null = null;
+let demoUser: PublicStaff | null = null;
+let studioId: string | null = null;
+const STUDIO_KEY = 'welly-studio';
+
+export const session = {
+  get mode() { return mode; },
+  useDemo(user: PublicStaff) { mode = 'demo'; demoUser = user; token = null; },
+  useServer(t: string) { mode = 'server'; token = t; demoUser = null; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } },
+  storedToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
+  clear() { token = null; demoUser = null; studioId = null; try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
+  /** Estúdio ativo: enviado em cada pedido e lembrado neste browser. */
+  get studioId() { return studioId; },
+  setStudio(id: string) { studioId = id; try { localStorage.setItem(STUDIO_KEY, id); } catch { /* ignore */ } },
+  storedStudio() { try { return localStorage.getItem(STUDIO_KEY); } catch { return null; } },
+};
+
+async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(studioId ? { 'x-welly-studio': studioId } : {}), ...init.headers },
+    });
+  } catch {
+    throw new RequestError('Não foi possível falar com o servidor. Verifica se a API está a correr ou usa o Modo Demo.');
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new RequestError(body.error ?? `Erro ${res.status}`, res.status);
+  return body as T;
+}
+
+export async function call<K extends OpName>(op: K, input?: OpInput<K>): Promise<OpOutput<K>> {
+  if (mode === 'demo') {
+    if (!demoUser) throw new RequestError('Sessão demo inválida.', 401);
+    try {
+      const user = demo.userById(demoUser.id) ?? demoUser;
+      return clone(runOp(demo.db(), { user, now: new Date(), studioId: resolveStudioId(user, studioId) }, op, input ?? {})) as OpOutput<K>;
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  }
+  const isRead = READ_OPS.has(op);
+  const res = isRead
+    ? await http<{ data: OpOutput<K> }>(`/rpc/${op}?input=${encodeURIComponent(JSON.stringify(input ?? {}))}`)
+    : await http<{ data: OpOutput<K> }>(`/rpc/${op}`, { method: 'POST', body: JSON.stringify(input ?? {}) });
+  return res.data;
+}
+
+export const auth = {
+  async health(): Promise<boolean> {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 2500);
+      const res = await fetch('/api/health', { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => null);
+      return body?.ok === true;
+    } catch {
+      return false;
+    }
+  },
+  login: (email: string, password: string) =>
+    http<{ token: string; user: PublicStaff }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  me: () => http<{ user: PublicStaff }>('/auth/me'),
+  changePassword: (current: string, next: string) =>
+    http<{ user: PublicStaff }>('/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
+  logout: () => http('/auth/logout', { method: 'POST' }).catch(() => undefined),
+};
