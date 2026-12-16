@@ -79,8 +79,8 @@ const group = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))
 
 function Kicker({ children, dark }: { children: ReactNode; dark?: boolean }) {
   return (
-    <p data-reveal className={cx('flex items-center gap-2 text-sm', dark ? 'text-white/70' : 'text-muted')}>
-      <span className="size-1.5 rounded-full bg-lime" aria-hidden />{children}
+    <p data-reveal className={cx('text-sm', dark ? 'text-white/70' : 'text-muted')}>
+      {children}
     </p>
   );
 }
@@ -271,7 +271,7 @@ export function Landing() {
         {/* Abertura */}
         <section data-hero className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16">
           <div>
-            <p data-fade className="flex items-center gap-2 text-sm text-muted"><span className="size-1.5 rounded-full bg-lime" aria-hidden />Gestão para espaços de saúde e bem-estar</p>
+            <p data-fade className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
             <h1 className="mt-6 text-[52px] font-light leading-[0.96] tracking-[-0.05em] sm:text-[76px] lg:text-[96px]">
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block">O teu espaço,</span></span>
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block whitespace-nowrap">
