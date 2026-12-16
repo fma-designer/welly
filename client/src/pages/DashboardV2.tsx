@@ -1,20 +1,23 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, ListTodo, Pencil, Sparkles } from 'lucide-react';
+import { Activity, ArrowDown, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, Euro, ListTodo, Pencil, Sparkles, UserPlus } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
-import { Badge, Button, Empty, ErrorBox, IconButton, Spinner, cx } from '@/components/ui';
+import { Badge, Empty, ErrorBox, Spinner, cx } from '@/components/ui';
+import { LoopVideo } from '@/components/LoopVideo';
+import heroVideo from '@/assets/v2/halora.mp4';
+import heroPoster from '@/assets/v2/halora-poster.jpg';
 import { RateBars, TrendChart } from '@/components/charts';
 import { GoalsModal } from './Dashboard';
 
 /**
- * Visão geral, versão 2 («Aveia», inspirada na Mem). Mesmos dados e ações da Lima, contados com calma:
- * 1. uma abertura com a frase do mês e quatro círculos (faturação, novos clientes, a próxima aula e a ocupação),
- *    com um balão para o que precisa de atenção;
- * 2. o dia num cartão de aveia e os alertas num cartão escuro, em balões, cada um com a sua ação;
- * 3. faturação, saúde do mês em anéis, ocupação, tarefas e atividade.
+ * Visão geral, versão 2 («Sálvia», a partir do design Halora do MotionSites). Mesmos dados e ações da Lima:
+ * 1. a abertura do Halora: o vídeo da mão e do anel sobre a parede de sálvia, a saudação em duas linhas que sobem
+ *    da sua máscara, a frase do mês, as ações e três cartões de vidro (faturação, novos clientes, ocupação);
+ * 2. o dia num cartão sálvia e os alertas num cartão verde-floresta, cada um com a sua ação;
+ * 3. faturação, saúde do mês em anéis, ocupação, tarefas e atividade, em cartões de vidro com um fio de contorno.
  */
 
 const pct0 = (n: number) => `${Math.round(n * 100)} %`;
@@ -32,16 +35,15 @@ function greeting(d = new Date()) {
 
 const PERI = 'rgb(var(--periwinkle))';
 const TOMATO = 'rgb(var(--tomato))';
-const SAND = 'rgb(var(--sand))';
 
 function Card({ title, meta, action, children, className, tone = 'white' }: { title?: string; meta?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; tone?: 'white' | 'oat' | 'ink' }) {
   return (
-    <section className={cx('flex min-w-0 flex-col rounded-[28px] p-6 sm:p-7', tone === 'white' ? 'bg-surface' : tone === 'oat' ? 'bg-raised' : 'bg-[#11132E] text-[#F8F4EC] dark:bg-[#0B0C1E]', className)}>
+    <section className={cx('flex min-w-0 flex-col rounded-[24px] p-6 sm:p-7', tone === 'white' ? 'border border-line bg-surface/70' : tone === 'oat' ? 'bg-[rgb(var(--sand))]' : 'bg-[#1E3227] text-[#E4E8D8] dark:bg-[#0E1611]', className)}>
       {title && (
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className={cx('font-display text-[26px] leading-tight', tone === 'ink' ? 'text-[#F8F4EC]' : 'text-ink')}>{title}</h2>
-            {meta && <p className={cx('mt-1 text-sm', tone === 'ink' ? 'text-[#F8F4EC]/65' : 'text-muted')}>{meta}</p>}
+            <h2 className={cx('font-display text-[26px] leading-tight', tone === 'ink' ? 'text-[#E4E8D8]' : 'text-ink')}>{title}</h2>
+            {meta && <p className={cx('mt-1 text-sm', tone === 'ink' ? 'text-[#E4E8D8]/65' : 'text-muted')}>{meta}</p>}
           </div>
           {action}
         </header>
@@ -51,7 +53,7 @@ function Card({ title, meta, action, children, className, tone = 'white' }: { ti
   );
 }
 
-const linkCls = 'inline-flex shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ink/80 px-3.5 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink hover:text-bg';
+const linkCls = 'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink/25 px-3.5 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-ink';
 
 /** Anel de progresso, para a saúde do mês. */
 function Ring({ value, color, size = 112 }: { value: number | null; color: string; size?: number }) {
@@ -116,63 +118,69 @@ export function DashboardV2() {
   ];
   const occRows = g.actual.byModality.map((m) => ({ key: m.modalityId, label: L.modName(m.modalityId), color: L.modColor(m.modalityId), rate: m.rate, detail: `${m.booked} de ${m.seats} lugares` }));
 
-  const circle = 'relative flex aspect-square flex-col items-center justify-center rounded-full p-4 text-center transition-transform hover:scale-[1.02]';
+  const metrics = [
+    { key: 'rev', to: '/faturacao', icon: Euro, label: 'Faturação', value: eur0(g.actual.revenue), sub: `${pct0(revRatio)} da meta` },
+    { key: 'new', to: '/clientes', icon: UserPlus, label: 'Novos', value: <>{g.actual.newClients}<span className="text-[0.55em] text-[#3F5447]">/{g.targets.newClients}</span></>, sub: g.actual.newClients >= g.targets.newClients ? 'Na meta' : 'Este mês' },
+    { key: 'occ', to: '/vagas', icon: Activity, label: 'Ocupação', value: pct0(g.actual.occupancy), sub: `Meta ${pct0(g.targets.occupancy)}` },
+  ];
 
   return (
     <div className="space-y-4">
-      {/* Abertura: a frase do mês e os quatro círculos */}
-      <section className="grid grid-cols-1 items-center gap-10 pb-8 pt-4 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1 text-sm text-muted">
-            <IconButton label="Mês anterior" className="size-8" onClick={() => setMonth(shiftMonth(g.month, -1))}><ChevronLeft className="size-4" /></IconButton>
-            <span className="text-ink">{cap(monthLabel(g.month))}</span>
-            <IconButton label="Mês seguinte" disabled={g.month >= currentMonth} className="size-8 disabled:pointer-events-none disabled:opacity-30" onClick={() => setMonth(shiftMonth(g.month, 1) >= currentMonth ? undefined : shiftMonth(g.month, 1))}><ChevronRight className="size-4" /></IconButton>
-            <span className="ml-1">{g.isCurrent ? (g.daysLeft ? `· faltam ${plural(g.daysLeft, 'dia', 'dias')}` : '· último dia') : '· mês fechado'}</span>
+      {/* Abertura, à maneira do Halora: a parede de sálvia com a mão e o anel em vídeo, o texto à esquerda e
+          três cartões de vidro com os números do mês à direita. */}
+      <section className="relative -mx-5 flex flex-col overflow-hidden bg-[#CBCFB8] text-[#1E3227] sm:mx-0 sm:rounded-[28px] lg:min-h-[600px] lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-12 lg:py-14 xl:px-14">
+        <LoopVideo src={heroVideo} poster={heroPoster} className="hidden lg:left-[6%] lg:right-[-16%] lg:block lg:[mask-image:linear-gradient(90deg,transparent,#000_9%)]" />
+        <div className="relative z-10 min-w-0 px-6 pt-8 sm:px-8 lg:max-w-[30rem] lg:p-0">
+          <div className="flex items-center gap-1 text-[13px] text-[#3F5447]">
+            <span className="v2-dot mr-1.5 size-2 rounded-full bg-[#9B8A3E]" style={{ '--d': '420ms' } as CSSProperties} aria-hidden />
+            <span className="v2-settle flex items-center gap-0.5" style={{ '--d': '480ms' } as CSSProperties}>
+              <button aria-label="Mês anterior" onClick={() => setMonth(shiftMonth(g.month, -1))} className="grid size-7 place-items-center rounded-full hover:bg-[#1E3227]/[0.08]"><ChevronLeft className="size-4" /></button>
+              <span className="text-[#1E3227]">{cap(monthLabel(g.month))}</span>
+              <button aria-label="Mês seguinte" disabled={g.month >= currentMonth} onClick={() => setMonth(shiftMonth(g.month, 1) >= currentMonth ? undefined : shiftMonth(g.month, 1))} className="grid size-7 place-items-center rounded-full hover:bg-[#1E3227]/[0.08] disabled:pointer-events-none disabled:opacity-30"><ChevronRight className="size-4" /></button>
+              <span>{g.isCurrent ? (g.daysLeft ? `faltam ${plural(g.daysLeft, 'dia', 'dias')}` : 'último dia') : 'mês fechado'}</span>
+            </span>
           </div>
-          <h1 className="mt-4 text-[48px] text-ink sm:text-[72px]">{greeting()},<br />{firstName}<span className="text-[rgb(var(--tomato))]">.</span></h1>
-          <p className="mt-6 max-w-[34rem] text-[17px] leading-relaxed text-ink/75">
-            Em {monthName}, o estúdio recebeu <strong className="font-medium text-ink">{eur0(g.actual.revenue)}</strong>, ganhou{' '}
-            <strong className="font-medium text-ink">{plural(g.actual.newClients, 'cliente novo', 'clientes novos')}</strong> e as turmas estão a{' '}
-            <strong className="font-medium text-ink">{pct0(g.actual.occupancy)}</strong>. Tens{' '}
-            <Link to="/clientes" className="font-medium text-ink underline decoration-[rgb(var(--periwinkle))] decoration-2 underline-offset-4">{k.activeClients} clientes ativos</Link>
-            {k.trialClients ? ` e ${k.trialClients} em aula experimental` : ''}.
+          <h1 className="mt-5 text-[44px] text-[#1E3227] sm:text-[60px] xl:text-[66px]">
+            <span className="v2-line"><span style={{ '--d': '520ms' } as CSSProperties}>{greeting()}, {firstName}.</span></span>
+            <span className="v2-line"><span style={{ '--d': '620ms' } as CSSProperties}>{live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')}.` : 'Hoje é dia livre.'}</span></span>
+          </h1>
+          <p className="v2-settle mt-6 text-[16.5px] leading-relaxed text-[#3F5447]" style={{ '--d': '760ms' } as CSSProperties}>
+            Em {monthName}, o estúdio recebeu <strong className="font-medium text-[#1E3227]">{eur0(g.actual.revenue)}</strong>, ganhou{' '}
+            <strong className="font-medium text-[#1E3227]">{plural(g.actual.newClients, 'cliente novo', 'clientes novos')}</strong> e tem{' '}
+            <Link to="/clientes" className="font-medium text-[#1E3227] underline decoration-[#9B8A3E] decoration-2 underline-offset-4">{k.activeClients} clientes ativos</Link>
+            {k.trialClients ? `, mais ${k.trialClients} em aula experimental` : ''}.
+            {next && <> {running ? 'A decorrer' : 'A seguir'}: <button onClick={() => nav(`/presencas?sessao=${encodeURIComponent(next.key)}`)} className="font-medium text-[#1E3227] underline decoration-[#1E3227]/30 decoration-1 underline-offset-4 hover:decoration-[#1E3227]">{L.modName(next.modalityId)} às {next.startTime}</button>.</>}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button variant="primary" icon={<CalendarCheck2 />} onClick={() => nav('/presencas')}>Registar presenças</Button>
-            {isAdmin && <Button icon={<Pencil />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
+          <div className="v2-settle mt-8 flex flex-wrap items-center gap-3" style={{ '--d': '860ms' } as CSSProperties}>
+            <button onClick={() => nav('/presencas')} className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1E3227] px-5 text-[15px] font-medium text-[#EEF0E5] transition-colors hover:bg-[#2B4436]">
+              <CalendarCheck2 className="size-4" aria-hidden />Registar presenças
+            </button>
+            {isAdmin && (
+              <button onClick={() => setEditing(true)} className="pill-moss inline-flex h-11 items-center gap-2 rounded-full px-5 text-[15px] transition-opacity hover:opacity-90">
+                <Pencil className="size-4" aria-hidden />{g.saved ? 'Editar metas' : 'Rever metas'}
+              </button>
+            )}
           </div>
-          <p className="mt-4 text-xs text-muted">{g.saved ? 'Metas definidas para este mês.' : 'As metas foram sugeridas pelo Welly a partir dos últimos meses.'}</p>
-        </div>
-
-        <div className="relative mx-auto grid w-full max-w-[520px] grid-cols-2 gap-3 sm:gap-4">
-          <Link to="/faturacao" className={circle} style={{ background: PERI, color: '#11132E' }}>
-            <span className="text-[13px]">Faturação</span>
-            <span className="font-display num mt-1 text-[30px] leading-none sm:text-[40px]">{eur0(g.actual.revenue)}</span>
-            <span className="num mt-2 text-[12px] opacity-75">{pct0(revRatio)} da meta<span className="hidden sm:inline"> de {eur0(g.targets.revenue)}</span></span>
-          </Link>
-          <Link to="/clientes" className={cx(circle, 'bg-[#11132E] text-[#F8F4EC] dark:bg-[#F8F4EC] dark:text-[#11132E]')}>
-            <span className="text-[13px] opacity-75">Novos clientes</span>
-            <span className="font-display num mt-1 text-[48px] leading-none sm:text-[64px]">{g.actual.newClients}<span className="text-[0.5em] opacity-50">/{g.targets.newClients}</span></span>
-            <span className="mt-2 text-[12px] opacity-60">{g.actual.newClients >= g.targets.newClients ? 'meta atingida' : 'até à meta'}</span>
-          </Link>
-          <button onClick={() => nav(next ? `/presencas?sessao=${encodeURIComponent(next.key)}` : '/agenda')} className={circle} style={{ background: TOMATO, color: '#fff' }}>
-            <ArrowRight className="size-14 sm:size-20" strokeWidth={2.5} aria-hidden />
-            <span className="mt-1 text-[13px] font-medium">{next ? `${running ? 'A decorrer' : 'A seguir'}, ${next.startTime}` : 'Ver a agenda'}</span>
-            {next && <span className="max-w-[80%] truncate text-[12px] opacity-85">{L.modName(next.modalityId)}</span>}
-          </button>
-          <Link to="/vagas" className={circle} style={{ background: SAND, color: '#11132E' }}>
-            <span className="text-[13px]">Ocupação</span>
-            <span className="font-display num mt-1 text-[44px] leading-none sm:text-[56px]">{pct0(g.actual.occupancy)}</span>
-            <span className="num mt-2 text-[12px] opacity-70">meta {pct0(g.targets.occupancy)}</span>
-          </Link>
           {attention.length > 0 && (
             <a href="#atencao" onClick={(e) => { e.preventDefault(); document.getElementById('atencao')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-              className="absolute left-1/2 top-[44%] w-[min(260px,70%)] -translate-x-[62%] rounded-[18px] rounded-bl-md bg-surface px-4 py-3 text-left text-[14px] leading-snug text-ink shadow-pop transition-transform hover:-translate-y-0.5">
-              {plural(attention.length, 'assunto precisa', 'assuntos precisam')} de ti hoje
-              <span className="mt-0.5 block text-xs text-muted">{attention[0].text}</span>
+              className="v2-settle mt-5 inline-flex items-center gap-2 text-[13.5px] text-[#3F5447] hover:text-[#1E3227]" style={{ '--d': '940ms' } as CSSProperties}>
+              <span className="size-1.5 rounded-full bg-[#B27052]" aria-hidden />{plural(attention.length, 'assunto precisa', 'assuntos precisam')} de ti hoje<ArrowDown className="size-3.5" aria-hidden />
             </a>
           )}
         </div>
+
+        <ul className="relative z-10 grid grid-cols-3 gap-2.5 px-6 pb-6 pt-8 sm:gap-3 sm:px-8 lg:flex lg:w-[222px] lg:shrink-0 lg:flex-col lg:p-0">
+          {metrics.map((m, i) => (
+            <li key={m.key} className="v2-settle" style={{ '--d': `${900 + i * 120}ms` } as CSSProperties}>
+              <Link to={m.to} className="glass-sage flex min-h-[112px] flex-col rounded-[18px] p-3 transition-colors hover:bg-[rgb(214_219_199/0.6)] sm:p-5 lg:min-h-[160px]">
+                <span className="flex items-center gap-1.5 text-[9.5px] font-medium uppercase tracking-[0.03em] text-[#3F5447] sm:text-[11px] sm:tracking-[0.14em]"><m.icon className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden /><span className="truncate">{m.label}</span></span>
+                <span className="font-display num mt-auto whitespace-nowrap pt-3 text-[23px] leading-none text-[#1E3227] sm:text-[40px] lg:text-[46px]">{m.value}</span>
+                <span className="mt-2 truncate text-[9.5px] font-medium uppercase tracking-[0.08em] text-[#8A7A34] sm:text-[11px] sm:tracking-[0.14em]">{m.sub}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="relative h-[300px] sm:h-[380px] lg:hidden"><LoopVideo src={heroVideo} poster={heroPoster} /></div>
       </section>
 
       {/* O dia e os alertas */}
@@ -190,13 +198,13 @@ export function DashboardV2() {
                 return (
                   <li key={s.key}>
                     <button onClick={() => nav(`/presencas?sessao=${encodeURIComponent(s.key)}`)}
-                      className={cx('flex w-full items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 text-left transition-shadow hover:shadow-pop', (past && !isNext) || s.cancelled ? 'opacity-70' : '')}>
+                      className={cx('flex w-full items-center gap-4 rounded-[18px] bg-surface/75 px-4 py-3.5 text-left transition-colors hover:bg-surface', (past && !isNext) || s.cancelled ? 'opacity-70' : '')}>
                       <span className="font-display num w-16 text-[24px] leading-none text-ink">{s.startTime}</span>
                       <span className="min-w-0 flex-1">
                         <span className={cx('flex items-center gap-2 truncate text-[15px] text-ink', s.cancelled && 'line-through')}><span className="size-2.5 shrink-0 rounded-full" style={{ background: L.modColor(s.modalityId) }} aria-hidden />{L.modName(s.modalityId)}</span>
                         <span className="block truncate text-[13px] text-muted">{L.tchName(s.teacherId)} · {s.room}</span>
                       </span>
-                      <span className={cx('hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline', isNext ? 'bg-[rgb(var(--tomato))] text-white' : past && !s.recorded ? 'bg-[rgb(var(--sand))] text-[#11132E]' : 'bg-bg text-ink/70')}>{status}</span>
+                      <span className={cx('hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline', isNext ? 'bg-ink text-bg' : past && !s.recorded ? 'bg-[rgb(var(--periwinkle)/0.2)] text-ink' : 'border border-ink/15 text-ink/70')}>{status}</span>
                       {!s.cancelled && <span className="num w-10 text-right text-[13px] text-muted">{s.recorded > 0 ? `${s.present}/${s.booked}` : `${s.booked}/${s.capacity}`}</span>}
                     </button>
                   </li>
@@ -214,22 +222,22 @@ export function DashboardV2() {
                 <ul className="space-y-2.5">
                   {shownAlerts.map((a) => (
                     <li key={a.key} className="flex items-start gap-3">
-                      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--tomato))] text-white" aria-hidden><ArrowUpRight className="size-3.5" strokeWidth={2.75} /></span>
-                      <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md bg-[#F8F4EC]/[0.08] px-4 py-3">
-                        <p className="text-[11.5px] text-[#F8F4EC]/55">{a.kind}</p>
-                        <p className="mt-0.5 text-[14.5px] leading-snug text-[#F8F4EC]">{a.text}</p>
-                        <Link to={a.to} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#F8F4EC] px-3.5 text-[13px] font-medium text-[#11132E] transition-colors hover:bg-[rgb(var(--periwinkle))]">{a.tag}<ArrowRight className="size-3.5" aria-hidden /></Link>
+                      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full border border-[#E4E8D8]/30 text-[#C4B262]" aria-hidden><ArrowUpRight className="size-3.5" strokeWidth={2} /></span>
+                      <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md bg-[#E4E8D8]/[0.08] px-4 py-3">
+                        <p className="text-[11.5px] text-[#E4E8D8]/55">{a.kind}</p>
+                        <p className="mt-0.5 text-[14.5px] leading-snug text-[#E4E8D8]">{a.text}</p>
+                        <Link to={a.to} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#E4E8D8] px-3.5 text-[13px] font-medium text-[#1E3227] transition-colors hover:bg-[#C4B262]">{a.tag}<ArrowRight className="size-3.5" aria-hidden /></Link>
                       </div>
                     </li>
                   ))}
                 </ul>
                 {attention.length > 3 && (
-                  <button onClick={() => setAllAlerts((v) => !v)} className="mt-4 self-start rounded-full border-[1.5px] border-[#F8F4EC]/40 px-4 py-1.5 text-[13px] font-medium text-[#F8F4EC] transition-colors hover:bg-[#F8F4EC]/10">
+                  <button onClick={() => setAllAlerts((v) => !v)} className="mt-4 self-start rounded-full border-[1.5px] border-[#E4E8D8]/40 px-4 py-1.5 text-[13px] font-medium text-[#E4E8D8] transition-colors hover:bg-[#E4E8D8]/10">
                     {allAlerts ? 'Mostrar menos' : `Ver mais ${attention.length - 3}`}
                   </button>
                 )}
               </>
-            ) : <p className="text-[15px] text-[#F8F4EC]/75">Sem faltas acumuladas nem pagamentos em atraso.</p>}
+            ) : <p className="text-[15px] text-[#E4E8D8]/75">Sem faltas acumuladas nem pagamentos em atraso.</p>}
           </Card>
         </div>
       </div>
@@ -278,8 +286,8 @@ export function DashboardV2() {
           {data.myTasks.length ? (
             <ul className="space-y-2">
               {data.myTasks.map((t) => (
-                <li key={t.id} className="flex items-start gap-3 rounded-[20px] bg-bg px-4 py-3.5">
-                  <span className={cx('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full', t.source === 'manual' ? 'bg-raised text-ink' : 'bg-[rgb(var(--periwinkle))] text-[#11132E]')}>
+                <li key={t.id} className="flex items-start gap-3 rounded-[18px] bg-ink/[0.04] px-4 py-3.5">
+                  <span className={cx('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full', t.source === 'manual' ? 'border border-ink/15 text-ink' : 'bg-[rgb(var(--periwinkle)/0.22)] text-ink')}>
                     {t.source === 'manual' ? <ListTodo className="size-3.5" aria-hidden /> : <Sparkles className="size-3.5" aria-label="Criada por automação" />}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -298,7 +306,7 @@ export function DashboardV2() {
         <ul className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
           {data.activity.slice(0, 6).map((a) => (
             <li key={a.id} className="flex items-start gap-3">
-              <span className={cx('mt-0.5 size-3 shrink-0 rounded-full', a.kind === 'automacao' ? 'bg-[rgb(var(--periwinkle))]' : 'bg-[rgb(var(--sand))]')} aria-hidden />
+              <span className={cx('mt-0.5 size-3 shrink-0 rounded-full', a.kind === 'automacao' ? 'bg-[rgb(var(--periwinkle))]' : 'border border-ink/30')} aria-hidden />
               <div className="min-w-0">
                 <p className="text-[15px] leading-snug text-ink">{a.message}</p>
                 <p className="mt-0.5 text-xs text-muted">{a.kind === 'automacao' ? 'Automação · ' : ''}{relative(a.createdAt)}</p>

@@ -1,4 +1,5 @@
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/outfit';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -147,80 +148,94 @@
   /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
   .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
 
-  /* ── Versão 2 · «Aveia» ─────────────────────────────────────────────────────────────────────────
-     Inspirada na Mem (referência do utilizador, dezembro de 2026): fundo de aveia quente, tinta índigo
-     muito escura, títulos grandes de peso médio com espaçamento apertado, círculos como forma assinatura
-     (azul-pervinca, tomate, areia), cartões grandes e calmos, botões em pílula escura ou de contorno,
-     balões de mensagem para o que o Welly tem a dizer. Letra: Figtree. */
+  /* ── Versão 2 · «Sálvia» ────────────────────────────────────────────────────────────────────────
+     Tirada do design «Halora» do MotionSites (dezembro de 2026): uma parede verde-sálvia ao sol, tinta
+     verde-floresta, um dourado-oliva para os destaques e o cobre do anel como terceira cor. Cartões de
+     vidro sálvia com um fio de contorno e sem sombras; números grandes numa geométrica leve (Outfit 300);
+     texto em Figtree. Os nomes antigos das variáveis (--periwinkle, --tomato, --sand) ficam, com as cores novas. */
   .theme-v2 {
     --font-sans: 'Figtree Variable';
+    --font-display: 'Outfit Variable';
     --r-xl: 0.875rem;
     --r-2xl: 1.25rem;
-    --r-3xl: 1.75rem;
-    --bg: 248 244 236;
-    --surface: 255 255 255;
-    --panel: 255 255 255;
-    --raised: 239 231 214;
-    --line: 232 224 208;
-    --ink: 17 19 46;
-    --muted: 104 103 120;
-    --accent: 17 19 46;
-    --accent-ink: 248 244 236;
-    --accent-soft: 239 231 214;
-    --lime: 110 142 247;
-    --chart: 110 142 247;
-    --periwinkle: 110 142 247;
-    --tomato: 242 74 61;
-    --sand: 233 221 196;
-    --inverse: 17 19 46;
-    --inverse-ink: 248 244 236;
-    --goal-revenue: 110 142 247;
-    --goal-clients: 242 74 61;
-    --goal-occupancy: 17 19 46;
-    --goal-active: 104 103 120;
-    --tile-ink: 17 19 46;
-    --dot-ring: 255 255 255;
-    --ok: 30 128 84;
-    --warn: 176 104 16;
-    --danger: 214 52 40;
+    --r-3xl: 1.25rem;
+    --bg: 223 226 211;
+    --surface: 236 238 228;
+    --panel: 236 238 228;
+    --raised: 210 214 194;
+    --line: 194 200 184;
+    --ink: 30 50 39;
+    --muted: 74 92 80;
+    --accent: 30 50 39;
+    --accent-ink: 236 238 228;
+    --accent-soft: 210 214 194;
+    --lime: 155 138 62;
+    --chart: 155 138 62;
+    --periwinkle: 155 138 62;
+    --tomato: 178 112 82;
+    --sand: 203 207 184;
+    --moss: 62 86 70;
+    --inverse: 30 50 39;
+    --inverse-ink: 236 238 228;
+    --goal-revenue: 155 138 62;
+    --goal-clients: 178 112 82;
+    --goal-occupancy: 30 50 39;
+    --goal-active: 74 92 80;
+    --tile-ink: 30 50 39;
+    --dot-ring: 236 238 228;
+    --ok: 46 112 70;
+    --warn: 150 110 20;
+    --danger: 176 58 46;
     color-scheme: light;
   }
   .dark.theme-v2 {
-    --bg: 19 20 40;
-    --surface: 29 31 56;
-    --panel: 29 31 56;
-    --raised: 41 43 71;
-    --line: 50 52 82;
-    --ink: 246 241 230;
-    --muted: 166 164 184;
-    --accent: 246 241 230;
-    --accent-ink: 17 19 46;
-    --accent-soft: 41 43 71;
-    --inverse: 246 241 230;
-    --inverse-ink: 17 19 46;
-    --goal-occupancy: 246 241 230;
-    --tile-ink: 246 241 230;
-    --dot-ring: 29 31 56;
-    --ok: 120 210 150;
-    --warn: 236 180 96;
-    --danger: 255 120 108;
+    --bg: 18 26 21;
+    --surface: 26 37 30;
+    --panel: 26 37 30;
+    --raised: 36 49 40;
+    --line: 48 60 51;
+    --ink: 228 232 216;
+    --muted: 160 170 150;
+    --accent: 228 232 216;
+    --accent-ink: 18 26 21;
+    --accent-soft: 36 49 40;
+    --periwinkle: 196 178 98;
+    --lime: 196 178 98;
+    --chart: 196 178 98;
+    --tomato: 212 146 112;
+    --sand: 58 72 60;
+    --inverse: 228 232 216;
+    --inverse-ink: 18 26 21;
+    --goal-revenue: 196 178 98;
+    --goal-clients: 212 146 112;
+    --goal-occupancy: 228 232 216;
+    --tile-ink: 228 232 216;
+    --dot-ring: 26 37 30;
+    --ok: 130 200 150;
+    --warn: 226 190 100;
+    --danger: 240 130 112;
     color-scheme: dark;
   }
   .theme-v2 body, body.theme-v2 { background-image: none; font-feature-settings: 'ss01'; }
-  .theme-v2 .panel { background: rgb(var(--surface)); border-color: transparent; box-shadow: 0 1px 2px rgb(17 19 46 / 0.04); }
-  .dark.theme-v2 .panel { box-shadow: none; }
-  .theme-v2 .shadow-soft { box-shadow: 0 1px 2px rgb(17 19 46 / 0.05); }
-  .theme-v2 .shadow-pop { box-shadow: 0 30px 60px -30px rgb(17 19 46 / 0.35), 0 0 0 1px rgb(var(--line)); }
+  .theme-v2 .panel { background: rgb(var(--surface) / 0.72); border: 1px solid rgb(var(--line)); box-shadow: none; }
+  .theme-v2 .shadow-soft { box-shadow: none; }
+  .theme-v2 .shadow-pop { box-shadow: 0 0 0 1px rgb(var(--line)), 0 24px 48px -28px rgb(20 34 26 / 0.4); }
   .theme-v2 .goal-tile { background: rgb(var(--raised)); }
   .theme-v2 .goal-icon { color: rgb(var(--ink)); }
   .theme-v2 .goal-bar { background: rgb(var(--ink)); }
   .theme-v2 .progress-fill { background: rgb(var(--periwinkle)) !important; }
   .theme-v2 .text-accent { color: rgb(var(--ink)); }
-  /* Títulos: grandes, peso médio, espaçamento apertado. */
-  .theme-v2 .font-display { font-weight: 500; letter-spacing: -0.035em; }
-  .theme-v2 h1 { font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
-  .theme-v2 .field { border-radius: 0.875rem; background: rgb(var(--surface)); }
+  /* Números e títulos de cartão: a geométrica leve. Título da página: Figtree de peso médio, apertado. */
+  .theme-v2 .font-display { font-family: var(--font-display), ui-sans-serif, sans-serif; font-weight: 300; letter-spacing: -0.02em; }
+  .theme-v2 h1 { font-weight: 500; letter-spacing: -0.035em; line-height: 1.02; }
+  .theme-v2 .field { border-radius: 0.875rem; background: rgb(var(--surface)); border-color: rgb(var(--line)); }
+  .theme-v2 .field:focus { border-color: rgb(var(--ink) / 0.6); --tw-ring-color: rgb(var(--ink) / 0.12); }
+  .theme-v2 :focus-visible { outline-color: rgb(var(--ink)); }
   .theme-v2 ::selection { background: rgb(var(--periwinkle) / 0.35); }
+  /* Vidro sálvia: os cartões das métricas sobre a fotografia, como no Halora. */
+  .glass-sage { background: rgb(214 219 199 / 0.42); border: 1px solid rgb(30 50 39 / 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+  .glass-panel { background: rgb(var(--surface) / 0.88); border: 1px solid rgb(var(--line)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .pill-moss { background: rgb(62 86 70 / 0.52); color: #EEF0E5; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 
   html { -webkit-tap-highlight-color: transparent; }
   body {
@@ -268,7 +283,19 @@
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .anim-rise { animation: rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .anim-fade { animation: fade 180ms ease-out both; }
+/* Versão 2: a entrada do Halora. Os cabeçalhos descem, as linhas do título sobem dentro da sua máscara,
+   o resto assenta e os cartões de vidro sobem um a seguir ao outro. O atraso vem de --d. */
+@keyframes v2-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes v2-line { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes v2-settle { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes v2-dot { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+.v2-drop { animation: v2-drop 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+.v2-line { display: block; overflow: hidden; padding-bottom: 0.06em; }
+.v2-line > span { display: block; animation: v2-line 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+.v2-settle { animation: v2-settle 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+.v2-dot { animation: v2-dot 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
 @media (prefers-reduced-motion: reduce) {
+  .v2-drop, .v2-line > span, .v2-settle, .v2-dot { animation: none; }
   .anim-rise, .anim-fade, .anim-grow { animation: none; }
   * { transition-duration: 0ms !important; }
 }

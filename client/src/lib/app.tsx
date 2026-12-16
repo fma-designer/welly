@@ -91,7 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     root.classList.toggle('dark', dark);
     root.classList.toggle('theme-lima', version === 1);
     root.classList.toggle('theme-v2', version === 2);
-    const color = version === 2 ? (dark ? '#111312' : '#F3F1EC') : (dark ? '#0A0B0C' : '#FFFFFF');
+    const color = version === 2 ? (dark ? '#121A15' : '#DFE2D3') : (dark ? '#0A0B0C' : '#FFFFFF');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', String(version)); } catch { /* ignore */ }
   }, [theme, version]);

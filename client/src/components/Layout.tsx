@@ -316,7 +316,7 @@ const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
 /** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida mais tarde. */
 export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
   { value: 1, label: 'Lima', hint: 'Versão original', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
-  { value: 2, label: 'Aveia', hint: 'Versão nova', swatch: ['#F8F4EC', '#11132E', '#6E8EF7'] },
+  { value: 2, label: 'Sálvia', hint: 'Versão nova', swatch: ['#DFE2D3', '#1E3227', '#9B8A3E'] },
 ];
 export function VersionOptions({ onPick }: { onPick?: () => void }) {
   const { version, setVersion } = useApp();

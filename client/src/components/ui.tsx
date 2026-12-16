@@ -7,12 +7,12 @@ import { useVersion } from '@/lib/app';
 export const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-/** Versão 2 (Aveia): pílulas; a principal é tinta cheia, a secundária tem contorno tinta, como na Mem. */
+/** Versão 2 (Sálvia): pílulas; a principal é verde-floresta cheio, a secundária tem um contorno fino de tinta. */
 const VARIANTS_V2: Record<Variant, string> = {
   primary: 'bg-ink text-bg hover:bg-ink/85',
-  secondary: 'border-[1.5px] border-ink/80 text-ink hover:bg-ink hover:text-bg',
+  secondary: 'border border-ink/35 text-ink hover:border-ink hover:bg-ink/[0.06]',
   ghost: 'text-muted hover:bg-raised hover:text-ink',
-  danger: 'border-[1.5px] border-danger text-danger hover:bg-danger hover:text-white',
+  danger: 'border border-danger/60 text-danger hover:bg-danger hover:text-white',
 };
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent/90 shadow-[0_8px_20px_-8px_rgb(var(--accent)/0.6)]',
@@ -115,7 +115,7 @@ const TONES: Record<Tone, string> = {
   warn: 'bg-warn-soft text-warn',
   danger: 'bg-danger-soft text-danger',
 };
-/** Versão 2: pílulas suaves; o acento é pervinca. */
+/** Versão 2: pílulas suaves; o acento é dourado-oliva. */
 const TONES_V2: Record<Tone, string> = {
   neutral: 'bg-raised text-ink/80',
   accent: 'bg-[rgb(var(--periwinkle)/0.18)] text-ink',
@@ -131,9 +131,9 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 /** Iniciais num círculo: fundo preto e letras verde-lima em toda a app (clientes, equipa, presenças, utilizadores). */
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
-  // Versão 2: iniciais tinta sobre areia (os círculos da Aveia).
+  // Versão 2: iniciais a tinta sobre a sálvia da parede.
   if (useVersion() === 2) return (
-    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full bg-[rgb(var(--sand))] font-semibold text-[#11132E]', s)} aria-hidden>
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full bg-[rgb(var(--sand))] font-semibold text-ink', s)} aria-hidden>
       {initials(name)}
     </span>
   );
@@ -181,7 +181,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   if (useVersion() === 2) return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-2">
       <div className="min-w-0">
-        <h1 className="text-[44px] text-ink sm:text-[60px]">{title}<span className="text-[rgb(var(--tomato))]">.</span></h1>
+        <h1 className="text-[44px] text-ink sm:text-[60px]">{title}<span className="text-[rgb(var(--periwinkle))]">.</span></h1>
         {description && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -265,7 +265,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(17_19_46/0.4)]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
+      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(20_34_26/0.38)] backdrop-blur-[2px]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
