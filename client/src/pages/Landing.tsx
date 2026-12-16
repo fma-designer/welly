@@ -17,6 +17,8 @@ gsap.registerPlugin(ScrollTrigger);
 
 const DEMO = '/demo';
 const EASE = 'power3.out';
+/** No fim de cada entrada o elemento volta ao CSS (sem transform inline): nada fica desalinhado a meio. */
+const CLEAR = 'transform,transformOrigin,opacity,visibility,translate,rotate,scale';
 
 const PLANS: Array<{ name: string; price: number; pitch: string; features: string[]; featured?: boolean }> = [
   {
@@ -205,12 +207,12 @@ export function Landing() {
     const ctx = gsap.context(() => {
       // Abertura: uma só timeline.
       const tl = gsap.timeline({ defaults: { ease: EASE } });
-      tl.from('[data-hero] [data-line]', { yPercent: 110, duration: 0.9, stagger: 0.08 })
-        .from('[data-mark]', { scaleX: 0, duration: 0.7, ease: 'power2.inOut' }, 0.55)
-        .from('[data-hero] [data-fade]', { y: 14, autoAlpha: 0, duration: 0.6, stagger: 0.06 }, 0.35)
-        .from('[data-tile]', { y: 26, autoAlpha: 0, scale: 0.98, transformOrigin: '50% 100%', duration: 0.7, stagger: 0.08 }, 0.3)
-        .from('[data-hero-product] [data-bar]', { scaleX: 0, duration: 0.9, stagger: 0.05, ease: 'power2.out' }, 0.7)
-        .from('[data-toast]', { y: 18, autoAlpha: 0, scale: 0.96, duration: 0.5, ease: 'back.out(1.6)' }, 1.5);
+      tl.fromTo('[data-hero] [data-line]', { yPercent: 110 }, { yPercent: 0, duration: 0.9, stagger: 0.08, clearProps: CLEAR })
+        .fromTo('[data-mark]', { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'power2.inOut', clearProps: CLEAR }, 0.55)
+        .fromTo('[data-hero] [data-fade]', { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.06, clearProps: CLEAR }, 0.35)
+        .fromTo('[data-tile]', { y: 26, autoAlpha: 0, scale: 0.98, transformOrigin: '50% 100%' }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.7, stagger: 0.08, clearProps: CLEAR }, 0.3)
+        .fromTo('[data-hero-product] [data-bar]', { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.05, ease: 'power2.out', clearProps: CLEAR }, 0.7)
+        .fromTo('[data-toast]', { y: 18, autoAlpha: 0, scale: 0.96 }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)', clearProps: CLEAR }, 1.5);
       el.querySelectorAll<HTMLElement>('[data-hero-product] [data-count]').forEach((n, i) => {
         const final = n.textContent ?? '';
         const m = final.match(/^(\D*)([\d\s]+)(\D*)$/);
@@ -223,16 +225,16 @@ export function Landing() {
       // Secções: entram quando chegam ao ecrã, uma vez.
       el.querySelectorAll<HTMLElement>('section[data-sec]').forEach((sec) => {
         const st = { trigger: sec, start: 'top 78%', once: true };
-        gsap.from(sec.querySelectorAll('[data-line]'), { yPercent: 110, duration: 0.85, stagger: 0.07, ease: EASE, scrollTrigger: st });
-        gsap.from(sec.querySelectorAll('[data-reveal]'), { y: 22, autoAlpha: 0, duration: 0.7, stagger: 0.06, ease: EASE, scrollTrigger: st });
+        gsap.fromTo(sec.querySelectorAll('[data-line]'), { yPercent: 110 }, { yPercent: 0, duration: 0.85, stagger: 0.07, ease: EASE, scrollTrigger: st, clearProps: CLEAR });
+        gsap.fromTo(sec.querySelectorAll('[data-reveal]'), { y: 22, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.06, ease: EASE, scrollTrigger: st, clearProps: CLEAR });
       });
       ScrollTrigger.batch('[data-item]', {
         start: 'top 88%', once: true,
-        onEnter: (b) => gsap.from(b, { y: 28, autoAlpha: 0, duration: 0.7, stagger: 0.07, ease: EASE, overwrite: true }),
+        onEnter: (b) => gsap.fromTo(b, { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.07, ease: EASE, overwrite: true, clearProps: CLEAR }),
       });
       const word = el.querySelectorAll('[data-letter]');
-      gsap.from(word, { yPercent: 105, duration: 0.9, stagger: 0.05, ease: EASE, scrollTrigger: { trigger: '[data-word]', start: 'top 92%', once: true } });
-      gsap.from('[data-rings]', { rotate: -90, autoAlpha: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: '[data-rings]', start: 'top 85%', once: true } });
+      gsap.fromTo(word, { yPercent: 105 }, { yPercent: 0, duration: 0.9, stagger: 0.05, ease: EASE, clearProps: CLEAR, scrollTrigger: { trigger: '[data-word]', start: 'top 92%', once: true } });
+      gsap.fromTo('[data-rings]', { rotate: -90, autoAlpha: 0 }, { rotate: 0, autoAlpha: 1, duration: 1.1, ease: 'power3.out', clearProps: CLEAR, scrollTrigger: { trigger: '[data-rings]', start: 'top 85%', once: true } });
     }, el);
     return () => ctx.revert();
   }, []);
@@ -345,10 +347,10 @@ export function Landing() {
               <AttendanceDemo />
             </article>
             {MORE.map((f, i) => (
-              <article key={f.title} data-item className="viva-card flex min-h-[200px] flex-col justify-between rounded-[28px] bg-[rgb(var(--panel))] p-6 sm:p-7 lg:col-span-4">
+              <article key={f.title} data-item className="viva-card flex h-full flex-col rounded-[28px] bg-[rgb(var(--panel))] p-6 sm:p-7 lg:col-span-4">
                 <span className="text-sm tabular-nums text-muted">{String(i + 3).padStart(2, '0')}</span>
-                <div>
-                  <h3 className="mt-8 text-[24px] font-light leading-[1.1] tracking-[-0.03em]">{f.title}</h3>
+                <div className="mt-8">
+                  <h3 className="min-h-[2.2em] text-[24px] font-light leading-[1.1] tracking-[-0.03em]">{f.title}</h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted">{f.text}</p>
                 </div>
               </article>
@@ -365,12 +367,12 @@ export function Landing() {
           </div>
           <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
             {PLANS.map((p) => (
-              <article key={p.name} data-item className={cx('viva-card flex flex-col rounded-[28px] p-7', p.featured ? 'bg-ink text-[#F2F3EE]' : 'bg-[rgb(var(--panel))]')}>
-                <div className="flex items-center justify-between gap-3">
+              <article key={p.name} data-item className={cx('viva-card flex h-full flex-col rounded-[28px] p-7', p.featured ? 'bg-ink text-[#F2F3EE]' : 'bg-[rgb(var(--panel))]')}>
+                <div className="flex min-h-7 items-center justify-between gap-3">
                   <h3 className="text-[22px] font-medium tracking-tight">{p.name}</h3>
                   {p.featured && <span className="rounded-full bg-lime px-3 py-1 text-xs text-ink">Recomendado</span>}
                 </div>
-                <p className={cx('mt-2 text-[15px]', p.featured ? 'text-white/65' : 'text-muted')}>{p.pitch}</p>
+                <p className={cx('mt-2 min-h-[3em] text-[15px] leading-[1.5]', p.featured ? 'text-white/65' : 'text-muted')}>{p.pitch}</p>
                 <p className="mt-10 flex items-baseline gap-1">
                   <span className={cx('text-[72px] font-light leading-none tracking-[-0.055em] tabular-nums', p.featured && 'text-lime')}>{p.price}€</span>
                   <span className={cx('text-sm', p.featured ? 'text-white/65' : 'text-muted')}>/mês</span>
