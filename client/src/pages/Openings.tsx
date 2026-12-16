@@ -141,7 +141,7 @@ function Freeing({ slot }: { slot: Slot }) {
     ? `${slot.soon.seats === 1 ? '1 lugar livre' : `${slot.soon.seats} lugares livres`} a partir de ${dateShort(slot.soon.from)}`
     : 'O lugar que vai ficar livre já está reservado';
   return (
-    <div className={cx('rounded-xl px-3 py-2 text-xs text-ink', slot.soon ? 'bg-accent-soft' : 'bg-raised')}>
+    <div className="border-t border-line pt-3 text-xs text-ink">
       <p className="flex items-center gap-1.5 font-medium">
         <CalendarClock className="size-3.5 shrink-0" aria-hidden />
         <span className="num">{head}</span>

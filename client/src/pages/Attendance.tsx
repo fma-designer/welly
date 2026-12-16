@@ -189,9 +189,10 @@ export function Attendance() {
             {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : sessions.length ? (
               <ul className="space-y-0.5">
                 {sessions.map((s) => (
-                  <li key={s.key} className={cx('rounded-xl', s.key === selected && 'bg-accent/10 ring-1 ring-accent/40')}>
+                  <li key={s.key} aria-current={s.key === selected ? 'true' : undefined}
+                    className={cx('relative rounded-xl', sessions.length > 1 && s.key === selected && 'before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-ink before:content-[\'\']')}>
                     <SessionRow s={s} onClick={() => setParams({ sessao: s.key })}
-                      trailing={!s.cancelled && s.recorded > 0 && s.recorded >= s.booked ? <Check className="size-4 text-ok" aria-label="Registada" /> : null} />
+                      trailing={!s.cancelled && s.recorded > 0 && s.recorded >= s.booked ? <Check className="size-4 text-ink" aria-label="Registada" /> : null} />
                   </li>
                 ))}
               </ul>
