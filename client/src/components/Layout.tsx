@@ -201,7 +201,7 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
         onClick={() => (canSwitch ? setOpen((o) => !o) : (nav('/estudio'), onNavigate?.()))}
         aria-expanded={canSwitch ? open : undefined}
         aria-haspopup={canSwitch ? 'menu' : undefined}
-        className={compact ? 'flex h-10 w-full items-center gap-2.5 rounded-full bg-surface px-3.5 text-left transition-colors hover:bg-raised' : 'flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised'}
+        className={compact ? 'flex h-10 w-full items-center gap-2.5 rounded-full border-[1.5px] border-line px-3.5 text-left transition-colors hover:border-ink/40' : 'flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised'}
       >
         <Building2 className="size-4 shrink-0 text-accent" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -316,7 +316,7 @@ const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
 /** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida mais tarde. */
 export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
   { value: 1, label: 'Lima', hint: 'Versão original', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
-  { value: 2, label: 'Cobalto', hint: 'Versão nova', swatch: ['#F4F0E8', '#3157E8', '#D6F36A'] },
+  { value: 2, label: 'Aveia', hint: 'Versão nova', swatch: ['#F8F4EC', '#11132E', '#6E8EF7'] },
 ];
 export function VersionOptions({ onPick }: { onPick?: () => void }) {
   const { version, setVersion } = useApp();

@@ -1,20 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, CircleDollarSign, Hourglass, ListTodo, Pencil, Sparkles, Activity as ActivityIcon, Check } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, ListTodo, Pencil, Sparkles } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { Badge, Button, Empty, ErrorBox, IconButton, Spinner, cx } from '@/components/ui';
+import { RateBars, TrendChart } from '@/components/charts';
 import { GoalsModal } from './Dashboard';
 
 /**
- * Visão geral, versão 2 («Cobalto»). Mesmos dados e ações da Lima, num painel denso de blocos:
- * metas como colunas (o que falta até à meta fica pontilhado), faturação num bloco tinta com o mês em lima,
- * o dia como colunas por hora, os alertas num bloco cobalto, saúde e ocupação com barras segmentadas.
+ * Visão geral, versão 2 («Aveia», inspirada na Mem). Mesmos dados e ações da Lima, contados com calma:
+ * 1. uma abertura com a frase do mês e quatro círculos (faturação, novos clientes, a próxima aula e a ocupação),
+ *    com um balão para o que precisa de atenção;
+ * 2. o dia num cartão de aveia e os alertas num cartão escuro, em balões, cada um com a sua ação;
+ * 3. faturação, saúde do mês em anéis, ocupação, tarefas e atividade.
  */
 
-const C = { cobalt: '#3157E8', lime: '#D6F36A', navy: '#171D35', lilac: '#C989F2', coral: '#F07868', porcelain: '#F4F0E8' };
 const pct0 = (n: number) => `${Math.round(n * 100)} %`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const shiftMonth = (m: string, d: number) => {
@@ -23,21 +25,23 @@ const shiftMonth = (m: string, d: number) => {
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 const monthShort = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'short' }).replace('.', '');
-const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} mil` : String(Math.round(n)));
 function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
 }
 
-function Card({ title, meta, action, children, className, dark }: { title?: string; meta?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; dark?: boolean }) {
+const PERI = 'rgb(var(--periwinkle))';
+const TOMATO = 'rgb(var(--tomato))';
+const SAND = 'rgb(var(--sand))';
+
+function Card({ title, meta, action, children, className, tone = 'white' }: { title?: string; meta?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; tone?: 'white' | 'oat' | 'ink' }) {
   return (
-    <section className={cx('flex min-w-0 flex-col rounded-3xl p-5', dark ? 'text-white' : 'bg-surface', className)}>
+    <section className={cx('flex min-w-0 flex-col rounded-[28px] p-6 sm:p-7', tone === 'white' ? 'bg-surface' : tone === 'oat' ? 'bg-raised' : 'bg-[#11132E] text-[#F8F4EC] dark:bg-[#0B0C1E]', className)}>
       {title && (
-        <header className="mb-4 flex items-start justify-between gap-3">
+        <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className={cx('text-[15px] font-semibold', dark ? 'text-white' : 'text-ink')}>{title}</h2>
-            {meta && <p className={cx('mt-0.5 text-xs', dark ? 'text-white/65' : 'text-muted')}>{meta}</p>}
+            <h2 className={cx('font-display text-[26px] leading-tight', tone === 'ink' ? 'text-[#F8F4EC]' : 'text-ink')}>{title}</h2>
+            {meta && <p className={cx('mt-1 text-sm', tone === 'ink' ? 'text-[#F8F4EC]/65' : 'text-muted')}>{meta}</p>}
           </div>
           {action}
         </header>
@@ -47,15 +51,18 @@ function Card({ title, meta, action, children, className, dark }: { title?: stri
   );
 }
 
-const linkCls = 'inline-flex shrink-0 items-center gap-1 rounded-full bg-raised px-3 py-1.5 text-[12.5px] font-semibold text-ink transition-colors hover:bg-ink hover:text-bg';
+const linkCls = 'inline-flex shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ink/80 px-3.5 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-ink hover:text-bg';
 
-/** Barra segmentada: n segmentos, os primeiros na cor, o resto apagado. */
-function Segments({ ratio, color, n = 20, label, dim = 'rgb(var(--raised))' }: { ratio: number; color: string; n?: number; label: string; dim?: string }) {
-  const on = Math.round(Math.max(0, Math.min(1, ratio)) * n);
+/** Anel de progresso, para a saúde do mês. */
+function Ring({ value, color, size = 112 }: { value: number | null; color: string; size?: number }) {
+  const r = size / 2 - 7;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, value ?? 0));
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} className="flex h-6 gap-[3px]">
-      {Array.from({ length: n }, (_, i) => <span key={i} className="flex-1 rounded-[4px]" style={{ background: i < on ? color : dim }} />)}
-    </div>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="-rotate-90">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--raised))" strokeWidth="10" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${c * v} ${c}`} className="transition-[stroke-dasharray] duration-700" />
+    </svg>
   );
 }
 
@@ -81,160 +88,100 @@ export function DashboardV2() {
   const running = live.find((s) => s.startTime <= hm && hm < s.endTime);
   const next = running ?? live.find((s) => s.startTime > hm);
   const firstName = (user?.name ?? data.greetingName).split(' ')[0];
+  const monthName = monthLabel(g.month).split(' ')[0];
 
   const attention = [
-    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle className="size-4" aria-hidden />, text: `${c.name} tem ${c.streak} faltas seguidas`, tag: 'Contactar' })),
-    ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign className="size-4" aria-hidden />, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tag: 'Cobrar' }] : []),
+    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, kind: 'Faltas', text: `${c.name} tem ${c.streak} faltas seguidas.`, tag: 'Contactar' })),
+    ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', kind: 'Pagamentos', text: `Há ${plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso')}.`, tag: 'Cobrar' }] : []),
     ...data.topWaitlist.filter((w) => w.demand >= 2).map((w) => ({
-      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass className="size-4" aria-hidden />,
-      text: `${w.demand} pessoas querem ${L.modName(w.modalityId)}${w.weekday ? ` à ${weekdayName(w.weekday)}` : ''}${w.dayPart ? ` (${w.dayPart})` : ''}${w.openSeats ? ` · ${plural(w.openSeats, 'vaga', 'vagas')}` : ' · turmas cheias'}`,
+      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', kind: 'Lista de espera',
+      text: `${w.demand} pessoas querem ${L.modName(w.modalityId)}${w.weekday ? ` à ${weekdayName(w.weekday)}` : ''}${w.dayPart ? ` (${w.dayPart})` : ''}${w.openSeats ? `, e há ${plural(w.openSeats, 'vaga', 'vagas')}.` : ', mas as turmas estão cheias.'}`,
       tag: w.openSeats ? 'Inscrever' : isAdmin ? 'Abrir turma' : 'Ver pedidos',
     })),
   ];
-  const [lead, ...rest] = attention;
+  const shownAlerts = allAlerts ? attention : attention.slice(0, 3);
 
+  const revRatio = g.targets.revenue ? g.actual.revenue / g.targets.revenue : 0;
   const revDelta = g.previous.revenue ? (g.actual.revenue - g.previous.revenue) / g.previous.revenue : null;
-  const hist = g.history.slice(-6);
-  const histMax = Math.max(1, ...hist.map((h) => h.revenue));
-
-  const goals = [
-    { key: 'revenue', label: 'Faturação recebida', value: eur0(g.actual.revenue), ratio: g.targets.revenue ? g.actual.revenue / g.targets.revenue : 0, target: eur0(g.targets.revenue), color: C.cobalt, ink: '#fff', to: '/faturacao' },
-    { key: 'clients', label: 'Novos clientes', value: String(g.actual.newClients), ratio: g.targets.newClients ? g.actual.newClients / g.targets.newClients : 0, target: String(g.targets.newClients), color: C.lilac, ink: C.navy, to: '/clientes' },
-    { key: 'occupancy', label: 'Ocupação das turmas', value: pct0(g.actual.occupancy), ratio: g.targets.occupancy ? g.actual.occupancy / g.targets.occupancy : 0, target: pct0(g.targets.occupancy), color: C.coral, ink: C.navy, to: '/vagas' },
-  ];
+  const trend = g.history.map((h) => ({ key: h.month, label: cap(monthShort(h.month)), value: h.revenue, note: h.month === currentMonth ? 'mês em curso' : undefined }));
 
   const h = g.health;
   const health = [
-    { key: 'attendance', label: 'Assiduidade', to: '/presencas', rate: h.attendance.rate, color: C.cobalt,
+    { key: 'attendance', label: 'Assiduidade', to: '/presencas', rate: h.attendance.rate, color: PERI,
       detail: h.attendance.expected ? `${h.attendance.came} de ${plural(h.attendance.expected, 'inscrito veio', 'inscritos vieram')}` : 'Sem presenças registadas' },
-    { key: 'collection', label: 'Cobrança', to: '/faturacao', rate: h.collection.rate, color: C.lilac,
-      detail: h.collection.issued ? (h.collection.pending > 0 ? `${eur0(h.collection.pending)} por receber de ${eur0(h.collection.issued)}` : `${eur0(h.collection.issued)} faturados, tudo pago`) : 'Sem faturas emitidas' },
-    { key: 'retention', label: 'Retenção', to: '/acompanhamento', rate: h.retention.rate, color: C.coral,
-      detail: h.retention.base ? `${h.retention.returned} dos ${h.retention.base} clientes de ${monthLabel(shiftMonth(g.month, -1)).split(' ')[0]} voltaram` : 'Sem visitas no mês anterior' },
+    { key: 'collection', label: 'Cobrança', to: '/faturacao', rate: h.collection.rate, color: TOMATO,
+      detail: h.collection.issued ? (h.collection.pending > 0 ? `${eur0(h.collection.pending)} por receber` : 'Tudo pago') : 'Sem faturas emitidas' },
+    { key: 'retention', label: 'Retenção', to: '/acompanhamento', rate: h.retention.rate, color: 'rgb(var(--ink))',
+      detail: h.retention.base ? `${h.retention.returned} de ${h.retention.base} voltaram` : 'Sem visitas no mês anterior' },
   ];
+  const occRows = g.actual.byModality.map((m) => ({ key: m.modalityId, label: L.modName(m.modalityId), color: L.modColor(m.modalityId), rate: m.rate, detail: `${m.booked} de ${m.seats} lugares` }));
 
-  const occ = g.actual.byModality;
-  const occSeats = occ.reduce((a, m) => a + m.booked, 0) || 1;
-
-  // O dia em colunas por hora: a altura é a lotação ocupada das aulas dessa hora.
-  const hours = Array.from({ length: 14 }, (_, i) => 8 + i);
-  const nowH = d.getHours();
-  const byHour = hours.map((hr) => {
-    const ss = data.todaySessions.filter((s) => !s.cancelled && Math.floor(toMin(s.startTime) / 60) === hr);
-    const booked = ss.reduce((a, s) => a + s.booked, 0);
-    const cap_ = ss.reduce((a, s) => a + s.capacity, 0);
-    return { hr, ss, ratio: cap_ ? booked / cap_ : 0 };
-  });
+  const circle = 'relative flex aspect-square flex-col items-center justify-center rounded-full p-4 text-center transition-transform hover:scale-[1.02]';
 
   return (
-    <div className="space-y-3">
-      {/* Cabeçalho: mês enorme, contexto e ações */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-3 pt-2">
+    <div className="space-y-4">
+      {/* Abertura: a frase do mês e os quatro círculos */}
+      <section className="grid grid-cols-1 items-center gap-10 pb-8 pt-4 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
-            <span className="size-2 rounded-full bg-[#3157E8]" aria-hidden />{greeting()}, {firstName} · {cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}
+          <div className="flex items-center gap-1 text-sm text-muted">
+            <IconButton label="Mês anterior" className="size-8" onClick={() => setMonth(shiftMonth(g.month, -1))}><ChevronLeft className="size-4" /></IconButton>
+            <span className="text-ink">{cap(monthLabel(g.month))}</span>
+            <IconButton label="Mês seguinte" disabled={g.month >= currentMonth} className="size-8 disabled:pointer-events-none disabled:opacity-30" onClick={() => setMonth(shiftMonth(g.month, 1) >= currentMonth ? undefined : shiftMonth(g.month, 1))}><ChevronRight className="size-4" /></IconButton>
+            <span className="ml-1">{g.isCurrent ? (g.daysLeft ? `· faltam ${plural(g.daysLeft, 'dia', 'dias')}` : '· último dia') : '· mês fechado'}</span>
+          </div>
+          <h1 className="mt-4 text-[48px] text-ink sm:text-[72px]">{greeting()},<br />{firstName}<span className="text-[rgb(var(--tomato))]">.</span></h1>
+          <p className="mt-6 max-w-[34rem] text-[17px] leading-relaxed text-ink/75">
+            Em {monthName}, o estúdio recebeu <strong className="font-medium text-ink">{eur0(g.actual.revenue)}</strong>, ganhou{' '}
+            <strong className="font-medium text-ink">{plural(g.actual.newClients, 'cliente novo', 'clientes novos')}</strong> e as turmas estão a{' '}
+            <strong className="font-medium text-ink">{pct0(g.actual.occupancy)}</strong>. Tens{' '}
+            <Link to="/clientes" className="font-medium text-ink underline decoration-[rgb(var(--periwinkle))] decoration-2 underline-offset-4">{k.activeClients} clientes ativos</Link>
+            {k.trialClients ? ` e ${k.trialClients} em aula experimental` : ''}.
           </p>
-          <div className="mt-2 flex items-end gap-3">
-            <h1 className="text-[64px] text-ink sm:text-[104px]">{cap(monthLabel(g.month).split(' ')[0])}</h1>
-            <span className="mb-2 inline-flex items-center gap-1 sm:mb-4">
-              <IconButton label="Mês anterior" className="size-9 bg-surface" onClick={() => setMonth(shiftMonth(g.month, -1))}><ChevronLeft className="size-4" /></IconButton>
-              <IconButton label="Mês seguinte" disabled={g.month >= currentMonth} className="size-9 bg-surface disabled:pointer-events-none disabled:opacity-30" onClick={() => setMonth(shiftMonth(g.month, 1) >= currentMonth ? undefined : shiftMonth(g.month, 1))}><ChevronRight className="size-4" /></IconButton>
-            </span>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button variant="primary" icon={<CalendarCheck2 />} onClick={() => nav('/presencas')}>Registar presenças</Button>
+            {isAdmin && <Button icon={<Pencil />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
           </div>
-          <p className="mt-2 text-sm text-muted">{g.month.slice(0, 4)} · {g.isCurrent ? (g.daysLeft ? `faltam ${plural(g.daysLeft, 'dia', 'dias')}` : 'último dia do mês') : 'mês fechado'} · {g.saved ? 'metas definidas' : 'metas sugeridas pelo Welly'}</p>
+          <p className="mt-4 text-xs text-muted">{g.saved ? 'Metas definidas para este mês.' : 'As metas foram sugeridas pelo Welly a partir dos últimos meses.'}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && <Button size="sm" icon={<Pencil />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
-          <Button size="sm" variant="primary" icon={<CalendarCheck2 />} onClick={() => nav('/presencas')}>Registar presenças</Button>
-        </div>
-      </div>
 
-      {/* Linha 1: metas em colunas + faturação */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <Card className="xl:col-span-8" title="Metas do mês" meta="O pontilhado é o que falta até à meta"
-          action={<span className="hidden items-center gap-3 text-xs text-muted sm:flex"><span className="flex items-center gap-1.5"><span className="dots size-2.5 rounded-[3px] bg-raised" aria-hidden />Por fazer</span></span>}>
-          <div className="grid flex-1 grid-cols-3 gap-2.5 sm:gap-3">
-            {goals.map((x) => {
-              const fill = Math.min(1, x.ratio);
-              const met = x.ratio >= 1;
-              return (
-                <Link key={x.key} to={x.to} className="group flex min-w-0 flex-col">
-                  <p className="truncate text-xs font-medium text-muted sm:text-[13px]">{x.label}</p>
-                  <p className="font-display num mt-1 truncate text-[30px] leading-none text-ink sm:text-[44px]">{x.value}</p>
-                  <p className="num mt-1 truncate text-xs text-muted">meta {x.target}</p>
-                  <div className="relative mt-3 h-32 overflow-hidden rounded-2xl bg-raised sm:h-52">
-                    <div className="dots absolute inset-0" aria-hidden />
-                    <div className="anim-grow-y absolute inset-x-0 bottom-0 flex items-start justify-between rounded-2xl p-3 transition-[filter] group-hover:brightness-95"
-                      style={{ height: `${Math.max(fill, 0.08) * 100}%`, background: x.color, color: x.ink }}>
-                      <span className="font-display num text-xl leading-none sm:text-2xl">{pct0(x.ratio)}</span>
-                      {met && <span className="grid size-6 place-items-center rounded-full bg-[#D6F36A] text-[#171D35]" aria-label="Meta atingida"><Check className="size-3.5" /></span>}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </Card>
-
-        <Card dark className="bg-[#171D35] ring-1 ring-inset ring-white/5 xl:col-span-4" title="Faturação recebida" meta={g.isCurrent ? 'Este mês, até hoje' : 'No mês'}
-          action={<Link to="/faturacao" aria-label="Ver faturação" className="grid size-8 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-[#D6F36A] hover:text-[#171D35]"><ArrowUpRight className="size-4" /></Link>}>
-          <p className="font-display num text-[64px] leading-[0.9] text-[#D6F36A] sm:text-[76px]">{eur0(g.actual.revenue)}</p>
-          {revDelta != null && (
-            <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/70">
-              <span className={cx('num rounded-full px-2 py-0.5 font-semibold', revDelta >= 0 ? 'bg-[#D6F36A] text-[#171D35]' : 'bg-[#F07868] text-[#171D35]')}>{revDelta >= 0 ? '↗ +' : '↘ −'}{Math.abs(Math.round(revDelta * 100))} %</span>
-              {g.isCurrent ? 'vs. mês anterior até ao mesmo dia' : 'vs. mês anterior'}
-            </p>
+        <div className="relative mx-auto grid w-full max-w-[520px] grid-cols-2 gap-3 sm:gap-4">
+          <Link to="/faturacao" className={circle} style={{ background: PERI, color: '#11132E' }}>
+            <span className="text-[13px]">Faturação</span>
+            <span className="font-display num mt-1 text-[30px] leading-none sm:text-[40px]">{eur0(g.actual.revenue)}</span>
+            <span className="num mt-2 text-[12px] opacity-75">{pct0(revRatio)} da meta<span className="hidden sm:inline"> de {eur0(g.targets.revenue)}</span></span>
+          </Link>
+          <Link to="/clientes" className={cx(circle, 'bg-[#11132E] text-[#F8F4EC] dark:bg-[#F8F4EC] dark:text-[#11132E]')}>
+            <span className="text-[13px] opacity-75">Novos clientes</span>
+            <span className="font-display num mt-1 text-[48px] leading-none sm:text-[64px]">{g.actual.newClients}<span className="text-[0.5em] opacity-50">/{g.targets.newClients}</span></span>
+            <span className="mt-2 text-[12px] opacity-60">{g.actual.newClients >= g.targets.newClients ? 'meta atingida' : 'até à meta'}</span>
+          </Link>
+          <button onClick={() => nav(next ? `/presencas?sessao=${encodeURIComponent(next.key)}` : '/agenda')} className={circle} style={{ background: TOMATO, color: '#fff' }}>
+            <ArrowRight className="size-14 sm:size-20" strokeWidth={2.5} aria-hidden />
+            <span className="mt-1 text-[13px] font-medium">{next ? `${running ? 'A decorrer' : 'A seguir'}, ${next.startTime}` : 'Ver a agenda'}</span>
+            {next && <span className="max-w-[80%] truncate text-[12px] opacity-85">{L.modName(next.modalityId)}</span>}
+          </button>
+          <Link to="/vagas" className={circle} style={{ background: SAND, color: '#11132E' }}>
+            <span className="text-[13px]">Ocupação</span>
+            <span className="font-display num mt-1 text-[44px] leading-none sm:text-[56px]">{pct0(g.actual.occupancy)}</span>
+            <span className="num mt-2 text-[12px] opacity-70">meta {pct0(g.targets.occupancy)}</span>
+          </Link>
+          {attention.length > 0 && (
+            <a href="#atencao" onClick={(e) => { e.preventDefault(); document.getElementById('atencao')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+              className="absolute left-1/2 top-[44%] w-[min(260px,70%)] -translate-x-[62%] rounded-[18px] rounded-bl-md bg-surface px-4 py-3 text-left text-[14px] leading-snug text-ink shadow-pop transition-transform hover:-translate-y-0.5">
+              {plural(attention.length, 'assunto precisa', 'assuntos precisam')} de ti hoje
+              <span className="mt-0.5 block text-xs text-muted">{attention[0].text}</span>
+            </a>
           )}
-          <div className="mt-auto pt-6">
-            <div className="flex h-32 items-end gap-2" role="img" aria-label={`Faturação recebida nos últimos meses: ${hist.map((x) => `${monthShort(x.month)} ${eur0(x.revenue)}`).join(', ')}`}>
-              {hist.map((x) => {
-                const cur = x.month === g.month;
-                return (
-                  <div key={x.month} className="flex h-full flex-1 flex-col justify-end gap-1.5">
-                    <span className={cx('num text-center text-[10.5px] font-semibold', cur ? 'text-[#D6F36A]' : 'text-white/55')}>{compact(x.revenue)}</span>
-                    <span className="block rounded-[8px]" style={{ height: `${Math.max(4, (x.revenue / histMax) * 100)}%`, background: cur ? C.lime : 'rgb(255 255 255 / 0.14)' }} />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-2 flex gap-2">
-              {hist.map((x) => <span key={x.month} className={cx('flex-1 text-center text-[11px] font-medium', x.month === g.month ? 'text-white' : 'text-white/55')}>{cap(monthShort(x.month))}</span>)}
-            </div>
-            {isAdmin && <Link to="/despesas" className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-semibold text-white/80 hover:text-white">Ver lucro <ArrowRight className="size-3.5" aria-hidden /></Link>}
-          </div>
-        </Card>
-      </div>
+        </div>
+      </section>
 
-      {/* Linha 2: clientes ativos, o dia, alertas */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
-        <Link to="/clientes" className="flex min-w-0 flex-col rounded-3xl p-5 text-[#171D35] transition-transform hover:-translate-y-0.5 xl:col-span-3" style={{ background: C.lilac }}>
-          <p className="text-[15px] font-semibold">Clientes ativos</p>
-          <p className="font-display num mt-auto pt-8 text-[96px] leading-[0.85]">{k.activeClients}</p>
-          <p className="mt-3 flex items-center justify-between gap-2 text-[13px] font-medium">
-            {k.trialClients ? `+ ${k.trialClients} em aula experimental` : 'Ninguém em aula experimental'}
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#171D35] text-[#C989F2]"><ArrowUpRight className="size-4" aria-hidden /></span>
-          </p>
-        </Link>
-
-        <Card className="xl:col-span-5" title="Hoje no estúdio"
-          meta={`${plural(live.length, 'aula', 'aulas')}${next ? ` · ${running ? 'a decorrer' : 'a seguir'} ${L.modName(next.modalityId)} às ${next.startTime}` : ''}`}
-          action={<Link to="/agenda" className={linkCls}>Agenda <ArrowRight className="size-3.5" aria-hidden /></Link>}>
-          <div className="flex h-24 items-end gap-1" aria-hidden>
-            {byHour.map((x) => {
-              const isNow = x.hr === nowH;
-              return (
-                <div key={x.hr} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                  <div className="relative w-full flex-1 overflow-hidden rounded-[8px] bg-raised">
-                    {x.ss.length > 0 && <span className="absolute inset-x-0 bottom-0 rounded-[8px]" style={{ height: `${Math.max(18, x.ratio * 100)}%`, background: L.modColor(x.ss[0].modalityId) }} />}
-                    {isNow && <span className="absolute inset-0 rounded-[8px] ring-2 ring-inset ring-ink" />}
-                  </div>
-                  <span className={cx('num text-[10.5px]', isNow ? 'font-bold text-ink' : 'text-muted')}>{x.hr}</span>
-                </div>
-              );
-            })}
-          </div>
+      {/* O dia e os alertas */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card tone="oat" title="Hoje no estúdio"
+          meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
+          action={<Link to="/agenda" className={linkCls}>Agenda <ArrowUpRight className="size-3.5" aria-hidden /></Link>}>
           {data.todaySessions.length ? (
-            <ul className="mt-4 space-y-1.5">
+            <ul className="space-y-2">
               {data.todaySessions.map((s) => {
                 const isNext = next?.key === s.key;
                 const past = !s.cancelled && s.endTime <= hm;
@@ -243,15 +190,14 @@ export function DashboardV2() {
                 return (
                   <li key={s.key}>
                     <button onClick={() => nav(`/presencas?sessao=${encodeURIComponent(s.key)}`)}
-                      className={cx('flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors', isNext ? 'bg-ink text-bg' : 'bg-raised/60 hover:bg-raised')}>
-                      <span className="font-display num w-12 text-xl leading-none">{s.startTime}</span>
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: L.modColor(s.modalityId) }} aria-hidden />
+                      className={cx('flex w-full items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 text-left transition-shadow hover:shadow-pop', (past && !isNext) || s.cancelled ? 'opacity-70' : '')}>
+                      <span className="font-display num w-16 text-[24px] leading-none text-ink">{s.startTime}</span>
                       <span className="min-w-0 flex-1">
-                        <span className={cx('block truncate text-sm font-semibold', s.cancelled && 'line-through')}>{L.modName(s.modalityId)}</span>
-                        <span className={cx('block truncate text-xs', isNext ? 'text-bg/70' : 'text-muted')}>{L.tchName(s.teacherId)} · {s.room}</span>
+                        <span className={cx('flex items-center gap-2 truncate text-[15px] text-ink', s.cancelled && 'line-through')}><span className="size-2.5 shrink-0 rounded-full" style={{ background: L.modColor(s.modalityId) }} aria-hidden />{L.modName(s.modalityId)}</span>
+                        <span className="block truncate text-[13px] text-muted">{L.tchName(s.teacherId)} · {s.room}</span>
                       </span>
-                      <span className={cx('hidden rounded-full px-2 py-0.5 text-[11.5px] font-semibold sm:inline', isNext ? 'bg-[#D6F36A] text-[#171D35]' : past && !s.recorded ? 'bg-[#F07868]/25 text-ink' : 'bg-surface text-ink/75')}>{status}</span>
-                      {!s.cancelled && <span className={cx('num w-10 text-right text-xs font-semibold', isNext ? 'text-bg' : 'text-muted')}>{s.recorded > 0 ? `${s.present}/${s.booked}` : `${s.booked}/${s.capacity}`}</span>}
+                      <span className={cx('hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline', isNext ? 'bg-[rgb(var(--tomato))] text-white' : past && !s.recorded ? 'bg-[rgb(var(--sand))] text-[#11132E]' : 'bg-bg text-ink/70')}>{status}</span>
+                      {!s.cancelled && <span className="num w-10 text-right text-[13px] text-muted">{s.recorded > 0 ? `${s.present}/${s.booked}` : `${s.booked}/${s.capacity}`}</span>}
                     </button>
                   </li>
                 );
@@ -260,96 +206,84 @@ export function DashboardV2() {
           ) : <Empty icon={<CalendarCheck2 />} title="Dia livre">Não há aulas hoje. Aproveita para pôr as tarefas em dia.</Empty>}
         </Card>
 
-        <section className="flex min-w-0 flex-col rounded-3xl p-5 text-white md:col-span-2 xl:col-span-4" style={{ background: C.cobalt }}>
-          <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[12px] font-semibold"><AlertTriangle className="size-3.5 text-[#D6F36A]" aria-hidden />Precisa de atenção</p>
-          {lead ? (
-            <>
-              <p className="font-display num mt-5 text-[72px] leading-[0.85] text-[#D6F36A]">{attention.length}</p>
-              <p className="mt-1 text-sm text-white/80">{attention.length === 1 ? 'assunto para resolver' : 'assuntos para resolver'}</p>
-              <p className="mt-4 text-[15px] font-semibold leading-snug">{lead.text}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link to={lead.to} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D6F36A] px-4 text-[13px] font-semibold text-[#171D35] transition-colors hover:bg-white">{lead.tag}<ArrowRight className="size-3.5" aria-hidden /></Link>
-                {rest.length > 0 && <button onClick={() => setAllAlerts((v) => !v)} className="inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold text-white ring-1 ring-inset ring-white/40 transition-colors hover:bg-white/10">{allAlerts ? 'Esconder' : `Ver mais ${rest.length}`}</button>}
-              </div>
-              {allAlerts && (
-                <ul className="mt-4 space-y-1">
-                  {rest.map((a) => (
-                    <li key={a.key}>
-                      <Link to={a.to} className="flex items-start gap-2.5 rounded-xl px-2 py-2 text-[13px] transition-colors hover:bg-white/10">
-                        <span className="mt-0.5 text-[#D6F36A]">{a.icon}</span>
-                        <span className="min-w-0 flex-1 leading-snug">{a.text}</span>
-                        <span className="shrink-0 font-semibold text-[#D6F36A]">{a.tag}</span>
-                      </Link>
+        <div id="atencao" className="scroll-mt-24">
+          <Card tone="ink" className="h-full" title="Precisa de atenção"
+            meta={attention.length ? `O Welly encontrou ${plural(attention.length, 'assunto', 'assuntos')} para hoje` : 'Nada por agora'}>
+            {attention.length ? (
+              <>
+                <ul className="space-y-2.5">
+                  {shownAlerts.map((a) => (
+                    <li key={a.key} className="flex items-start gap-3">
+                      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--tomato))] text-white" aria-hidden><ArrowUpRight className="size-3.5" strokeWidth={2.75} /></span>
+                      <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md bg-[#F8F4EC]/[0.08] px-4 py-3">
+                        <p className="text-[11.5px] text-[#F8F4EC]/55">{a.kind}</p>
+                        <p className="mt-0.5 text-[14.5px] leading-snug text-[#F8F4EC]">{a.text}</p>
+                        <Link to={a.to} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#F8F4EC] px-3.5 text-[13px] font-medium text-[#11132E] transition-colors hover:bg-[rgb(var(--periwinkle))]">{a.tag}<ArrowRight className="size-3.5" aria-hidden /></Link>
+                      </div>
                     </li>
                   ))}
                 </ul>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="font-display mt-5 text-[44px] leading-[0.9] text-[#D6F36A]">Tudo em ordem</p>
-              <p className="mt-2 text-sm text-white/80">Sem faltas acumuladas nem pagamentos em atraso.</p>
-            </>
-          )}
-        </section>
+                {attention.length > 3 && (
+                  <button onClick={() => setAllAlerts((v) => !v)} className="mt-4 self-start rounded-full border-[1.5px] border-[#F8F4EC]/40 px-4 py-1.5 text-[13px] font-medium text-[#F8F4EC] transition-colors hover:bg-[#F8F4EC]/10">
+                    {allAlerts ? 'Mostrar menos' : `Ver mais ${attention.length - 3}`}
+                  </button>
+                )}
+              </>
+            ) : <p className="text-[15px] text-[#F8F4EC]/75">Sem faltas acumuladas nem pagamentos em atraso.</p>}
+          </Card>
+        </div>
       </div>
 
-      {/* Linha 3: saúde e ocupação */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <Card className="xl:col-span-5" title="Saúde do mês" meta={g.isCurrent ? 'Até hoje' : 'No mês inteiro'}>
-          <ul className="space-y-5">
+      {/* Dinheiro e saúde */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <Card title="Faturação por mês" meta="Receita recebida nos últimos seis meses"
+          action={<span className="flex gap-2">{isAdmin && <Link to="/despesas" className={linkCls}>Lucro</Link>}<Link to="/faturacao" className={linkCls}>Faturação <ArrowUpRight className="size-3.5" aria-hidden /></Link></span>}>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="font-display num text-[44px] leading-none text-ink">{eur0(g.actual.revenue)}</p>
+            {revDelta != null && (
+              <p className="num text-sm text-muted">
+                <span className={cx('font-medium', revDelta >= 0 ? 'text-ok' : 'text-danger')}>{revDelta >= 0 ? '+' : '−'}{Math.abs(Math.round(revDelta * 100))} %</span>{' '}
+                {g.isCurrent ? 'face ao mês anterior até ao mesmo dia' : 'face ao mês anterior'}
+              </p>
+            )}
+          </div>
+          <div className="mt-5">
+            <TrendChart points={trend} format={eur0} label={`Faturação recebida nos últimos seis meses: ${trend.map((t) => `${t.label} ${eur0(t.value)}`).join(', ')}`} />
+          </div>
+        </Card>
+        <Card title="Saúde do mês" meta={g.isCurrent ? 'Até hoje' : 'No mês inteiro'}>
+          <ul className="grid grid-cols-3 gap-2">
             {health.map((r) => (
               <li key={r.key}>
-                <Link to={r.to} className="group block">
-                  <div className="mb-2 flex items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink group-hover:underline">{r.label}</p>
-                      <p className="num truncate text-xs text-muted">{r.detail}</p>
-                    </div>
-                    <p className="font-display num text-[36px] leading-none text-ink">{r.rate === null ? '—' : pct0(r.rate)}</p>
-                  </div>
-                  <Segments ratio={r.rate ?? 0} color={r.color} label={`${r.label}: ${r.rate === null ? 'sem dados' : pct0(r.rate)}`} />
+                <Link to={r.to} className="group flex flex-col items-center text-center">
+                  <span className="relative">
+                    <Ring value={r.rate} color={r.color} />
+                    <span className="font-display num absolute inset-0 grid place-items-center text-[24px] text-ink">{r.rate === null ? '—' : pct0(r.rate)}</span>
+                  </span>
+                  <span className="mt-3 text-[15px] text-ink group-hover:underline">{r.label}</span>
+                  <span className="num mt-0.5 text-xs leading-snug text-muted">{r.detail}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </Card>
-
-        <Card className="xl:col-span-7" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
-          action={<Link to="/vagas" className={linkCls}>Vagas <ArrowRight className="size-3.5" aria-hidden /></Link>}>
-          {occ.length ? (
-            <>
-              <p className="text-xs font-medium text-muted">Lugares ocupados, por modalidade</p>
-              <div className="mt-2 flex h-11 gap-1" aria-hidden>
-                {occ.map((m) => <span key={m.modalityId} className="rounded-[10px]" style={{ flex: `${m.booked} 1 0`, background: L.modColor(m.modalityId) }} />)}
-              </div>
-              <ul className="mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                {occ.map((m) => (
-                  <li key={m.modalityId} className="flex items-center gap-2.5 border-b border-line py-2.5 text-sm">
-                    <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: L.modColor(m.modalityId) }} aria-hidden />
-                    <span className="min-w-0 flex-1 truncate text-ink">{L.modName(m.modalityId)}</span>
-                    <span className="num text-xs text-muted">{m.booked}/{m.seats}</span>
-                    <span className={cx('num w-12 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold', m.rate >= g.targets.occupancy ? 'bg-[#D6F36A] text-[#171D35]' : 'bg-raised text-ink')}>{pct0(m.rate)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="sr-only">{occ.map((m) => `${L.modName(m.modalityId)} ${pct0(m.rate)}, ${Math.round((m.booked / occSeats) * 100)} % dos lugares ocupados`).join('; ')}</p>
-            </>
-          ) : <p className="text-sm text-muted">Ainda não houve aulas neste mês.</p>}
-        </Card>
       </div>
 
-      {/* Linha 4: tarefas e atividade */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <Card className="xl:col-span-5" title="As tuas tarefas" meta={data.myTasks.length ? plural(data.myTasks.length, 'por fazer', 'por fazer') : undefined}
-          action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>}>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
+          action={<Link to="/vagas" className={linkCls}>Vagas <ArrowUpRight className="size-3.5" aria-hidden /></Link>}>
+          {occRows.length ? <RateBars rows={occRows} /> : <p className="text-sm text-muted">Ainda não houve aulas neste mês.</p>}
+        </Card>
+        <Card title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowUpRight className="size-3.5" aria-hidden /></Link>}>
           {data.myTasks.length ? (
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {data.myTasks.map((t) => (
-                <li key={t.id} className="flex items-start gap-3 rounded-2xl bg-raised/60 px-3 py-2.5">
-                  {t.source === 'manual' ? <ListTodo className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Criada por automação" />}
+                <li key={t.id} className="flex items-start gap-3 rounded-[20px] bg-bg px-4 py-3.5">
+                  <span className={cx('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full', t.source === 'manual' ? 'bg-raised text-ink' : 'bg-[rgb(var(--periwinkle))] text-[#11132E]')}>
+                    {t.source === 'manual' ? <ListTodo className="size-3.5" aria-hidden /> : <Sparkles className="size-3.5" aria-label="Criada por automação" />}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium leading-snug text-ink">{t.title}</p>
+                    <p className="text-[15px] leading-snug text-ink">{t.title}</p>
                     {t.dueDate && <p className={cx('num mt-0.5 text-xs', t.dueDate < data.today ? 'text-danger' : 'text-muted')}>Prazo {dateShort(t.dueDate)}</p>}
                   </div>
                   {t.priority === 'alta' && <Badge tone="danger">Alta</Badge>}
@@ -358,23 +292,21 @@ export function DashboardV2() {
             </ul>
           ) : <Empty icon={<ListTodo />} title="Nada pendente">Não tens tarefas atribuídas.</Empty>}
         </Card>
-        <Card className="xl:col-span-7" title="Atividade recente">
-          <ol>
-            {data.activity.slice(0, 6).map((a, i, arr) => (
-              <li key={a.id} className="relative flex gap-3 pb-3">
-                {i < arr.length - 1 && <span className="absolute left-[11px] top-7 h-[calc(100%-20px)] w-0.5 rounded-full bg-raised" aria-hidden />}
-                <span className={cx('grid size-6 shrink-0 place-items-center rounded-full', a.kind === 'automacao' ? 'bg-[#D6F36A] text-[#171D35]' : 'bg-raised text-ink')} aria-hidden>
-                  {a.kind === 'automacao' ? <Sparkles className="size-3" /> : <ActivityIcon className="size-3" />}
-                </span>
-                <div className="min-w-0 flex-1 pt-0.5 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
-                  <p className="text-sm leading-snug text-ink">{a.message}</p>
-                  <p className="mt-0.5 shrink-0 text-xs text-muted">{relative(a.createdAt)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Card>
       </div>
+
+      <Card title="Atividade recente" meta="O que aconteceu no estúdio, pela ordem em que aconteceu">
+        <ul className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+          {data.activity.slice(0, 6).map((a) => (
+            <li key={a.id} className="flex items-start gap-3">
+              <span className={cx('mt-0.5 size-3 shrink-0 rounded-full', a.kind === 'automacao' ? 'bg-[rgb(var(--periwinkle))]' : 'bg-[rgb(var(--sand))]')} aria-hidden />
+              <div className="min-w-0">
+                <p className="text-[15px] leading-snug text-ink">{a.message}</p>
+                <p className="mt-0.5 text-xs text-muted">{a.kind === 'automacao' ? 'Automação · ' : ''}{relative(a.createdAt)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       {editing && <GoalsModal g={g} onClose={() => setEditing(false)} />}
     </div>

@@ -7,12 +7,12 @@ import { useVersion } from '@/lib/app';
 export const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-/** Versão 2 (Cobalto): pílulas firmes; o principal é cobalto cheio, o secundário branco com contorno tinta. */
+/** Versão 2 (Aveia): pílulas; a principal é tinta cheia, a secundária tem contorno tinta, como na Mem. */
 const VARIANTS_V2: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink hover:bg-ink',
-  secondary: 'border border-ink/15 bg-surface text-ink hover:border-ink/40',
+  primary: 'bg-ink text-bg hover:bg-ink/85',
+  secondary: 'border-[1.5px] border-ink/80 text-ink hover:bg-ink hover:text-bg',
   ghost: 'text-muted hover:bg-raised hover:text-ink',
-  danger: 'bg-danger text-white hover:brightness-110',
+  danger: 'border-[1.5px] border-danger text-danger hover:bg-danger hover:text-white',
 };
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent/90 shadow-[0_8px_20px_-8px_rgb(var(--accent)/0.6)]',
@@ -29,8 +29,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         ref={ref}
         disabled={disabled || loading}
         className={cx(
-          'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
-          size === 'sm' ? 'h-9 px-4 text-[13px]' : 'h-11 px-5 text-sm',
+          'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
+          size === 'sm' ? 'h-9 px-4 text-[13.5px]' : 'h-11 px-5 text-[15px]',
           VARIANTS_V2[variant],
           className,
         )}
@@ -65,7 +65,7 @@ export function IconButton({ label, children, className, ...rest }: ButtonHTMLAt
     <button
       aria-label={label}
       title={label}
-      className={cx(v2 ? 'inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised hover:text-ink active:scale-95' : 'inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink active:scale-95', className)}
+      className={cx(v2 ? 'inline-flex size-10 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-raised hover:text-ink active:scale-95' : 'inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink active:scale-95', className)}
       {...rest}
     >
       {children}
@@ -115,25 +115,25 @@ const TONES: Record<Tone, string> = {
   warn: 'bg-warn-soft text-warn',
   danger: 'bg-danger-soft text-danger',
 };
-/** Versão 2: pílulas cheias e pequenas, em cores firmes da paleta. */
+/** Versão 2: pílulas suaves; o acento é pervinca. */
 const TONES_V2: Record<Tone, string> = {
   neutral: 'bg-raised text-ink/80',
-  accent: 'bg-lime text-[#171D35]',
+  accent: 'bg-[rgb(var(--periwinkle)/0.18)] text-ink',
   ok: 'bg-ok-soft text-ok',
   warn: 'bg-warn-soft text-warn',
   danger: 'bg-danger-soft text-danger',
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  if (useVersion() === 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
+  if (useVersion() === 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
   return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
 }
 
 /** Iniciais num círculo: fundo preto e letras verde-lima em toda a app (clientes, equipa, presenças, utilizadores). */
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
-  // Versão 2: iniciais tinta sobre lilás, em Archivo condensado.
+  // Versão 2: iniciais tinta sobre areia (os círculos da Aveia).
   if (useVersion() === 2) return (
-    <span className={cx('font-display inline-flex shrink-0 items-center justify-center rounded-full bg-[#C989F2] text-[#171D35]', s, size === 'lg' ? 'text-lg' : size === 'md' ? 'text-sm' : 'text-xs')} aria-hidden>
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full bg-[rgb(var(--sand))] font-semibold text-[#11132E]', s)} aria-hidden>
       {initials(name)}
     </span>
   );
@@ -169,7 +169,7 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
       <div className="mb-3 text-ink [&>svg]:size-7 [.theme-v2_&]:text-muted [.theme-v2_&>svg]:size-6" aria-hidden>{icon}</div>
-      <p className="font-medium text-ink [.theme-v2_&]:font-display [.theme-v2_&]:text-2xl">{title}</p>
+      <p className="font-medium text-ink [.theme-v2_&]:font-display [.theme-v2_&]:text-xl">{title}</p>
       {children && <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -177,12 +177,12 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
-  // Versão 2: título enorme em Archivo condensado, descrição curta e ações alinhadas à base.
+  // Versão 2: título grande de peso médio, descrição em texto corrido e ações em pílula.
   if (useVersion() === 2) return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 pt-2">
       <div className="min-w-0">
-        <h1 className="text-[52px] text-ink sm:text-[72px]">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-sm text-muted">{description}</p>}
+        <h1 className="text-[44px] text-ink sm:text-[60px]">{title}<span className="text-[rgb(var(--tomato))]">.</span></h1>
+        {description && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -201,7 +201,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: ReactNode }>; label: string }) {
   // Versão 2: um só controlo segmentado; a opção escolhida é uma superfície branca elevada dentro da calha.
   if (useVersion() === 2) return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-raised p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -209,8 +209,8 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
-            value === o.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
+            'shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-4 py-1.5 text-[13.5px] font-medium transition-colors',
+            value === o.value ? 'border-ink bg-ink text-bg' : 'border-transparent bg-raised/70 text-ink/75 hover:text-ink',
           )}
         >
           {o.label}
@@ -265,7 +265,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(23_29_53/0.5)]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
+      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(17_19_46/0.4)]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
@@ -275,7 +275,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
       >
         <div className={cx('flex items-start justify-between gap-4 px-6 pt-6', v2 ? 'pb-2' : 'pb-2')}>
           <div>
-            <h2 className={v2 ? 'font-display text-[28px] leading-none text-ink' : 'text-lg font-semibold text-ink'}>{title}</h2>
+            <h2 className={v2 ? 'font-display text-[26px] leading-tight text-ink' : 'text-lg font-semibold text-ink'}>{title}</h2>
             {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
           </div>
           <IconButton label="Fechar" onClick={onClose} className="-mr-2 -mt-1"><X className="size-4" /></IconButton>
@@ -292,7 +292,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   return (
     <div className="min-w-0">
       <p className="truncate text-[13px] text-muted">{label}</p>
-      <p className={cx('num mt-1 text-xl font-semibold tracking-tight [.theme-v2_&]:font-display [.theme-v2_&]:text-[28px]', tone === 'ok' ? 'text-ok' : tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
+      <p className={cx('num mt-1 text-xl font-semibold tracking-tight [.theme-v2_&]:font-display [.theme-v2_&]:text-[26px]', tone === 'ok' ? 'text-ok' : tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted">{hint}</p>}
     </div>
   );

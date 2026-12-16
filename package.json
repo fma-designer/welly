@@ -17,7 +17,6 @@
     "build:static": "npm run typecheck && vite build --mode static && node scripts/artifact.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/figtree": "^5.3.0",
     "@fontsource-variable/outfit": "^5.3.0",
     "better-sqlite3": "^13.2.0",
