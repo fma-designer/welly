@@ -1,0 +1,26 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+import { fileURLToPath, URL } from 'node:url';
+
+// `vite build --mode static` gera a versão online: um único HTML, só Modo Demo.
+export default defineConfig(({ mode }) => {
+  const isStatic = mode === 'static';
+  return {
+    root: 'client',
+    base: isStatic ? './' : '/',
+    plugins: [react(), ...(isStatic ? [viteSingleFile()] : [])],
+    define: { 'import.meta.env.VITE_STATIC': JSON.stringify(isStatic ? '1' : '0') },
+    resolve: {
+      alias: {
+        '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
+        '@': fileURLToPath(new URL('./client/src', import.meta.url)),
+      },
+    },
+    server: {
+      port: 5173,
+      proxy: { '/api': { target: 'http://localhost:3001', changeOrigin: true } },
+    },
+    build: { outDir: isStatic ? '../dist-static' : '../dist', emptyOutDir: true },
+  };
+});
