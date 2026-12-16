@@ -65,7 +65,7 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
   return <textarea className={cx('field min-h-[84px] resize-y leading-relaxed', className)} {...p} />;
 }
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx('field cursor-pointer pr-8', className)} {...p}>{children}</select>;
+  return <select className={cx('field cursor-pointer', className)} {...p}>{children}</select>;
 }
 
 export function Checkbox({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {

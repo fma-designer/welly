@@ -179,9 +179,9 @@ export function Dashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
-          <Link to="/presencas" className="inline-flex h-8 items-center gap-2 rounded-full bg-accent px-3.5 text-[13px] font-medium text-accent-ink transition hover:bg-accent/90 active:scale-[0.97]">
-            <CalendarCheck2 className="size-3.5" aria-hidden /> Registar presenças
+          {isAdmin && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
+          <Link to="/presencas" className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink transition hover:bg-accent/90 active:scale-[0.97]">
+            <CalendarCheck2 className="size-4" aria-hidden /> Registar presenças
           </Link>
         </div>
       </div>

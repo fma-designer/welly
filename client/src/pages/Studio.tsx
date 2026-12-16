@@ -87,7 +87,7 @@ function Readiness({ icon, title, items, provider, onJump }: { icon: ReactNode; 
         {items.map((i) => (
           <li key={i.key}>
             <button type="button" onClick={() => onJump(i.key)} className={cx('flex items-center gap-2 text-left', i.ok ? 'text-muted' : 'text-ink hover:text-accent')}>
-              {i.ok ? <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden /> : <Circle className="size-4 shrink-0 text-muted/60" aria-hidden />}
+              {i.ok ? <CheckCircle2 className="check-lime size-[18px] shrink-0" aria-hidden /> : <Circle className="size-4 shrink-0 text-muted/60" aria-hidden />}
               {i.label}
             </button>
           </li>
