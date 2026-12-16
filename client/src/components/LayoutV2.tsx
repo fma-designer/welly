@@ -7,43 +7,35 @@ import { IconButton, cx } from './ui';
 import { NAV, StudioSwitcher, UserMenu, VERSIONS } from './Layout';
 
 /**
- * Versão 2 («Pinho») da moldura da app. Mesmas páginas e ferramentas da versão Lima, outra arrumação:
- * - barra lateral branca e densa (linhas de 34 px, marcador de pinho no item ativo), separada da pedra por uma linha fina;
- * - barra de topo com o caminho (grupo / página), o estado demo em texto calmo e a troca de versão sempre à vista;
- * - paleta de comandos (⌘K ou /) para saltar para qualquer ferramenta sem procurar no menu;
- * - no telemóvel, uma barra de separadores colada ao fundo com «Mais» para o resto do menu.
+ * Versão 2 («Cobalto») da moldura. Mesmas páginas e ferramentas da Lima, arrumação de produto moderno:
+ * - sem barra lateral: a marca, os três grupos (Estúdio, Pessoas, Gestão) numa calha de pílulas e, por baixo,
+ *   as páginas do grupo ativo; à direita «Procurar ⌘K», troca de versão, tema, estúdio e conta;
+ * - paleta «Ir para…» (⌘K, Ctrl+K ou /) para saltar para qualquer ferramenta;
+ * - no telemóvel, uma barra de separadores flutuante e o menu completo em «Mais».
  */
 
-/** Marca: três barras de alturas diferentes, como as molas de um reformer, e o nome em serifa. */
+/** Marca: «welly» em Archivo condensado e pesado, com um ponto lima. */
 export function WordmarkV2({ className }: { className?: string }) {
   return (
-    <span className={cx('flex items-center gap-2', className)}>
-      <svg viewBox="0 0 24 24" className="size-6 text-accent" aria-hidden>
-        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="currentColor" />
-        <path d="M7 16.5V10M12 16.5V7M17 16.5V12" stroke="rgb(var(--accent-ink))" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-      <span className="font-display text-[22px] leading-none tracking-[-0.01em] text-ink">Welly</span>
+    <span className={cx('font-display flex items-baseline text-[30px] leading-none text-ink', className)}>
+      welly<span className="ml-0.5 inline-block size-[9px] rounded-full bg-[#D6F36A] ring-[1.5px] ring-ink" aria-hidden />
     </span>
   );
 }
 
-function useNavItems() {
+function useNavGroups() {
   const { isAdmin } = useApp();
-  return useMemo(
-    () => NAV.flatMap((g) => g.items.filter((i) => !i.adminOnly || isAdmin).map((i) => ({ ...i, group: g.group }))),
-    [isAdmin],
-  );
+  return useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.adminOnly || isAdmin) })), [isAdmin]);
 }
+const matches = (to: string, path: string) => (to === '/' ? path === '/' : path.startsWith(to));
 
 function Keycap({ children }: { children: ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-line bg-surface px-1 font-sans text-[11px] font-medium text-muted">{children}</kbd>;
+  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-raised px-1 font-sans text-[11px] font-semibold text-muted">{children}</kbd>;
 }
-
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** Paleta de comandos: escreve para filtrar, setas para escolher, Enter para abrir. */
 function CommandPalette({ onClose }: { onClose: () => void }) {
-  const items = useNavItems();
+  const groups = useNavGroups();
   const { theme, setTheme, setVersion } = useApp();
   const nav = useNavigate();
   const [q, setQ] = useState('');
@@ -53,10 +45,10 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 
   type Cmd = { key: string; label: string; group: string; icon: ReactNode; run: () => void };
   const all: Cmd[] = useMemo(() => [
-    ...items.map((i) => ({ key: i.to, label: i.label, group: i.group, icon: i.icon, run: () => nav(i.to) })),
+    ...groups.flatMap((g) => g.items.map((i) => ({ key: i.to, label: i.label, group: g.group, icon: i.icon, run: () => nav(i.to) }))),
     { key: 'theme', label: theme === 'lima' ? 'Mudar para o tema escuro' : 'Mudar para o tema claro', group: 'Preferências', icon: theme === 'lima' ? <Moon /> : <Sun />, run: () => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima') },
-    { key: 'v1', label: 'Voltar à versão Lima (original)', group: 'Preferências', icon: <span className="block size-3 rounded-full bg-[#D0FF71] ring-1 ring-ink/30" />, run: () => setVersion(1) },
-  ], [items, nav, theme, setTheme, setVersion]);
+    { key: 'v1', label: 'Mudar para a versão Lima (original)', group: 'Preferências', icon: <span className="block size-3 rounded-full bg-[#D0FF71] ring-1 ring-ink/30" />, run: () => setVersion(1) },
+  ], [groups, nav, theme, setTheme, setVersion]);
 
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const shown = q ? all.filter((c) => norm(`${c.label} ${c.group}`).includes(norm(q))) : all;
@@ -75,27 +67,27 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   let lastGroup = '';
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]" onKeyDown={onKey}>
-      <div className="anim-fade absolute inset-0 bg-[rgb(16_20_18/0.42)]" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label="Ir para" className="anim-rise relative w-full max-w-[560px] overflow-hidden rounded-[14px] border border-line bg-surface shadow-pop">
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search className="size-4 shrink-0 text-muted" aria-hidden />
+      <div className="anim-fade absolute inset-0 bg-[rgb(23_29_53/0.5)]" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="Ir para" className="anim-rise relative w-full max-w-[580px] overflow-hidden rounded-3xl bg-surface shadow-pop">
+        <div className="flex items-center gap-3 px-5 pt-2">
+          <Search className="size-5 shrink-0 text-ink" aria-hidden />
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ir para…" aria-label="Procurar ferramenta"
             role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={shown[at] ? `cmdk-${shown[at].key}` : undefined}
-            className="h-12 flex-1 bg-transparent text-[15px] text-ink outline-none focus-visible:outline-none placeholder:text-muted/80" />
+            className="h-14 flex-1 bg-transparent text-lg font-medium text-ink outline-none placeholder:text-muted/70 focus-visible:outline-none" />
           <Keycap>Esc</Keycap>
         </div>
-        <ul ref={listRef} id="cmdk-list" role="listbox" className="max-h-[52vh] overflow-y-auto p-1.5">
+        <ul ref={listRef} id="cmdk-list" role="listbox" className="max-h-[52vh] overflow-y-auto px-2 pb-2">
           {shown.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted">Nada com «{q}».</li>}
           {shown.map((c, i) => {
             const head = c.group !== lastGroup ? (lastGroup = c.group) : null;
             return (
               <li key={c.key} role="presentation">
-                {head && <p className="px-2.5 pb-1 pt-2.5 text-xs text-muted">{head}</p>}
+                {head && <p className="px-3 pb-1 pt-3 text-xs font-semibold text-muted">{head}</p>}
                 <button id={`cmdk-${c.key}`} data-i={i} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => pick(c)}
-                  className={cx('flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm [&>svg]:size-4', i === at ? 'bg-raised text-ink' : 'text-ink/85')}>
-                  <span className="flex w-4 justify-center text-muted [&>svg]:size-4" aria-hidden>{c.icon}</span>
+                  className={cx('flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-medium', i === at ? 'bg-ink text-bg' : 'text-ink')}>
+                  <span className={cx('flex w-4 justify-center [&>svg]:size-4', i === at ? 'text-[#D6F36A]' : 'text-muted')} aria-hidden>{c.icon}</span>
                   <span className="flex-1 truncate">{c.label}</span>
-                  {i === at && <CornerDownLeft className="size-3.5 text-muted" aria-hidden />}
+                  {i === at && <CornerDownLeft className="size-3.5 opacity-70" aria-hidden />}
                 </button>
               </li>
             );
@@ -107,71 +99,55 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   );
 }
 
-function SidebarV2({ onNavigate, onSearch }: { onNavigate?: () => void; onSearch: () => void }) {
-  const { isAdmin } = useApp();
+function VersionSwitch({ className = 'hidden xl:inline-flex' }: { className?: string }) {
+  const { version, setVersion } = useApp();
   return (
-    <nav aria-label="Navegação principal" className="flex h-full flex-col">
-      <div className="space-y-3 px-3 pb-3 pt-5">
-        <WordmarkV2 className="px-1.5" />
-        <StudioSwitcher onNavigate={onNavigate} compact />
-        <button onClick={onSearch} className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-line bg-bg/60 px-2.5 text-left text-[13px] text-muted transition-colors hover:border-ink/20 hover:text-ink">
-          <Search className="size-4" aria-hidden />
-          <span className="flex-1">Ir para…</span>
-          <span className="flex gap-0.5"><Keycap>{isMac ? '⌘' : 'Ctrl'}</Keycap><Keycap>K</Keycap></span>
+    <div role="radiogroup" aria-label="Versão do design" className={cx('items-center gap-0.5 rounded-full bg-surface p-1', className)}>
+      {VERSIONS.map((v) => (
+        <button key={v.value} role="radio" aria-checked={version === v.value} onClick={() => setVersion(v.value)} title={v.hint}
+          className={cx('flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors',
+            version === v.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
+          <span className="size-2 rounded-full ring-1 ring-ink/20" style={{ background: v.value === 2 ? '#3157E8' : '#D0FF71' }} aria-hidden />
+          {v.label}
         </button>
-        {/* No telemóvel a troca de versão vive no menu */}
-        <div className="flex items-center justify-between gap-2 px-1 sm:hidden">
-          <span className="text-xs text-muted">Versão</span>
+      ))}
+    </div>
+  );
+}
+
+/** Menu completo no telemóvel: grupos e páginas em blocos, troca de versão e estúdio. */
+function MobileMenu({ onClose, onSearch }: { onClose: () => void; onSearch: () => void }) {
+  const groups = useNavGroups();
+  return (
+    <div className="fixed inset-0 z-40 lg:hidden">
+      <div className="anim-fade absolute inset-0 bg-[rgb(23_29_53/0.5)]" onClick={onClose} aria-hidden />
+      <aside className="anim-rise absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[28px] bg-bg px-4 pb-8 pt-4">
+        <div className="mb-4 flex items-center justify-between">
+          <WordmarkV2 />
+          <IconButton label="Fechar menu" onClick={onClose}><X className="size-5" /></IconButton>
+        </div>
+        <button onClick={onSearch} className="mb-3 flex h-11 w-full items-center gap-2.5 rounded-full bg-surface px-4 text-left text-sm text-muted"><Search className="size-4" aria-hidden />Ir para…</button>
+        <div className="mb-5 space-y-2">
+          <StudioSwitcher onNavigate={onClose} compact />
           <VersionSwitch className="inline-flex" />
         </div>
-      </div>
-      <div className="flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-3">
-        {NAV.map((g) => (
-          <div key={g.group}>
-            <p className="px-2.5 pb-2 text-xs text-muted">{g.group}</p>
-            <ul className="space-y-0.5">
-              {g.items.filter((item) => !item.adminOnly || isAdmin).map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.to === '/'}
-                    onClick={onNavigate}
-                    className={({ isActive }) => cx(
-                      'relative flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors [&>svg]:size-4 [&>svg]:shrink-0',
-                      isActive
-                        ? 'bg-raised font-medium text-ink before:absolute before:-left-3 before:top-2 before:h-[18px] before:w-[3px] before:rounded-r-full before:bg-accent [&>svg]:text-accent'
-                        : 'text-ink/70 hover:bg-raised/60 hover:text-ink [&>svg]:text-muted',
-                    )}
-                  >
-                    {item.icon}
-                    {item.label}
+        {groups.map((g) => (
+          <div key={g.group} className="mb-5">
+            <p className="font-display mb-2 text-[26px] leading-none text-ink">{g.group}</p>
+            <ul className="grid grid-cols-2 gap-2">
+              {g.items.map((i) => (
+                <li key={i.to}>
+                  <NavLink to={i.to} end={i.to === '/'} onClick={onClose}
+                    className={({ isActive }) => cx('flex h-12 items-center gap-2.5 rounded-2xl px-3 text-[13px] font-semibold [&>svg]:size-4 [&>svg]:shrink-0', isActive ? 'bg-[#3157E8] text-white [&>svg]:text-[#D6F36A]' : 'bg-surface text-ink [&>svg]:text-muted')}>
+                    {i.icon}<span className="truncate">{i.label}</span>
                   </NavLink>
                 </li>
               ))}
             </ul>
           </div>
         ))}
-      </div>
-      <div className="border-t border-line p-2">
         <UserMenu compact />
-      </div>
-    </nav>
-  );
-}
-
-/** Troca de versão sempre visível no topo: Lima (original) ou Pinho (nova). */
-function VersionSwitch({ className = 'hidden sm:inline-flex' }: { className?: string }) {
-  const { version, setVersion } = useApp();
-  return (
-    <div role="radiogroup" aria-label="Versão do design" className={cx('items-center gap-0.5 rounded-lg border border-line bg-raised/60 p-0.5', className)}>
-      {VERSIONS.map((v) => (
-        <button key={v.value} role="radio" aria-checked={version === v.value} onClick={() => setVersion(v.value)} title={v.hint}
-          className={cx('flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium transition-colors',
-            version === v.value ? 'bg-surface text-ink shadow-[0_0_0_1px_rgb(var(--line))]' : 'text-muted hover:text-ink')}>
-          <span className="size-2 rounded-full ring-1 ring-ink/20" style={{ background: v.swatch[2] }} aria-hidden />
-          {v.label}
-        </button>
-      ))}
+      </aside>
     </div>
   );
 }
@@ -184,17 +160,18 @@ const TABS = [
 ];
 
 export function LayoutV2() {
-  const { mode, user, theme, setTheme } = useApp();
-  const items = useNavItems();
+  const { mode, theme, setTheme } = useApp();
+  const groups = useNavGroups();
+  const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const loc = useLocation();
   useEffect(() => setMobileOpen(false), [loc.pathname]);
 
-  // ⌘K / Ctrl+K em qualquer sítio; «/» fora de campos de texto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable;
+      const t = e.target as HTMLElement;
+      const typing = /INPUT|TEXTAREA|SELECT/.test(t?.tagName) || t?.isContentEditable;
       if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setPalette((p) => !p); }
       else if (e.key === '/' && !typing && !palette) { e.preventDefault(); setPalette(true); }
     };
@@ -202,69 +179,73 @@ export function LayoutV2() {
     return () => document.removeEventListener('keydown', onKey);
   }, [palette]);
 
-  const here = items.find((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)));
+  // O grupo ativo é o da página aberta (a ficha de um cliente fica em «Pessoas»).
+  const active = groups.find((g) => g.items.some((i) => matches(i.to, loc.pathname))) ?? groups[0];
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="no-print sticky top-0 hidden h-dvh border-r border-line bg-surface lg:block">
-        <SidebarV2 onSearch={() => setPalette(true)} />
-      </aside>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="anim-fade absolute inset-0 bg-[rgb(16_20_18/0.42)]" onClick={() => setMobileOpen(false)} aria-hidden />
-          <aside className="anim-rise absolute inset-y-0 left-0 w-[280px] max-w-[85vw] border-r border-line bg-surface">
-            <IconButton label="Fechar menu" className="absolute right-2 top-4" onClick={() => setMobileOpen(false)}><X className="size-5" /></IconButton>
-            <SidebarV2 onNavigate={() => setMobileOpen(false)} onSearch={() => { setMobileOpen(false); setPalette(true); }} />
-          </aside>
-        </div>
-      )}
-
-      <div className="min-w-0">
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur sm:px-6 lg:px-10">
-          <IconButton label="Abrir menu" className="-ml-1.5 lg:hidden" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton>
-          <WordmarkV2 className="lg:hidden" />
-          <p className="hidden min-w-0 items-center gap-2 truncate text-[13px] lg:flex">
-            <span className="text-muted">{here?.group ?? 'Estúdio'}</span>
-            <span className="text-line" aria-hidden>/</span>
-            <span className="truncate text-ink">{here?.label ?? 'Ficha do cliente'}</span>
-          </p>
+    <div className="min-h-dvh">
+      <header className="no-print sticky top-0 z-20 bg-bg/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:gap-3 lg:px-8">
+          <WordmarkV2 />
+          <nav aria-label="Secções" className="ml-4 hidden items-center gap-0.5 rounded-full bg-surface p-1 lg:flex">
+            {groups.map((g) => (
+              <button key={g.group} onClick={() => nav(g.items[0].to)} aria-current={g === active ? 'true' : undefined}
+                className={cx('h-9 rounded-full px-4 text-[13.5px] font-semibold transition-colors', g === active ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
+                {g.group}
+              </button>
+            ))}
+          </nav>
           <div className="flex-1" />
-          <span className="hidden items-center gap-2 text-[12.5px] text-muted md:flex">
-            <span className={cx('size-1.5 rounded-full', mode === 'demo' ? 'bg-warn' : 'bg-ok')} aria-hidden />
-            {mode === 'demo' ? 'Modo Demo · dados só neste browser' : 'Ligado ao servidor'}
-            <span className="text-line" aria-hidden>·</span>
-            {user?.role === 'admin' ? 'Admin' : 'Equipa'}
-          </span>
-          {mode === 'demo' && <span className="rounded-[5px] border border-warn/30 px-1.5 py-px text-[11.5px] font-medium text-warn md:hidden">Demo</span>}
+          <button onClick={() => setPalette(true)} className="hidden h-10 w-52 items-center gap-2 rounded-full bg-surface pl-4 pr-2 text-left text-[13px] text-muted transition-colors hover:text-ink lg:flex">
+            <Search className="size-4" aria-hidden /><span className="flex-1">Procurar</span>
+            <span className="flex gap-0.5"><Keycap>{isMac ? '⌘' : 'Ctrl'}</Keycap><Keycap>K</Keycap></span>
+          </button>
           <VersionSwitch />
-          <IconButton label="Procurar" className="lg:hidden" onClick={() => setPalette(true)}><Search className="size-[18px]" /></IconButton>
-          <IconButton label={theme === 'lima' ? 'Tema escuro' : 'Tema claro'} onClick={() => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima')}>
+          {mode === 'demo' && <span className="rounded-full bg-[#F07868] px-2.5 py-1 text-[11.5px] font-semibold text-[#171D35] lg:hidden">Demo</span>}
+          <IconButton label="Procurar" className="bg-surface lg:hidden" onClick={() => setPalette(true)}><Search className="size-[18px]" /></IconButton>
+          <IconButton label={theme === 'lima' ? 'Tema escuro' : 'Tema claro'} className="bg-surface" onClick={() => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima')}>
             {theme === 'lima' ? <Moon className="size-[18px]" /> : <Sun className="size-[18px]" />}
           </IconButton>
-        </header>
-        <main className="mx-auto w-full max-w-[1360px] px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-8">
-          <Outlet />
-        </main>
+          <div className="hidden w-52 lg:block"><StudioSwitcher compact /></div>
+          <div className="hidden lg:block"><UserMenu avatarOnly /></div>
+          <IconButton label="Abrir menu" className="bg-surface lg:hidden" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton>
+        </div>
+        <div className="mx-auto hidden max-w-[1440px] items-center gap-1 overflow-x-auto px-4 pb-3 sm:px-6 lg:flex lg:px-8">
+          {active.items.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === '/'}
+              className={({ isActive }) => cx('flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors [&>svg]:size-4',
+                isActive ? 'bg-[#3157E8] text-white [&>svg]:text-[#D6F36A]' : 'text-ink/70 hover:bg-surface hover:text-ink [&>svg]:text-muted')}>
+              {i.icon}{i.label}
+            </NavLink>
+          ))}
+          <div className="flex-1" />
+          {mode === 'demo' && <span className="flex shrink-0 items-center gap-2 text-[12.5px] font-medium text-muted"><span className="size-2 rounded-full bg-[#F07868]" aria-hidden />Modo Demo · dados só neste browser</span>}
+        </div>
+      </header>
 
-        <nav aria-label="Atalhos" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          <ul className="grid grid-cols-5">
-            {TABS.map(({ to, label, icon: Icon }) => (
-              <li key={to}>
-                <NavLink to={to} end={to === '/'}
-                  className={({ isActive }) => cx('relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-accent before:absolute before:inset-x-6 before:top-0 before:h-[2px] before:bg-accent' : 'text-muted hover:text-ink')}>
-                  <Icon className="size-5" aria-hidden />{label}
-                </NavLink>
-              </li>
-            ))}
-            <li>
-              <button onClick={() => setMobileOpen(true)} className="flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted hover:text-ink">
-                <MoreHorizontal className="size-5" aria-hidden />Mais
-              </button>
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-16">
+        <Outlet />
+      </main>
+
+      <nav aria-label="Atalhos" className="no-print fixed inset-x-3 bottom-3 z-30 rounded-full bg-[#171D35] p-1.5 lg:hidden">
+        <ul className="grid grid-cols-5">
+          {TABS.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink to={to} end={to === '/'}
+                className={({ isActive }) => cx('flex h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold transition-colors', isActive ? 'bg-[#D6F36A] text-[#171D35]' : 'text-[#F4F0E8]/70 hover:text-[#F4F0E8]')}>
+                <Icon className="size-[18px]" aria-hidden />{label}
+              </NavLink>
             </li>
-          </ul>
-        </nav>
-      </div>
+          ))}
+          <li>
+            <button onClick={() => setMobileOpen(true)} className="flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold text-[#F4F0E8]/70 hover:text-[#F4F0E8]">
+              <MoreHorizontal className="size-[18px]" aria-hidden />Mais
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {mobileOpen && <MobileMenu onClose={() => setMobileOpen(false)} onSearch={() => { setMobileOpen(false); setPalette(true); }} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
     </div>
   );

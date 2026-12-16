@@ -46,32 +46,25 @@ export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]
 }
 
 /**
- * Versão 2: os números da página numa só faixa, separados por linhas finas, como as colunas de um livro de registo.
- * Etiqueta em cima, número grande em serifa, contexto por baixo. O número principal leva um traço de pinho.
+ * Versão 2 (Cobalto): os números da página como blocos. O principal é um bloco cobalto com o número em lima;
+ * os outros são cartões brancos. Números grandes em Archivo condensado.
  */
 function SummaryStrip({ items, label }: { items: SummaryItem[]; label: string }) {
+  const lead = Math.max(0, items.findIndex((it) => it.tone === 'highlight'));
   return (
-    <section aria-label={label} className={cx('panel mb-6 grid grid-cols-2 overflow-hidden', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+    <section aria-label={label} className={cx('mb-6 grid grid-cols-2 gap-3', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
       {items.map((it, i) => {
+        const strong = i === lead;
         const body = (
           <>
-            <p className="flex items-center gap-2 text-[13px] text-muted [&>span>svg]:size-4">
-              <span aria-hidden className="text-muted">{it.icon}</span>{it.label}
+            <p className={cx('flex items-center gap-2 text-[13px] font-medium [&>span>svg]:size-4', strong ? 'text-white/80' : 'text-muted')}>
+              <span aria-hidden className={strong ? 'text-[#D6F36A]' : 'text-ink'}>{it.icon}</span>{it.label}
             </p>
-            <p className={cx('font-display num mt-3 truncate text-[34px] leading-none sm:text-[40px]', it.tone === 'alert' ? 'text-danger' : 'text-ink')}>{it.value}</p>
-            {it.hint && <p className="mt-2 truncate text-xs text-muted">{it.hint}</p>}
-            {it.tone === 'highlight' && <span className="absolute inset-x-5 top-0 h-[2px] bg-accent" aria-hidden />}
+            <p className={cx('font-display num mt-4 truncate text-[44px] leading-none sm:text-[56px]', strong ? 'text-[#D6F36A]' : it.tone === 'alert' ? 'text-danger' : 'text-ink')}>{it.value}</p>
+            {it.hint && <p className={cx('mt-2 truncate text-xs', strong ? 'text-white/70' : 'text-muted')}>{it.hint}</p>}
           </>
         );
-        const cls = cx(
-          'relative flex min-w-0 flex-col p-5',
-          // linhas entre colunas e entre linhas da grelha (2 colunas no telemóvel, 3 ou 4 no computador)
-          i % 2 === 1 && 'border-l border-line',
-          i >= 2 && 'max-lg:border-t max-lg:border-line',
-          i > 0 && 'lg:border-l lg:border-line',
-          i % 2 === 0 && i > 0 && 'max-lg:border-l-0',
-          it.to && 'transition-colors hover:bg-raised/50',
-        );
+        const cls = cx('flex min-w-0 flex-col rounded-3xl p-5 transition-transform', strong ? 'bg-[#3157E8]' : 'bg-surface', it.to && 'hover:-translate-y-0.5');
         return it.to
           ? <Link key={it.label} to={it.to} className={cls}>{body}</Link>
           : <div key={it.label} className={cls}>{body}</div>;

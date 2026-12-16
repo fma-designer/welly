@@ -76,17 +76,16 @@ Página pública de venda (`client/src/pages/Landing.tsx`), sempre no tema Lima.
 - **Botões:** são todos verde-lima com texto preto. «Experimentar a demo» leva a `/demo`, que entra no Modo Demo.
 - **Limitação:** não há checkout nem pagamento; os planos ainda não limitam funcionalidades na app.
 
-## Versão 2 · «Pinho» (dezembro de 2026)
+## Versão 2 · «Cobalto» (dezembro de 2026)
 
-Segunda versão de design, ao lado da Lima, com as mesmas páginas e ferramentas (pedido do utilizador: poder alternar e escolher mais tarde). A Lima não mudou.
+Segunda versão de design, ao lado da Lima, com as mesmas páginas e ferramentas (pedido do utilizador: poder alternar e escolher mais tarde). A Lima não mudou. Substitui a primeira tentativa («Pinho», pedra e verde-pinho com serifa), rejeitada por parecer feita por IA; os screenshots dela estão em `redesign-v2/arquivo-pinho/` nos ficheiros do projeto.
 
-- **Trocar de versão:** seletor «Lima / Pinho» na barra de topo da versão 2, secção «Versão do design» no menu de tema da versão 1, ou `?v=1` / `?v=2` no endereço. A escolha fica guardada em `welly-version`. Claro/escuro continua em `welly-theme-v3` e vale para as duas.
-- **Direção:** o próprio estúdio (paredes de cal, madeira do reformer, linho). Carácter: calmo, exato, um pouco quente.
-- **Cores (`.theme-v2`):** fundo pedra `#F3F1EC`, painéis brancos com linha fina e sem sombra, texto `#1A1D1B`, acento verde-pinho `#24473A` (botões, seleção, gráficos), carvalho `#B08155` só como segunda cor. Escuro: `#111312` com acento sálvia `#A9CDB8`.
-- **Letra:** Instrument Sans na interface; Newsreader (serifa) em títulos de página e números grandes.
-- **Forma:** cantos 8/10/14 px, botões retangulares, filtros num só controlo segmentado, etiquetas com contorno fino.
-- **Moldura (`LayoutV2.tsx`):** barra lateral branca e densa com marcador de pinho no item ativo; barra de topo com caminho (grupo / página), estado demo em texto, troca de versão e tema; paleta de comandos «Ir para…» (⌘K, Ctrl+K ou /); no telemóvel, separadores colados ao fundo com «Mais».
-- **Visão geral (`DashboardV2.tsx`):** o mês num só painel de quatro colunas; o dia como uma régua de horas com as aulas e a hora atual; faturação e «Saúde do mês» lado a lado; ocupação, tarefas e atividade em linha do tempo.
-- **Assinatura:** a «régua» (`Ruler`), progresso desenhado como uma escala de marcas, como as molas do reformer.
-- **Resto das páginas:** usam os mesmos ficheiros; mudam pelos tokens e pelas variantes v2 dos componentes base (`ui.tsx`, `SummaryCards.tsx`).
+- **Referências do utilizador:** tipografia enorme e confiante, paletas saturadas (cobalto elétrico, lima ácida, tinta-navy, lilás, porcelana, coral) e um painel denso tipo «Vela» com visualizações próprias.
+- **Trocar de versão:** seletor «Lima / Cobalto» na barra de topo da versão 2, secção «Versão do design» no menu de tema da versão 1, ou `?v=1` / `?v=2` no endereço. Fica em `welly-version`; claro/escuro continua em `welly-theme-v3`.
+- **Cores (`.theme-v2`):** fundo porcelana `#F4F0E8`, cartões brancos de 20 px sem sombra, texto tinta-navy `#171D35`, ações em cobalto `#3157E8`, destaque lima ácida `#D6F36A`, lilás `#C989F2` e coral `#F07868` em blocos e séries. Escuro: fundo `#0E1224`, cartões `#171D35`.
+- **Letra:** Archivo variável; títulos e números grandes em Archivo condensado (largura 62 %) e peso 800.
+- **Forma:** botões e filtros em pílula; o número principal de cada página é um bloco cobalto com o número em lima.
+- **Moldura (`LayoutV2.tsx`):** sem barra lateral. Topo com a marca, os grupos (Estúdio, Pessoas, Gestão) numa calha de pílulas e as páginas do grupo por baixo; «Procurar ⌘K», versão, tema, estúdio e conta à direita. No telemóvel, barra de separadores flutuante tinta com o ativo em lima e menu completo em «Mais».
+- **Visão geral (`DashboardV2.tsx`):** metas como colunas cheias (o que falta fica pontilhado), faturação num bloco tinta com os últimos seis meses, clientes ativos num bloco lilás, o dia em colunas por hora, alertas num bloco cobalto com a ação principal, saúde do mês em barras segmentadas, ocupação numa barra empilhada por modalidade.
+- **Resto das páginas:** mesmos ficheiros; mudam pelos tokens e pelas variantes v2 de `ui.tsx` e `SummaryCards.tsx`.
 - A landing page (`/site`) continua igual nas duas versões.

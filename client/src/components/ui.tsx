@@ -7,12 +7,12 @@ import { useVersion } from '@/lib/app';
 export const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-/** Versão 2 (Pinho): retângulos de cantos suaves, sem sombra colorida; o principal é pinho cheio. */
+/** Versão 2 (Cobalto): pílulas firmes; o principal é cobalto cheio, o secundário branco com contorno tinta. */
 const VARIANTS_V2: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink hover:bg-accent/90',
-  secondary: 'border border-line bg-surface text-ink hover:border-ink/25 hover:bg-raised/60',
+  primary: 'bg-accent text-accent-ink hover:bg-ink',
+  secondary: 'border border-ink/15 bg-surface text-ink hover:border-ink/40',
   ghost: 'text-muted hover:bg-raised hover:text-ink',
-  danger: 'border border-danger/25 bg-surface text-danger hover:bg-danger-soft',
+  danger: 'bg-danger text-white hover:brightness-110',
 };
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent/90 shadow-[0_8px_20px_-8px_rgb(var(--accent)/0.6)]',
@@ -29,8 +29,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         ref={ref}
         disabled={disabled || loading}
         className={cx(
-          'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
-          size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm',
+          'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
+          size === 'sm' ? 'h-9 px-4 text-[13px]' : 'h-11 px-5 text-sm',
           VARIANTS_V2[variant],
           className,
         )}
@@ -65,7 +65,7 @@ export function IconButton({ label, children, className, ...rest }: ButtonHTMLAt
     <button
       aria-label={label}
       title={label}
-      className={cx(v2 ? 'inline-flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-ink active:scale-95' : 'inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink active:scale-95', className)}
+      className={cx(v2 ? 'inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised hover:text-ink active:scale-95' : 'inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink active:scale-95', className)}
       {...rest}
     >
       {children}
@@ -115,25 +115,25 @@ const TONES: Record<Tone, string> = {
   warn: 'bg-warn-soft text-warn',
   danger: 'bg-danger-soft text-danger',
 };
-/** Versão 2: etiquetas retas com contorno fino; a cor fica no texto, não no fundo. */
+/** Versão 2: pílulas cheias e pequenas, em cores firmes da paleta. */
 const TONES_V2: Record<Tone, string> = {
-  neutral: 'border-line text-muted',
-  accent: 'border-accent/30 bg-accent-soft/60 text-accent',
-  ok: 'border-ok/25 text-ok',
-  warn: 'border-warn/30 text-warn',
-  danger: 'border-danger/30 text-danger',
+  neutral: 'bg-raised text-ink/80',
+  accent: 'bg-lime text-[#171D35]',
+  ok: 'bg-ok-soft text-ok',
+  warn: 'bg-warn-soft text-warn',
+  danger: 'bg-danger-soft text-danger',
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  if (useVersion() === 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-[5px] border px-1.5 py-px text-[11.5px] font-medium [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
+  if (useVersion() === 2) return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold [&>svg]:size-3', TONES_V2[tone], className)}>{children}</span>;
   return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
 }
 
 /** Iniciais num círculo: fundo preto e letras verde-lima em toda a app (clientes, equipa, presenças, utilizadores). */
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
-  // Versão 2: iniciais em pinho sobre verde muito claro, com a serifa dos títulos.
+  // Versão 2: iniciais tinta sobre lilás, em Archivo condensado.
   if (useVersion() === 2) return (
-    <span className={cx('font-display inline-flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-medium text-accent ring-1 ring-inset ring-accent/15', s, size === 'lg' ? 'text-lg' : size === 'md' ? 'text-[13px]' : 'text-xs')} aria-hidden>
+    <span className={cx('font-display inline-flex shrink-0 items-center justify-center rounded-full bg-[#C989F2] text-[#171D35]', s, size === 'lg' ? 'text-lg' : size === 'md' ? 'text-sm' : 'text-xs')} aria-hidden>
       {initials(name)}
     </span>
   );
@@ -169,7 +169,7 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
       <div className="mb-3 text-ink [&>svg]:size-7 [.theme-v2_&]:text-muted [.theme-v2_&>svg]:size-6" aria-hidden>{icon}</div>
-      <p className="font-medium text-ink [.theme-v2_&]:font-display [.theme-v2_&]:text-lg [.theme-v2_&]:font-normal">{title}</p>
+      <p className="font-medium text-ink [.theme-v2_&]:font-display [.theme-v2_&]:text-2xl">{title}</p>
       {children && <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -177,11 +177,11 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
-  // Versão 2: título em serifa grande, descrição curta e ações alinhadas à base; uma linha fina fecha o cabeçalho.
+  // Versão 2: título enorme em Archivo condensado, descrição curta e ações alinhadas à base.
   if (useVersion() === 2) return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-line pb-5">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        <h1 className="text-[34px] leading-[1.05] text-ink sm:text-[40px]">{title}</h1>
+        <h1 className="text-[52px] text-ink sm:text-[72px]">{title}</h1>
         {description && <p className="mt-2 max-w-2xl text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -201,7 +201,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: ReactNode }>; label: string }) {
   // Versão 2: um só controlo segmentado; a opção escolhida é uma superfície branca elevada dentro da calha.
   if (useVersion() === 2) return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-raised/70 p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-raised p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -209,8 +209,8 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-            value === o.value ? 'bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_rgb(var(--line))]' : 'text-muted hover:text-ink',
+            'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+            value === o.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
           )}
         >
           {o.label}
@@ -265,7 +265,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(16_20_18/0.42)]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
+      <div className={cx('anim-fade absolute inset-0', v2 ? 'bg-[rgb(23_29_53/0.5)]' : 'bg-[rgb(20_16_40/0.35)] backdrop-blur-sm')} onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
@@ -273,15 +273,15 @@ export function Modal({ open, onClose, title, description, children, footer, wid
         aria-label={title}
         className={cx('anim-rise relative flex max-h-[92vh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-pop sm:rounded-3xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
       >
-        <div className={cx('flex items-start justify-between gap-4 px-6 pt-6', v2 ? 'border-b border-line pb-4' : 'pb-2')}>
+        <div className={cx('flex items-start justify-between gap-4 px-6 pt-6', v2 ? 'pb-2' : 'pb-2')}>
           <div>
-            <h2 className={v2 ? 'font-display text-[22px] leading-tight text-ink' : 'text-lg font-semibold text-ink'}>{title}</h2>
+            <h2 className={v2 ? 'font-display text-[28px] leading-none text-ink' : 'text-lg font-semibold text-ink'}>{title}</h2>
             {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
           </div>
           <IconButton label="Fechar" onClick={onClose} className="-mr-2 -mt-1"><X className="size-4" /></IconButton>
         </div>
         {children ? <div className="overflow-y-auto px-6 py-4">{children}</div> : <div className="pb-3" />}
-        {footer && <div className={cx('flex flex-wrap justify-end gap-2 px-6', v2 ? 'border-t border-line bg-raised/40 py-3.5 sm:rounded-b-3xl' : 'pb-6 pt-3')}>{footer}</div>}
+        {footer && <div className={cx('flex flex-wrap justify-end gap-2 px-6', v2 ? 'pb-6 pt-3' : 'pb-6 pt-3')}>{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -292,7 +292,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   return (
     <div className="min-w-0">
       <p className="truncate text-[13px] text-muted">{label}</p>
-      <p className={cx('num mt-1 text-xl font-semibold tracking-tight [.theme-v2_&]:font-display [.theme-v2_&]:text-2xl [.theme-v2_&]:font-normal', tone === 'ok' ? 'text-ok' : tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
+      <p className={cx('num mt-1 text-xl font-semibold tracking-tight [.theme-v2_&]:font-display [.theme-v2_&]:text-[28px]', tone === 'ok' ? 'text-ok' : tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted">{hint}</p>}
     </div>
   );

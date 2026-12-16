@@ -1,7 +1,6 @@
 @import '@fontsource-variable/figtree';
-/* Versão 2 (Pinho): Instrument Sans na interface e Newsreader nos títulos e números grandes. */
-@import '@fontsource-variable/instrument-sans';
-@import '@fontsource-variable/newsreader/opsz.css';
+/* Versão 2 (Cobalto): Archivo variável, com largura condensada nos títulos e números grandes. */
+@import '@fontsource-variable/archivo/wdth.css';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -150,89 +149,85 @@
   /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
   .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
 
-  /* ── Versão 2 · «Pinho» ─────────────────────────────────────────────────────────────────────────
-     Direção: o próprio estúdio. Paredes de cal, madeira clara do reformer, linho, luz da manhã.
-     Carácter: calmo, exato, um pouco quente. Neutros de pedra (quase cinzentos), um só acento verde-pinho
-     para ações e seleção, carvalho como segunda cor só nos gráficos. Cantos mais retos (6/10/14 px),
-     linhas finas em vez de sombras, títulos e números grandes em serifa. Assinatura: a «régua»,
-     progresso desenhado como uma escala com marcas, como a escala das molas do reformer. */
+  /* ── Versão 2 · «Cobalto» ───────────────────────────────────────────────────────────────────────
+     A partir das referências do utilizador (dezembro de 2026): tipografia grande e confiante, cores
+     saturadas em blocos, painel denso e trabalhado. Paleta: porcelana #F4F0E8, tinta-navy #171D35,
+     cobalto elétrico #3157E8 (ações), lima ácida #D6F36A (o número que importa), lilás #C989F2 e
+     coral #F07868 (alertas e séries). Letra: Archivo; títulos e números grandes em Archivo condensado
+     muito pesado. Cartões brancos de 20 px sobre porcelana, sem sombras; os blocos de cor fazem o resto. */
   .theme-v2 {
-    --font-sans: 'Instrument Sans Variable';
-    --font-display: 'Newsreader Variable';
-    --r-xl: 0.5rem;
-    --r-2xl: 0.625rem;
-    --r-3xl: 0.875rem;
-    --bg: 243 241 236;
+    --font-sans: 'Archivo Variable';
+    --r-xl: 0.75rem;
+    --r-2xl: 1rem;
+    --r-3xl: 1.25rem;
+    --bg: 244 240 232;
     --surface: 255 255 255;
     --panel: 255 255 255;
-    --raised: 236 233 226;
-    --line: 223 220 212;
-    --ink: 26 29 27;
-    --muted: 104 108 102;
-    --accent: 36 71 58;
-    --accent-ink: 248 247 242;
-    --accent-soft: 223 233 226;
-    --lime: 36 71 58;
-    --chart: 36 71 58;
-    --oak: 176 129 85;
-    --inverse: 26 29 27;
-    --inverse-ink: 248 247 242;
-    --goal-revenue: 36 71 58;
-    --goal-clients: 176 129 85;
-    --goal-occupancy: 120 148 134;
-    --goal-active: 104 108 102;
-    --tile-ink: 26 29 27;
-    --dot-ring: 255 255 255;
-    --ok: 36 120 74;
-    --warn: 164 108 20;
-    --danger: 184 50 48;
+    --raised: 236 231 221;
+    --line: 226 220 208;
+    --ink: 23 29 53;
+    --muted: 104 108 128;
+    --accent: 49 87 232;
+    --accent-ink: 255 255 255;
+    --accent-soft: 224 231 253;
+    --lime: 214 243 106;
+    --chart: 49 87 232;
+    --lilac: 201 137 242;
+    --coral: 240 120 104;
+    --inverse: 23 29 53;
+    --inverse-ink: 244 240 232;
+    --goal-revenue: 49 87 232;
+    --goal-clients: 201 137 242;
+    --goal-occupancy: 240 120 104;
+    --goal-active: 23 29 53;
+    --tile-ink: 23 29 53;
+    --dot-ring: 23 29 53;
+    --ok: 22 130 80;
+    --warn: 190 110 10;
+    --danger: 214 64 48;
     color-scheme: light;
   }
   .dark.theme-v2 {
-    --bg: 17 19 18;
-    --surface: 25 28 26;
-    --panel: 25 28 26;
-    --raised: 34 38 35;
-    --line: 44 49 46;
-    --ink: 234 235 229;
-    --muted: 152 158 150;
-    --accent: 169 205 184;
-    --accent-ink: 17 19 18;
-    --accent-soft: 35 52 44;
-    --lime: 169 205 184;
-    --chart: 169 205 184;
-    --oak: 206 162 118;
-    --inverse: 234 235 229;
-    --inverse-ink: 17 19 18;
-    --goal-revenue: 169 205 184;
-    --goal-clients: 206 162 118;
-    --goal-occupancy: 110 140 126;
-    --goal-active: 152 158 150;
-    --tile-ink: 234 235 229;
-    --dot-ring: 25 28 26;
-    --ok: 120 200 150;
-    --warn: 226 176 92;
-    --danger: 240 120 110;
+    --bg: 14 18 36;
+    --surface: 23 29 53;
+    --panel: 23 29 53;
+    --raised: 33 40 70;
+    --line: 45 53 88;
+    --ink: 244 240 232;
+    --muted: 160 166 192;
+    --accent: 108 140 255;
+    --accent-ink: 14 18 36;
+    --accent-soft: 34 46 98;
+    --chart: 108 140 255;
+    --inverse: 244 240 232;
+    --inverse-ink: 14 18 36;
+    --goal-revenue: 108 140 255;
+    --goal-active: 244 240 232;
+    --tile-ink: 244 240 232;
+    --dot-ring: 23 29 53;
+    --ok: 120 214 150;
+    --warn: 240 184 90;
+    --danger: 255 128 110;
     color-scheme: dark;
   }
-  .theme-v2 body, body.theme-v2 { background-image: none; font-feature-settings: 'kern'; }
-  /* Painéis: brancos com linha fina, sem sombra. A profundidade vem do degrau entre a pedra e o branco. */
-  .theme-v2 .panel { background: rgb(var(--surface)); border-color: rgb(var(--line)); box-shadow: none; }
+  .theme-v2 body, body.theme-v2 { background-image: none; font-feature-settings: 'ss01'; }
+  .theme-v2 .panel { background: rgb(var(--surface)); border-color: transparent; box-shadow: none; }
   .theme-v2 .shadow-soft { box-shadow: none; }
-  .theme-v2 .shadow-pop { box-shadow: 0 1px 0 rgb(var(--line)), 0 18px 40px -20px rgb(20 24 22 / 0.28); }
-  /* Blocos de resumo e metas: superfícies brancas; o destaque é uma linha de pinho no topo, não um bloco de cor. */
-  .theme-v2 .goal-tile { background: rgb(var(--surface)); border: 1px solid rgb(var(--line)); box-shadow: inset 0 2px 0 rgb(var(--accent)); }
-  .theme-v2 .goal-icon { color: rgb(var(--muted)); }
-  .theme-v2 .goal-bar { background: rgb(var(--accent)); }
-  /* Barras de progresso: finas e retas, em pinho. */
-  .theme-v2 .progress-fill { border-radius: 1px; }
+  .theme-v2 .shadow-pop { box-shadow: 0 24px 60px -24px rgb(23 29 53 / 0.45), 0 0 0 1px rgb(var(--line)); }
+  .theme-v2 .goal-tile { background: rgb(var(--accent)); color: rgb(var(--accent-ink)); }
+  .theme-v2 .goal-tile .text-ink, .theme-v2 .goal-tile .text-muted { color: inherit; }
+  .theme-v2 .goal-icon { color: rgb(var(--lime)); }
+  .theme-v2 .goal-sub { color: rgb(var(--accent-ink) / 0.75); }
+  .theme-v2 .goal-bar { background: rgb(var(--lime)); }
   .theme-v2 .text-accent { color: rgb(var(--accent)); }
-  /* Títulos de página e números grandes em serifa. */
-  .theme-v2 .font-display { font-family: var(--font-display), ui-serif, Georgia, serif; font-optical-sizing: auto; }
-  .theme-v2 h1 { font-family: var(--font-display), ui-serif, Georgia, serif; font-weight: 400; letter-spacing: -0.02em; }
-  .theme-v2 .field { border-radius: var(--r-xl); }
-  .theme-v2 ::selection { background: rgb(var(--accent) / 0.18); }
-  .theme-v2 :focus-visible { outline-color: rgb(var(--accent)); }
+  /* Títulos e números grandes: Archivo condensado e pesado. */
+  .theme-v2 .font-display { font-stretch: 62%; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  .theme-v2 h1 { font-stretch: 62%; font-weight: 800; letter-spacing: -0.005em; line-height: 0.92; }
+  .theme-v2 .field { border-radius: var(--r-xl); background: rgb(var(--surface)); }
+  .theme-v2 ::selection { background: rgb(var(--lime)); color: rgb(23 29 53); }
+  /* Padrão pontilhado: o que falta para a meta (como o «abandonado» do funil das referências). */
+  .theme-v2 .dots { background-image: radial-gradient(rgb(var(--ink) / 0.22) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+  .dark.theme-v2 .dots { background-image: radial-gradient(rgb(var(--ink) / 0.3) 1.1px, transparent 1.3px); }
 
   html { -webkit-tap-highlight-color: transparent; }
   body {
@@ -276,12 +271,14 @@
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
 /* O único momento de movimento da home: as barras de progresso das metas crescem até ao valor ao abrir. */
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.anim-grow-y { transform-origin: bottom; animation: grow-y 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .anim-grow { transform-origin: left; animation: grow 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .anim-rise { animation: rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .anim-fade { animation: fade 180ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .anim-rise, .anim-fade, .anim-grow { animation: none; }
+  .anim-rise, .anim-fade, .anim-grow, .anim-grow-y { animation: none; }
   * { transition-duration: 0ms !important; }
 }
 
