@@ -136,8 +136,8 @@ export function VersionSwitch({ className = 'hidden xl:inline-flex' }: { classNa
         <button key={v.value} role="radio" aria-checked={version === v.value} onClick={() => setVersion(v.value)} title={v.hint}
           className={cx('flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors',
             version === v.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
-          <span className="size-2 rounded-full" style={{ background: v.swatch[2] }} aria-hidden />
-          {v.label}
+          <span className="size-2 shrink-0 rounded-full" style={{ background: v.swatch[2] }} aria-hidden />
+          {v.short ?? v.label}
         </button>
       ))}
     </div>

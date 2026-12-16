@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cx } from './ui';
-import { useVersion } from '@/lib/app';
+import { useAltBase } from '@/lib/app';
 
 export interface SummaryItem {
   label: string;
@@ -18,7 +18,7 @@ export interface SummaryItem {
  * ícone sem fundo, número grande, etiqueta e, se houver, uma linha de contexto.
  */
 export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]; label?: string }) {
-  if (useVersion() >= 2) return <SummaryStrip items={items} label={label} />;
+  if (useAltBase()) return <SummaryStrip items={items} label={label} />;
   return (
     <section aria-label={label} className={cx('mb-6 grid grid-cols-2 gap-3 sm:gap-4', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
       {items.map((it) => {

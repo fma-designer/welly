@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/toast';
 import { Layout } from '@/components/Layout';
 import { LayoutV2 } from '@/components/LayoutV2';
 import { LayoutV3 } from '@/components/LayoutV3';
+import { MotionV4 } from '@/components/MotionV4';
 import { Spinner } from '@/components/ui';
 import { Login } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
@@ -49,6 +50,8 @@ function Routed() {
   if (!user) return <Login />;
   if (mode === 'server' && user.mustChangePassword) return <SetPassword />;
   return (
+    <>
+    {version === 4 && <MotionV4 />}
     <Routes>
       {/* Duas versões de design com as mesmas páginas: a moldura e a visão geral mudam; o resto adapta-se aos tokens. */}
       <Route element={version === 3 ? <LayoutV3 /> : version === 2 ? <LayoutV2 /> : <Layout />}>
@@ -72,6 +75,7 @@ function Routed() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </>
   );
 }
 

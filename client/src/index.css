@@ -336,6 +336,73 @@
   .theme-v3 button.rounded-full:not([class^="size-"]):not([class*=" size-"]), .theme-v3 a.rounded-full:not([class^="size-"]):not([class*=" size-"]) { border-radius: var(--r-xl); }
   .theme-v3 .transition-colors, .theme-v3 .transition-\[background-color\2c border-color\2c color\2c transform\] { transition-duration: 160ms; transition-timing-function: var(--ease-out); }
 
+  /* ── Versão 4 · «Lima Viva» ─────────────────────────────────────────────────────────────────────
+     A Lima com os skills de design do projeto: a mesma estrutura, letra (Oldschool Grotesk) e o verde-lima
+     como assinatura, mas com hierarquia de cor (um bloco tinta, um bloco lima, os outros neutros, em vez de
+     quatro blocos lima iguais), números grandes na Light, painéis num cinzento quente, uma pílula tinta que
+     desliza no menu e movimento com GSAP (components/MotionV4.tsx). Leva as classes .theme-lima e .theme-v4. */
+  .theme-lima.theme-v4 {
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --panel: 245 245 242;
+    --raised: 234 234 229;
+    --line: 228 228 223;
+    --ink: 14 15 17;
+    --muted: 95 97 102;
+    --accent: 198 243 94;
+    --accent-ink: 14 15 17;
+    --accent-soft: 238 251 205;
+    --lime: 198 243 94;
+    --goal-revenue: 198 243 94;
+    --ok: 34 120 60;
+  }
+  .dark.theme-lima.theme-v4 {
+    --bg: 11 12 13;
+    --surface: 22 23 25;
+    --panel: 22 23 25;
+    --raised: 33 34 37;
+    --line: 40 41 45;
+    --ink: 242 243 238;
+    --muted: 152 154 158;
+    --accent-soft: 44 56 18;
+  }
+  .theme-v4 h1 { font-weight: 500; letter-spacing: -0.035em; }
+  .theme-v4 .panel { border-radius: 1.75rem; }
+  .theme-v4 ::selection { background: rgb(var(--lime) / 0.6); }
+  .theme-v4 :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
+  /* Blocos do mês: hierarquia em vez de quatro blocos iguais. */
+  .theme-v4 section[aria-label="Metas do mês"] > * { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1); border-radius: 1.75rem; }
+  .theme-v4 section[aria-label="Metas do mês"] > :hover { transform: translateY(-2px); }
+  .theme-v4 section[aria-label="Metas do mês"] > :active { transform: translateY(0) scale(0.99); transition-duration: 120ms; }
+  .theme-v4 section[aria-label="Metas do mês"] .goal-tile, .theme-v4 .goal-tile { background: rgb(var(--panel)); color: rgb(var(--ink)); }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(14 15 17); color: #F2F3EE; }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(242 243 238 / 0.65); }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) { background: rgb(var(--lime)); color: rgb(14 15 17); }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(14 15 17); }
+  /* A Lima escura pinta os blocos de lima com tinta escura; aqui só o bloco da faturação é lima. */
+  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile { --ink: 242 243 238; --muted: 152 154 158; color: rgb(var(--ink)); background: rgb(var(--panel)); }
+  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile:nth-child(1) { background: rgb(var(--raised)); }
+  .dark.theme-v4 section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
+  .theme-v4 section[aria-label="Metas do mês"] .goal-icon { color: rgb(var(--ink)); }
+  .theme-v4 section[aria-label="Metas do mês"] .goal-icon > svg { width: 22px; height: 22px; stroke-width: 1.6; }
+  .theme-v4 section[aria-label="Metas do mês"] p.text-\[36px\] { font-size: 3.5rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  .theme-v4 section[aria-label="Metas do mês"] h2 { font-size: 0.9375rem; opacity: 0.8; }
+  .theme-v4 section[aria-label="Metas do mês"] .goal-bar { background: rgb(var(--ink)) !important; }
+  .theme-v4 section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(14 15 17) !important; }
+  .theme-v4 section[aria-label="Metas do mês"] [role="meter"] > :first-child { background: rgb(var(--ink) / 0.1); }
+  /* Menu lateral: a pílula tinta desliza por trás da entrada ativa (MotionV4); o ícone ativo fica lima. */
+  .theme-v4 .v4-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9999px; background: rgb(var(--ink)); pointer-events: none; visibility: hidden; }
+  .theme-v4 nav[aria-label="Navegação principal"] .overflow-y-auto li { position: relative; z-index: 1; }
+  .theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] { background: transparent; box-shadow: none; color: rgb(var(--bg)); transition: color 200ms ease; }
+  .theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(var(--lime)); }
+  .dark.theme-v4 nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(14 15 17); }
+  /* Botões em pílula: respondem ao toque (Emil Kowalski: 100–160 ms, nunca a partir de scale 0). */
+  .theme-v4 button.rounded-full, .theme-v4 a.rounded-full { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: 160ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  .theme-v4 button.rounded-full:active, .theme-v4 a.rounded-full:active { transform: scale(0.97); }
+  .theme-v4 [role="menu"] { transform-origin: top right; }
+
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
