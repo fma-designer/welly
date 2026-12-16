@@ -57,8 +57,10 @@ function readVersion(): Version {
   try {
     const q = new URLSearchParams(window.location.search).get('v');
     if (q === '1' || q === '2') { localStorage.setItem('welly-version', q); return Number(q) as Version; }
-    return localStorage.getItem('welly-version') === '2' ? 2 : 1;
-  } catch { return 1; }
+    const stored = localStorage.getItem('welly-version');
+    if (stored === '1' || stored === '2') return Number(stored) as Version;
+  } catch { /* sem armazenamento: usa a versão por omissão */ }
+  return import.meta.env.VITE_DEFAULT_VERSION === '2' ? 2 : 1;
 }
 
 /** Versão atual sem rebentar fora do AppProvider (os componentes base também a usam). */
@@ -99,7 +101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (async () => {
       // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
       try {
-        const wanted = new URLSearchParams(window.location.search).get('demo');
+        const wanted = new URLSearchParams(window.location.search).get('demo') ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
         if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
       } catch { /* ignore */ }
       const demoUser = demo.currentUser();

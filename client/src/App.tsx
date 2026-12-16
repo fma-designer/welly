@@ -75,7 +75,7 @@ function Routed() {
 
 // Na versão online não há servidor para reescrever rotas: a navegação fica em memória e abre na landing page
 // (a não ser que o link peça a demo com ?demo=…).
-const staticStart = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo') ? '/' : '/site';
+const staticStart = typeof window !== 'undefined' && (new URLSearchParams(window.location.search).has('demo') || import.meta.env.VITE_START_DEMO === '1') ? '/' : '/site';
 function Router({ children }: { children: React.ReactNode }) {
   return STATIC ? <MemoryRouter initialEntries={[staticStart]}>{children}</MemoryRouter> : <BrowserRouter>{children}</BrowserRouter>;
 }
