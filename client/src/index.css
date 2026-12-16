@@ -403,6 +403,20 @@
   .theme-v4 button.rounded-full:active, .theme-v4 a.rounded-full:active { transform: scale(0.97); }
   .theme-v4 [role="menu"] { transform-origin: top right; }
 
+  /* Landing da Lima Viva: toque, linhas e cartões. */
+  .theme-v4 .v4-press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease; }
+  .theme-v4 .v4-press:active { transform: scale(0.97); }
+  .theme-v4 .v4-row::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: rgb(var(--lime)); transform: scaleY(0); transform-origin: bottom; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (hover: hover) {
+    .theme-v4 .v4-row:hover::before { transform: scaleY(1); }
+    .theme-v4 .v4-row:hover > * { color: rgb(var(--ink)); }
+    .theme-v4 .v4-card { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .theme-v4 .v4-card:hover { transform: translateY(-3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-v4 .v4-row::before, .theme-v4 .v4-card, .theme-v4 .v4-press { transition: none; }
+  }
+
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
