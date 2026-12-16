@@ -278,7 +278,7 @@ export function Openings() {
     <div>
       <PageHeader
         title="Vagas disponíveis"
-        description="Escolhe a pessoa, filtra pelo que ela procura e inscreve-a na turma certa. Os lugares contam para todas as aulas futuras da série."
+        description="Encontra a turma certa e inscreve a pessoa."
       />
 
       {data && (

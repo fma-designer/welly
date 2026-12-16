@@ -134,7 +134,7 @@ export function Team() {
 
   return (
     <div>
-      <PageHeader title="Equipa" description={`Quem tem acesso a ${studioName} e o que pode fazer. O papel vale só para este estúdio: a mesma pessoa pode ser admin num e equipa noutro.`}
+      <PageHeader title="Equipa" description="Quem tem acesso ao estúdio e com que papel."
         actions={isAdmin && <Button variant="primary" icon={<UserPlus className="size-4" />} onClick={() => setAdding(true)}>Adicionar pessoa</Button>} />
 
       {data && (

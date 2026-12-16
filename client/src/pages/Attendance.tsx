@@ -161,7 +161,7 @@ export function Attendance() {
 
   return (
     <div>
-      <PageHeader title="Presenças" description="Regista quem veio. As automações tratam do resto: follow-up depois da primeira visita e alerta às 3 faltas seguidas." />
+      <PageHeader title="Presenças" description="Regista quem veio. O Welly trata do resto." />
       {data && (() => {
         const live = sessions.filter((s) => !s.cancelled);
         const present = live.reduce((n, s) => n + s.present, 0);

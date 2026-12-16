@@ -175,7 +175,7 @@ export function Expenses() {
   return (
     <div>
       <PageHeader title="Despesas e lucro"
-        description="O que entra, o que sai e o que fica. Os professores entram nas contas automaticamente, a partir da agenda."
+        description="O que entra, o que sai e o que fica no mês."
         actions={<><MonthPicker month={month} onChange={setMonth} /><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nova despesa</Button></>} />
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : data && t ? (
         <>

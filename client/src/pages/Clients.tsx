@@ -25,7 +25,7 @@ export function Clients() {
     <div>
       <PageHeader
         title="Clientes"
-        description="Fichas, consentimentos RGPD e histórico de cada pessoa que treina contigo."
+        description="Fichas, consentimentos e histórico de cada pessoa."
         actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nova ficha</Button>}
       />
       {all && (() => {

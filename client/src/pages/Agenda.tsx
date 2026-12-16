@@ -281,7 +281,7 @@ export function Agenda() {
   const [tab, setTab] = useState<'semana' | 'series'>('semana');
   return (
     <div>
-      <PageHeader title="Agenda" description="As aulas da semana são calculadas a partir das séries semanais. Cancelamentos e substituições ficam só no dia em causa."
+      <PageHeader title="Agenda" description="As aulas da semana, com substituições."
         actions={<Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: 'semana', label: 'Semana' }, { value: 'series', label: 'Séries semanais' }]} />} />
       {tab === 'semana' ? <WeekView /> : <SeriesView />}
     </div>

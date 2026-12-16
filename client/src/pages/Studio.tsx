@@ -160,7 +160,7 @@ export function Studio() {
     <div className="pb-24">
       <PageHeader
         title="Ficha do estúdio"
-        description="Os dados da empresa aparecem nos recibos e são usados nas cobranças por débito direto SEPA e na ligação ao programa de faturação."
+        description="Dados da empresa para recibos, SEPA e faturação."
         actions={data.studio.updatedAt && <p className="text-xs text-muted">Atualizada a <span className="num">{dateFull(data.studio.updatedAt)} às {time(data.studio.updatedAt)}</span>{data.studio.updatedBy && ` por ${data.studio.updatedBy}`}</p>}
       />
 

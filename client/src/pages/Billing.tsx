@@ -175,7 +175,7 @@ export function Billing() {
 
   return (
     <div>
-      <PageHeader title="Faturação" description="Faturas manuais e recibos internos numerados. Regista o pagamento e o recibo sai logo."
+      <PageHeader title="Faturação" description="Faturas e recibos, com o pagamento num clique."
         actions={<><MonthPicker month={month} onChange={setMonth} /><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nova fatura</Button></>} />
       {s && (
         <SummaryCards items={[

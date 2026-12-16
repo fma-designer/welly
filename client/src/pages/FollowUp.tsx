@@ -78,7 +78,7 @@ export function FollowUp() {
   return (
     <div>
       <PageHeader title="Acompanhamento"
-        description="Quem precisa de uma palavra tua: experimentais por converter, faltas seguidas, quem deixou de vir e pagamentos em atraso. Envia por WhatsApp, SMS ou email com a mensagem já escrita." />
+        description="Quem precisa de uma palavra tua esta semana." />
 
       <SummaryCards label="Resumo do acompanhamento" items={[
         { label: 'Para contactar', value: counts.queue, hint: counts.agendado ? `${plural(counts.agendado, 'marcado', 'marcados')} para hoje` : 'por ordem de prioridade', icon: <HeartHandshake />, tone: 'highlight' },
