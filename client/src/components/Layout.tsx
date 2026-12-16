@@ -350,6 +350,62 @@ export function ThemeToggle() {
   );
 }
 
+/**
+ * Menu do telemóvel em ecrã inteiro: o logótipo e o botão de fechar em cima, o estúdio, as secções em listas
+ * grandes e fáceis de tocar, e a conta no fundo. Fecha com o X, com Esc ou ao escolher uma página, e prende
+ * o scroll da página por trás enquanto está aberto.
+ */
+function MobileMenu({ onClose }: { onClose: () => void }) {
+  const { isAdmin } = useApp();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, [onClose]);
+  let n = 0;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Menu" className="anim-fade fixed inset-0 z-50 flex flex-col bg-bg lg:hidden">
+      <div className="flex h-16 shrink-0 items-center justify-between px-4">
+        <Logo />
+        <button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar menu"
+          className="flex size-11 items-center justify-center rounded-full bg-raised text-ink transition-transform active:scale-95">
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+      <nav aria-label="Menu" className="flex min-h-0 flex-1 flex-col">
+        <div className="px-4 pb-2"><StudioSwitcher onNavigate={onClose} /></div>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
+          {NAV.map((g) => (
+            <div key={g.group}>
+              <p className="px-1 pb-2 text-xs font-medium text-muted">{g.group}</p>
+              <ul className="space-y-1">
+                {g.items.filter((item) => !item.adminOnly || isAdmin).map((item) => (
+                  <li key={item.to} className="anim-rise" style={{ animationDelay: `${Math.min(n++, 12) * 18}ms` }}>
+                    <NavLink to={item.to} end={item.to === '/'} onClick={onClose}
+                      className={({ isActive }) => cx(
+                        'flex min-h-12 items-center gap-3.5 rounded-2xl px-4 text-[17px] transition-colors [&>svg]:size-5',
+                        isActive ? 'bg-ink text-bg [&>svg]:text-lime dark:[&>svg]:text-bg' : 'text-ink active:bg-raised',
+                      )}>
+                      {item.icon}
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="shrink-0 border-t border-line px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"><UserMenu /></div>
+      </nav>
+    </div>
+  );
+}
+
 export function Layout() {
   const { mode, user } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -362,15 +418,7 @@ export function Layout() {
         <Sidebar />
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="anim-fade absolute inset-0 bg-[rgb(20_16_40/0.35)] backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden />
-          <aside className="anim-rise absolute inset-y-0 left-0 w-[284px] max-w-[85vw] rounded-r-3xl bg-bg shadow-pop">
-            <IconButton label="Fechar menu" className="absolute right-3 top-4" onClick={() => setMobileOpen(false)}><X className="size-5" /></IconButton>
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      )}
+      {mobileOpen && <MobileMenu onClose={() => setMobileOpen(false)} />}
 
       <div className="min-w-0">
         <header className="no-print sticky top-0 z-20 flex h-16 items-center gap-3 bg-bg/80 px-4 backdrop-blur-md sm:px-6 lg:px-10">
