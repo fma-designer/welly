@@ -233,7 +233,7 @@
   .theme-v2 :focus-visible { outline-color: rgb(var(--ink)); }
   .theme-v2 ::selection { background: rgb(var(--periwinkle) / 0.35); }
   /* Vidro sálvia: os cartões das métricas sobre a fotografia, como no Halora. */
-  .glass-sage { background: rgb(214 219 199 / 0.42); border: 1px solid rgb(30 50 39 / 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+  .glass-sage { background: rgb(218 222 204 / 0.58); border: 1px solid rgb(30 50 39 / 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
   .glass-panel { background: rgb(var(--surface) / 0.88); border: 1px solid rgb(var(--line)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
   .pill-moss { background: rgb(62 86 70 / 0.52); color: #EEF0E5; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 
@@ -293,9 +293,11 @@
 .v2-line { display: block; overflow: hidden; padding-bottom: 0.06em; }
 .v2-line > span { display: block; animation: v2-line 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
 .v2-settle { animation: v2-settle 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+.v2-breathe { transform-origin: 50% 100%; animation: v2-breathe 7s ease-in-out infinite; }
+@keyframes v2-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.012); } }
 .v2-dot { animation: v2-dot 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
 @media (prefers-reduced-motion: reduce) {
-  .v2-drop, .v2-line > span, .v2-settle, .v2-dot { animation: none; }
+  .v2-drop, .v2-line > span, .v2-settle, .v2-dot, .v2-breathe { animation: none; }
   .anim-rise, .anim-fade, .anim-grow { animation: none; }
   * { transition-duration: 0ms !important; }
 }

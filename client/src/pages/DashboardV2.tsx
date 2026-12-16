@@ -7,14 +7,15 @@ import { useLookups } from '@/lib/lookups';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { Badge, Empty, ErrorBox, Spinner, cx } from '@/components/ui';
 import { LoopVideo } from '@/components/LoopVideo';
-import heroVideo from '@/assets/v2/halora.mp4';
-import heroPoster from '@/assets/v2/halora-poster.jpg';
+import leavesVideo from '@/assets/v2/folhas.mp4';
+import leavesPoster from '@/assets/v2/folhas-poster.jpg';
+import stretchImg from '@/assets/v2/mulher-alongamento.webp';
 import { RateBars, TrendChart } from '@/components/charts';
 import { GoalsModal } from './Dashboard';
 
 /**
  * Visão geral, versão 2 («Sálvia», a partir do design Halora do MotionSites). Mesmos dados e ações da Lima:
- * 1. a abertura do Halora: o vídeo da mão e do anel sobre a parede de sálvia, a saudação em duas linhas que sobem
+ * 1. a abertura do Halora: a parede de sálvia com as sombras das folhas em vídeo e uma mulher a alongar (foto do Unsplash, sem fundo), a saudação em duas linhas que sobem
  *    da sua máscara, a frase do mês, as ações e três cartões de vidro (faturação, novos clientes, ocupação);
  * 2. o dia num cartão sálvia e os alertas num cartão verde-floresta, cada um com a sua ação;
  * 3. faturação, saúde do mês em anéis, ocupação, tarefas e atividade, em cartões de vidro com um fio de contorno.
@@ -65,6 +66,20 @@ function Ring({ value, color, size = 112 }: { value: number | null; color: strin
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--raised))" strokeWidth="10" />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${c * v} ${c}`} className="transition-[stroke-dasharray] duration-700" />
     </svg>
+  );
+}
+
+/** A fotografia (Unsplash, Alireza Skndari) recortada sem fundo, sobre a parede de sálvia: um círculo de vidro
+ *  atrás, como no Halora, uma sombra suave no chão e uma respiração lenta. */
+function StretchFigure({ className }: { className?: string }) {
+  return (
+    <div className={cx('pointer-events-none absolute bottom-0 top-[6%]', className)} aria-hidden>
+      <div className="v2-settle absolute left-1/2 top-[4%] aspect-square h-[82%] -translate-x-1/2 rounded-full border border-white/60 bg-white/[0.07] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.15)]" style={{ '--d': '300ms' } as CSSProperties} />
+      <div className="absolute bottom-[4%] left-1/2 h-8 w-[78%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(30_50_39/0.28),transparent)]" />
+      <div className="v2-settle absolute inset-x-0 bottom-[6%] top-0 flex items-end justify-center" style={{ '--d': '450ms' } as CSSProperties}>
+        <img src={stretchImg} alt="" className="v2-breathe max-h-full max-w-full object-contain object-bottom" />
+      </div>
+    </div>
   );
 }
 
@@ -126,11 +141,12 @@ export function DashboardV2() {
 
   return (
     <div className="space-y-4">
-      {/* Abertura, à maneira do Halora: a parede de sálvia com a mão e o anel em vídeo, o texto à esquerda e
+      {/* Abertura, à maneira do Halora: a parede de sálvia com as folhas em vídeo e a mulher a alongar, o texto à esquerda e
           três cartões de vidro com os números do mês à direita. */}
       <section className="relative -mx-5 flex flex-col overflow-hidden bg-[#CBCFB8] text-[#1E3227] sm:mx-0 sm:rounded-[28px] lg:min-h-[600px] lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-12 lg:py-14 xl:px-14">
-        <LoopVideo src={heroVideo} poster={heroPoster} className="hidden lg:left-[6%] lg:right-[-16%] lg:block lg:[mask-image:linear-gradient(90deg,transparent,#000_9%)]" />
-        <div className="relative z-10 min-w-0 px-6 pt-8 sm:px-8 lg:max-w-[28rem] lg:p-0">
+        <LoopVideo src={leavesVideo} poster={leavesPoster} position="50% 0%" className="hidden lg:left-auto lg:block lg:w-[46%] lg:[mask-image:linear-gradient(90deg,transparent,#000_40%)]" />
+        <StretchFigure className="hidden lg:top-[17%] lg:block lg:left-[45%] lg:w-[33%] xl:left-[46%]" />
+        <div className="relative z-10 min-w-0 px-6 pt-8 sm:px-8 lg:max-w-[29rem] lg:p-0">
           <div className="flex items-center gap-1 text-[13px] text-[#3F5447]">
             <span className="v2-dot mr-1.5 size-2 rounded-full bg-[#9B8A3E]" style={{ '--d': '420ms' } as CSSProperties} aria-hidden />
             <span className="v2-settle flex items-center gap-0.5" style={{ '--d': '480ms' } as CSSProperties}>
@@ -140,11 +156,11 @@ export function DashboardV2() {
               <span>{g.isCurrent ? (g.daysLeft ? `faltam ${plural(g.daysLeft, 'dia', 'dias')}` : 'último dia') : 'mês fechado'}</span>
             </span>
           </div>
-          <h1 className="mt-5 text-[44px] text-[#1E3227] sm:text-[60px] xl:text-[66px]">
+          <h1 className="mt-5 text-[42px] text-[#1E3227] sm:text-[54px] xl:text-[58px]">
             <span className="v2-line"><span style={{ '--d': '520ms' } as CSSProperties}>{greeting()}, {firstName}.</span></span>
             <span className="v2-line"><span style={{ '--d': '620ms' } as CSSProperties}>{live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')}.` : 'Hoje é dia livre.'}</span></span>
           </h1>
-          <p className="v2-settle mt-6 text-[16.5px] leading-relaxed text-[#3F5447]" style={{ '--d': '760ms' } as CSSProperties}>
+          <p className="v2-settle mt-6 text-[16.5px] leading-relaxed text-[#3F5447] lg:max-w-[25rem]" style={{ '--d': '760ms' } as CSSProperties}>
             Em {monthName}, o estúdio recebeu <strong className="font-medium text-[#1E3227]">{eur0(g.actual.revenue)}</strong>, ganhou{' '}
             <strong className="font-medium text-[#1E3227]">{plural(g.actual.newClients, 'cliente novo', 'clientes novos')}</strong> e tem{' '}
             <Link to="/clientes" className="font-medium text-[#1E3227] underline decoration-[#9B8A3E] decoration-2 underline-offset-4">{k.activeClients} clientes ativos</Link>
@@ -180,7 +196,10 @@ export function DashboardV2() {
             </li>
           ))}
         </ul>
-        <div className="relative h-[300px] sm:h-[380px] lg:hidden"><LoopVideo src={heroVideo} poster={heroPoster} /></div>
+        <div className="relative h-[320px] sm:h-[400px] lg:hidden">
+          <LoopVideo src={leavesVideo} poster={leavesPoster} position="50% 0%" className="left-auto w-[55%] [mask-image:linear-gradient(90deg,transparent,#000_40%)]" />
+          <StretchFigure className="inset-x-0" />
+        </div>
       </section>
 
       {/* O dia e os alertas */}

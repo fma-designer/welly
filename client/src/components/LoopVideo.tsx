@@ -8,7 +8,7 @@ import { cx } from './ui';
  */
 const FADE = 1; // segundos de cruzamento no fim do ciclo
 
-export function LoopVideo({ src, poster, className }: { src: string; poster: string; className?: string }) {
+export function LoopVideo({ src, poster, className, position = '50% 100%' }: { src: string; poster: string; className?: string; position?: string }) {
   const a = useRef<HTMLVideoElement>(null);
   const b = useRef<HTMLVideoElement>(null);
   const [front, setFront] = useState<0 | 1>(0);
@@ -40,16 +40,16 @@ export function LoopVideo({ src, poster, className }: { src: string; poster: str
     return () => cancelAnimationFrame(raf);
   }, [still]);
 
-  const vidCls = 'absolute inset-0 size-full object-cover object-[50%_100%] transition-opacity ease-linear';
+  const vidCls = 'absolute inset-0 size-full object-cover transition-opacity ease-linear';
   return (
     <div className={cx('pointer-events-none absolute inset-0', className)} aria-hidden>
-      <img src={poster} alt="" className="absolute inset-0 size-full object-cover object-[50%_100%]" />
+      <img src={poster} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: position }} />
       {!still && (
         <div className={cx('absolute inset-0 transition-opacity duration-[800ms]', ready ? 'opacity-100' : 'opacity-0')}>
           {[a, b].map((r, i) => (
             <video key={i} ref={r} src={src} muted playsInline preload="auto" tabIndex={-1}
               onLoadedData={i === 0 ? () => setReady(true) : undefined}
-              className={vidCls} style={{ opacity: front === i ? 1 : 0, transitionDuration: `${FADE * 1000}ms` }} />
+              className={vidCls} style={{ objectPosition: position, opacity: front === i ? 1 : 0, transitionDuration: `${FADE * 1000}ms` }} />
           ))}
         </div>
       )}
