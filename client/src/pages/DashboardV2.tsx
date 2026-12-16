@@ -130,7 +130,7 @@ export function DashboardV2() {
           três cartões de vidro com os números do mês à direita. */}
       <section className="relative -mx-5 flex flex-col overflow-hidden bg-[#CBCFB8] text-[#1E3227] sm:mx-0 sm:rounded-[28px] lg:min-h-[600px] lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-12 lg:py-14 xl:px-14">
         <LoopVideo src={heroVideo} poster={heroPoster} className="hidden lg:left-[6%] lg:right-[-16%] lg:block lg:[mask-image:linear-gradient(90deg,transparent,#000_9%)]" />
-        <div className="relative z-10 min-w-0 px-6 pt-8 sm:px-8 lg:max-w-[30rem] lg:p-0">
+        <div className="relative z-10 min-w-0 px-6 pt-8 sm:px-8 lg:max-w-[28rem] lg:p-0">
           <div className="flex items-center gap-1 text-[13px] text-[#3F5447]">
             <span className="v2-dot mr-1.5 size-2 rounded-full bg-[#9B8A3E]" style={{ '--d': '420ms' } as CSSProperties} aria-hidden />
             <span className="v2-settle flex items-center gap-0.5" style={{ '--d': '480ms' } as CSSProperties}>

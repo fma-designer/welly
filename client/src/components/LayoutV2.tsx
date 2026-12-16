@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarCheck2, CalendarDays, ChevronDown, ClipboardCheck, CornerDownLeft, LayoutDashboard, Menu, Moon, Search, Sun, Users, X } from 'lucide-react';
+import { CalendarCheck2, CalendarDays, ClipboardCheck, CornerDownLeft, LayoutDashboard, Menu, Moon, Search, Sun, Users, X } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { IconButton, cx } from './ui';
 import { NAV, StudioSwitcher, UserMenu, VERSIONS } from './Layout';
 
 /**
  * Versão 2 («Sálvia») da moldura, traduzida do design «Halora» do MotionSites. Mesmas páginas e ferramentas da Lima:
- * - cabeçalho como o do Halora: à esquerda a marca (um círculo tracejado de seis pétalas), ao centro os três menus
- *   (Estúdio, Pessoas, Gestão), à direita uma pílula de musgo translúcida («Procurar») e a pílula escura do dia
- *   («Registar presenças»), com versão, tema, estúdio e conta pelo meio; os itens descem um a um ao abrir;
+ * - barra lateral fixa à esquerda, num painel de vidro sálvia: a marca (um círculo tracejado de seis pétalas),
+ *   o estúdio, a pílula de musgo translúcida «Procurar», os grupos Estúdio, Pessoas e Gestão com as suas páginas
+ *   (a ativa numa pílula verde-floresta) e, em baixo, «Registar presenças», versão, tema e conta; os itens descem
+ *   um a um ao abrir;
  * - paleta «Ir para…» (⌘K, Ctrl+K ou /);
  * - no telemóvel, uma barra de atalhos e o menu completo num painel de vidro sálvia.
  */
@@ -57,7 +58,6 @@ function useNavGroups() {
   const { isAdmin } = useApp();
   return useMemo(() => NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.adminOnly || isAdmin) })), [isAdmin]);
 }
-const matches = (to: string, path: string) => (to === '/' ? path === '/' : path.startsWith(to));
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 function CommandPalette({ onClose }: { onClose: () => void }) {
@@ -144,54 +144,6 @@ function VersionSwitch({ className = 'hidden xl:inline-flex' }: { className?: st
   );
 }
 
-/** Menu de um grupo: abre um cartão com as páginas, cada uma com um círculo e uma linha de descrição. */
-function GroupMenu({ group, items, active }: { group: string; items: Array<{ to: string; label: string; icon: ReactNode }>; active: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const loc = useLocation();
-  useEffect(() => setOpen(false), [loc.pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [open]);
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true"
-        className={cx('flex h-10 items-center gap-1 rounded-full px-3.5 text-[15px] transition-colors', active ? 'text-ink' : 'text-ink/70 hover:text-ink', open && 'bg-surface/80')}>
-        {active && <span className="mr-1 size-1.5 rounded-full bg-[rgb(var(--periwinkle))]" aria-hidden />}
-        {group}
-        <ChevronDown className={cx('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && (
-        <div className="glass-panel anim-rise absolute left-0 top-full z-40 mt-2 w-[520px] rounded-[24px] p-3 shadow-pop">
-          <ul className="grid grid-cols-2 gap-1">
-            {items.map((i) => (
-              <li key={i.to}>
-                <NavLink to={i.to} end={i.to === '/'}
-                  className={({ isActive }) => cx('flex items-start gap-3 rounded-2xl p-3 transition-colors', isActive ? 'bg-ink/[0.07]' : 'hover:bg-ink/[0.04]')}>
-                  {({ isActive }) => (
-                    <>
-                      <span className={cx('grid size-9 shrink-0 place-items-center rounded-full [&>svg]:size-4', isActive ? 'bg-ink text-bg' : 'border border-ink/15 text-ink')} aria-hidden>{i.icon}</span>
-                      <span className="min-w-0">
-                        <span className="block text-[14.5px] font-medium text-ink">{i.label}</span>
-                        <span className="block text-[12.5px] leading-snug text-muted">{BLURB[i.to]}</span>
-                      </span>
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function MobileMenu({ onClose, onSearch }: { onClose: () => void; onSearch: () => void }) {
   const groups = useNavGroups();
   return (
@@ -232,10 +184,57 @@ const TABS = [
   { to: '/clientes', label: 'Clientes', icon: Users },
 ];
 
+/** Barra lateral: a marca, o estúdio, procurar, os três grupos com as suas páginas, a ação do dia e, em baixo,
+ *  versão, tema e conta. É um painel de vidro sálvia fixo à esquerda, como os cartões do Halora. */
+function Sidebar({ onSearch }: { onSearch: () => void }) {
+  const groups = useNavGroups();
+  const { theme, setTheme } = useApp();
+  const nav = useNavigate();
+  let n = 0;
+  return (
+    <aside aria-label="Menu" className="no-print fixed inset-y-0 left-0 z-20 hidden w-[264px] flex-col border-r border-line bg-[rgb(var(--surface)/0.55)] px-4 pb-4 pt-6 backdrop-blur-md lg:flex">
+      <NavLink to="/" aria-label="Visão geral" className="v2-drop px-2"><WordmarkV2 /></NavLink>
+      <div className="v2-drop mt-6" style={{ '--d': '60ms' } as CSSProperties}><StudioSwitcher compact /></div>
+      <button onClick={onSearch} style={{ '--d': '120ms' } as CSSProperties}
+        className="v2-drop pill-moss mt-3 flex h-10 items-center gap-2 rounded-full px-4 text-[14px] transition-opacity hover:opacity-90">
+        <Search className="size-4" aria-hidden />Procurar<span className="ml-auto text-[11.5px] opacity-70">{isMac ? '⌘K' : 'Ctrl K'}</span>
+      </button>
+      <nav aria-label="Secções" className="-mx-1 mt-5 flex-1 overflow-y-auto px-1">
+        {groups.map((g) => (
+          <div key={g.group} className="mb-3">
+            <p className="v2-drop px-3 pb-1.5 text-[12px] text-muted" style={{ '--d': `${160 + n++ * 25}ms` } as CSSProperties}>{g.group}</p>
+            <ul className="space-y-0.5">
+              {g.items.map((i) => (
+                <li key={i.to} className="v2-drop" style={{ '--d': `${160 + n++ * 25}ms` } as CSSProperties}>
+                  <NavLink to={i.to} end={i.to === '/'} title={BLURB[i.to]}
+                    className={({ isActive }) => cx('flex h-[34px] items-center gap-3 rounded-full px-3 text-[14px] transition-colors [&>svg]:size-[17px]',
+                      isActive ? 'bg-ink text-bg' : 'text-ink/75 hover:bg-ink/[0.06] hover:text-ink')}>
+                    {({ isActive }) => <><span className={cx('[&>svg]:size-[17px]', isActive ? 'text-[#C4B262]' : 'text-ink/60')} aria-hidden>{i.icon}</span>{i.label}</>}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="space-y-2 border-t border-line pt-3">
+        <button onClick={() => nav('/presencas')} className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-medium text-bg transition-colors hover:bg-ink/85">
+          <CalendarCheck2 className="size-4" aria-hidden />Registar presenças
+        </button>
+        <div className="flex items-center justify-between gap-2">
+          <VersionSwitch className="inline-flex" />
+          <IconButton label={theme === 'lima' ? 'Tema escuro' : 'Tema claro'} onClick={() => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima')}>
+            {theme === 'lima' ? <Moon className="size-[18px]" /> : <Sun className="size-[18px]" />}
+          </IconButton>
+        </div>
+        <UserMenu compact />
+      </div>
+    </aside>
+  );
+}
+
 export function LayoutV2() {
   const { mode, theme, setTheme } = useApp();
-  const groups = useNavGroups();
-  const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const loc = useLocation();
@@ -252,50 +251,32 @@ export function LayoutV2() {
     return () => document.removeEventListener('keydown', onKey);
   }, [palette]);
 
-  const activeGroup = groups.find((g) => g.items.some((i) => matches(i.to, loc.pathname)));
-
   return (
     <div className="min-h-dvh">
-      {mode === 'demo' && (
-        <div className="no-print bg-ink px-4 py-2 text-center text-[13px] text-bg">
-          Estás no Modo Demo. Os dados ficam só neste browser.
-        </div>
-      )}
-      <header className="no-print sticky top-0 z-20 bg-bg/80 backdrop-blur-md">
-        <div className="mx-auto flex h-[76px] max-w-[1320px] items-center gap-2 px-5 sm:px-8">
-          <NavLink to="/" aria-label="Visão geral" className="v2-drop"><WordmarkV2 /></NavLink>
-          <nav aria-label="Secções" className="ml-8 hidden items-center lg:flex">
-            {groups.map((g, i) => (
-              <div key={g.group} className="v2-drop" style={{ '--d': `${60 + i * 60}ms` } as CSSProperties}>
-                <GroupMenu group={g.group} items={g.items} active={g === activeGroup} />
-              </div>
-            ))}
-          </nav>
-          <div className="flex-1" />
-          <div className="v2-drop flex items-center gap-1.5" style={{ '--d': '240ms' } as CSSProperties}>
-            <VersionSwitch />
+      <Sidebar onSearch={() => setPalette(true)} />
+      <div className="lg:pl-[264px]">
+        {mode === 'demo' && (
+          <div className="no-print bg-ink px-4 py-2 text-center text-[13px] text-bg">
+            Estás no Modo Demo. Os dados ficam só neste browser.
+          </div>
+        )}
+        {/* No telemóvel e no tablet: barra de topo curta com a marca, o tema, procurar e o menu. */}
+        <header className="no-print sticky top-0 z-20 bg-bg/80 backdrop-blur-md lg:hidden">
+          <div className="flex h-[64px] items-center gap-1 px-5 sm:px-8">
+            <NavLink to="/" aria-label="Visão geral"><WordmarkV2 /></NavLink>
+            <div className="flex-1" />
             <IconButton label={theme === 'lima' ? 'Tema escuro' : 'Tema claro'} onClick={() => setTheme(theme === 'lima' ? 'lima-escuro' : 'lima')}>
               {theme === 'lima' ? <Moon className="size-[18px]" /> : <Sun className="size-[18px]" />}
             </IconButton>
-            <div className="hidden w-44 lg:block"><StudioSwitcher compact /></div>
-            <div className="hidden lg:block"><UserMenu avatarOnly /></div>
+            <IconButton label="Procurar" onClick={() => setPalette(true)}><Search className="size-[18px]" /></IconButton>
+            <IconButton label="Abrir menu" className="border border-ink/15" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton>
           </div>
-          <button onClick={() => setPalette(true)} style={{ '--d': '300ms' } as CSSProperties}
-            className="v2-drop pill-moss ml-1 hidden h-10 items-center gap-2 rounded-full px-4 text-[14px] transition-opacity hover:opacity-90 lg:flex">
-            <Search className="size-4" aria-hidden />Procurar<span className="text-[11.5px] opacity-70">{isMac ? '⌘K' : 'Ctrl K'}</span>
-          </button>
-          <button onClick={() => nav('/presencas')} style={{ '--d': '360ms' } as CSSProperties}
-            className="v2-drop ml-1 hidden h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-bg transition-colors hover:bg-ink/85 md:flex">
-            <CalendarCheck2 className="size-4" aria-hidden />Registar presenças
-          </button>
-          <IconButton label="Procurar" className="lg:hidden" onClick={() => setPalette(true)}><Search className="size-[18px]" /></IconButton>
-          <IconButton label="Abrir menu" className="border border-ink/15 lg:hidden" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto w-full max-w-[1320px] px-5 pb-28 pt-6 sm:px-8 lg:pb-20">
-        <Outlet />
-      </main>
+        <main className="mx-auto w-full max-w-[1240px] px-5 pb-28 pt-6 sm:px-8 lg:px-10 lg:pb-16 lg:pt-8">
+          <Outlet />
+        </main>
+      </div>
 
       <nav aria-label="Atalhos" className="glass-panel no-print fixed inset-x-4 bottom-4 z-30 rounded-full p-1.5 shadow-pop lg:hidden">
         <ul className="grid grid-cols-4">
