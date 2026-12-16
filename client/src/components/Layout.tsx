@@ -4,7 +4,7 @@ import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
   RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone,
 } from 'lucide-react';
-import { useApp, type Theme } from '@/lib/app';
+import { useApp, type Theme, type Version } from '@/lib/app';
 import { demo } from '@/lib/demo';
 import { useMutation, useOp } from '@/lib/hooks';
 import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui';
@@ -12,7 +12,7 @@ import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { PasswordForm } from './PasswordForm';
 
-const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
+export const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
   {
     group: 'Estúdio',
     items: [
@@ -58,7 +58,8 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-function UserMenu() {
+/** `avatarOnly`: só a bola de iniciais, com o menu a abrir para baixo (barra de topo da versão 2). */
+export function UserMenu({ compact, avatarOnly }: { compact?: boolean; avatarOnly?: boolean } = {}) {
   const { user, mode, signOut, switchDemoUser, resetDemo } = useApp();
   const toast = useToast();
   const ask = useConfirm();
@@ -76,11 +77,16 @@ function UserMenu() {
   if (!user) return null;
   return (
     <div ref={ref} className="relative">
+      {avatarOnly ? (
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={`Conta de ${user.name}`} className="flex rounded-full transition-transform active:scale-95">
+          <Avatar name={user.name} color={user.color} />
+        </button>
+      ) : (
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-raised"
+        className={compact ? 'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-raised' : 'flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-raised'}
       >
         <Avatar name={user.name} color={user.color} />
         <span className="min-w-0 flex-1">
@@ -89,8 +95,10 @@ function UserMenu() {
         </span>
         <ChevronsUpDown className="size-4 text-muted" aria-hidden />
       </button>
+      )}
       {open && (
-        <div role="menu" className="anim-rise absolute bottom-full left-0 z-30 mb-2 w-full min-w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop">
+        <div role="menu" className={avatarOnly ? 'anim-rise absolute right-0 top-full z-40 mt-2 w-[260px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop' : 'anim-rise absolute bottom-full left-0 z-30 mb-2 w-full min-w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop'}>
+          {avatarOnly && <div className="px-3 pb-2 pt-2"><p className="text-sm font-semibold text-ink">{user.name}</p><p className="text-xs text-muted">{user.role === 'admin' ? 'Administração' : 'Equipa'} · {user.title}</p></div>}
           {mode === 'demo' && (
             <>
               <p className="px-3 pb-1 pt-2 text-xs text-muted">Experimenta outro perfil</p>
@@ -167,7 +175,7 @@ function NewStudioModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function StudioSwitcher({ onNavigate }: { onNavigate?: () => void }) {
+export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => void; compact?: boolean }) {
   const { studioId, switchStudio, isAdmin } = useApp();
   const studios = useOp('studio.list');
   const toast = useToast();
@@ -193,7 +201,7 @@ function StudioSwitcher({ onNavigate }: { onNavigate?: () => void }) {
         onClick={() => (canSwitch ? setOpen((o) => !o) : (nav('/estudio'), onNavigate?.()))}
         aria-expanded={canSwitch ? open : undefined}
         aria-haspopup={canSwitch ? 'menu' : undefined}
-        className="flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised"
+        className={compact ? 'flex h-10 w-full items-center gap-2.5 rounded-full border-[1.5px] border-line px-3.5 text-left transition-colors hover:border-ink/40' : 'flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised'}
       >
         <Building2 className="size-4 shrink-0 text-accent" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -305,6 +313,31 @@ const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
   { value: 'lima-escuro', label: 'Lima escuro', swatch: ['#0A0B0C', '#F0F1EC', '#D0FF71'] },
 ];
 
+/** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida mais tarde. */
+export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
+  { value: 1, label: 'Lima', hint: 'Versão original', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
+  { value: 2, label: 'Aveia', hint: 'Versão nova', swatch: ['#F8F4EC', '#11132E', '#6E8EF7'] },
+];
+export function VersionOptions({ onPick }: { onPick?: () => void }) {
+  const { version, setVersion } = useApp();
+  return (
+    <>
+      <div className="my-1 h-px bg-line/70" />
+      <p className="px-3 pb-1 pt-2 text-xs text-muted">Versão do design</p>
+      {VERSIONS.map((v) => (
+        <button key={v.value} role="menuitemradio" aria-checked={version === v.value} onClick={() => { setVersion(v.value); onPick?.(); }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
+          <span className="flex shrink-0 overflow-hidden rounded-full border border-line" aria-hidden>
+            {v.swatch.map((c) => <span key={c} className="h-4 w-2.5" style={{ background: c }} />)}
+          </span>
+          <span className="flex-1"><span className="block text-ink">{v.label}</span><span className="block text-xs text-muted">{v.hint}</span></span>
+          {version === v.value && <Check className="size-4 text-accent" aria-hidden />}
+        </button>
+      ))}
+    </>
+  );
+}
+
 /** Escolha do tema: Lima (claro) ou Lima escuro. */
 export function ThemeToggle() {
   const { theme, setTheme } = useApp();
@@ -336,6 +369,7 @@ export function ThemeToggle() {
               {theme === t.value && <Check className="size-4 text-accent" aria-hidden />}
             </button>
           ))}
+          <VersionOptions onPick={() => setOpen(false)} />
         </div>
       )}
     </div>

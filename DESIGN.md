@@ -75,3 +75,21 @@ Página pública de venda (`client/src/pages/Landing.tsx`), sempre no tema Lima.
   - Rodapé preto com a marca em grande.
 - **Botões:** são todos verde-lima com texto preto. «Experimentar a demo» leva a `/demo`, que entra no Modo Demo.
 - **Limitação:** não há checkout nem pagamento; os planos ainda não limitam funcionalidades na app.
+
+## Versão 2 · «Aveia» (dezembro de 2026)
+
+Segunda versão de design, ao lado da Lima, com as mesmas páginas e ferramentas (pedido do utilizador: poder alternar e escolher mais tarde). A Lima não mudou.
+É a terceira tentativa. As anteriores foram rejeitadas: «Pinho» (pedra e verde-pinho com serifa, parecia feita por IA) e «Cobalto» (blocos saturados e Archivo condensado). Os screenshots delas estão em `redesign-v2/arquivo-pinho/` e `redesign-v2/arquivo-cobalto/`, nos ficheiros do projeto. O código fica nos commits do PR 2 (`2c7fb3b` Pinho, `df4da87` Cobalto).
+
+- **Referência:** o site da Mem, na coleção da 21st.dev. Tem fundo de aveia, tinta índigo, títulos grandes de peso médio e círculos de cor como forma, além de balões de mensagem, cartões calmos, uma secção escura para o assistente e botões em pílula escura ou de contorno.
+- **Trocar de versão:** seletor «Lima / Aveia» no topo da versão 2, secção «Versão do design» no menu de tema da versão 1, ou `?v=1` / `?v=2` no endereço. Fica em `welly-version`; claro/escuro continua em `welly-theme-v3`.
+- **Cores (`.theme-v2`):** fundo aveia `#F8F4EC`, cartões brancos de 28 px, areia `#E9DDC4` para destaques e para o cartão do dia, texto índigo `#11132E`, pervinca `#6E8EF7` (gráficos, faixa do Modo Demo), tomate `#F24A3D` (marca, ponto final dos títulos, próxima aula). O escuro usa fundo `#131428` e cartões `#1D1F38`.
+- **Letra:** Figtree. Os títulos são grandes, de peso 500 e com o espaçamento apertado, e terminam com um ponto tomate.
+- **Moldura (`LayoutV2.tsx`):** a navegação fica no topo, como num site. Cada menu (Estúdio, Pessoas, Gestão) abre um cartão com as páginas e uma linha sobre cada uma. À direita ficam Procurar (⌘K), a versão, o tema, o estúdio, a conta e a pílula «Registar presenças». No telemóvel há uma barra de atalhos e o menu completo numa folha de aveia, com letras grandes.
+- **Visão geral (`DashboardV2.tsx`):**
+  - Abre com «Boa tarde, Marta.» e a frase do mês.
+  - Seguem-se quatro círculos: faturação, novos clientes, a próxima aula (círculo tomate com seta) e a ocupação. Por cima deles fica um balão com o que precisa de atenção.
+  - Depois vêm o dia num cartão de areia e os alertas num cartão escuro, em balões, cada um com a sua ação.
+  - No fim: faturação, saúde do mês em anéis, ocupação, tarefas e atividade.
+- **Resto das páginas:** usam os mesmos ficheiros. Mudam pelos tokens e pelas variantes v2 de `ui.tsx` e `SummaryCards.tsx` (cartões com um círculo de cor por número).
+- A landing page (`/site`) continua igual nas duas versões.

@@ -7,6 +7,8 @@ import { invalidate } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
+/** Versões de design que convivem na app: 1 = Lima (original), 2 = Pinho (nova). As funcionalidades são as mesmas. */
+export type Version = 1 | 2;
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -14,6 +16,8 @@ interface AppState {
   isAdmin: boolean;
   theme: Theme;
   setTheme: (t: Theme) => void;
+  version: Version;
+  setVersion: (v: Version) => void;
   signInServer: (email: string, password: string) => Promise<void>;
   signInDemo: (userId: string) => void;
   switchDemoUser: (userId: string) => void;
@@ -48,11 +52,26 @@ function readTheme(): Theme {
   } catch { return 'lima'; }
 }
 
+/** Versão de design: ?v=1 ou ?v=2 no endereço tem prioridade (e fica guardada); senão a última escolhida neste browser. */
+function readVersion(): Version {
+  try {
+    const q = new URLSearchParams(window.location.search).get('v');
+    if (q === '1' || q === '2') { localStorage.setItem('welly-version', q); return Number(q) as Version; }
+    const stored = localStorage.getItem('welly-version');
+    if (stored === '1' || stored === '2') return Number(stored) as Version;
+  } catch { /* sem armazenamento: usa a versão por omissão */ }
+  return import.meta.env.VITE_DEFAULT_VERSION === '2' ? 2 : 1;
+}
+
+/** Versão atual sem rebentar fora do AppProvider (os componentes base também a usam). */
+export const useVersion = (): Version => useContext(Ctx)?.version ?? 1;
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<PublicStaff | null>(null);
   const [mode, setMode] = useState<Mode>('server');
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [version, setVersion] = useState<Version>(readVersion);
   const [studioId, setStudioId] = useState<string | null>(null);
 
   // Sempre que muda a pessoa, confirma o estúdio ativo antes de qualquer pedido.
@@ -65,19 +84,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
+  // O tema (claro/escuro) vale para as duas versões; cada versão tem a sua classe no <html>.
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'lima-escuro');
-    document.documentElement.classList.add('theme-lima');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'lima-escuro' ? '#0A0B0C' : '#FFFFFF');
-    try { localStorage.setItem('welly-theme-v3', theme); } catch { /* ignore */ }
-  }, [theme]);
+    const root = document.documentElement;
+    const dark = theme === 'lima-escuro';
+    root.classList.toggle('dark', dark);
+    root.classList.toggle('theme-lima', version === 1);
+    root.classList.toggle('theme-v2', version === 2);
+    const color = version === 2 ? (dark ? '#111312' : '#F3F1EC') : (dark ? '#0A0B0C' : '#FFFFFF');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+    try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', String(version)); } catch { /* ignore */ }
+  }, [theme, version]);
 
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
   useEffect(() => {
     (async () => {
       // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
       try {
-        const wanted = new URLSearchParams(window.location.search).get('demo');
+        const wanted = new URLSearchParams(window.location.search).get('demo') ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
         if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
       } catch { /* ignore */ }
       const demoUser = demo.currentUser();
@@ -156,7 +180,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     ready, user: active, mode, isAdmin: active?.role === 'admin', theme,
-    setTheme,
+    setTheme, version, setVersion,
     signInServer, signInDemo, switchDemoUser: signInDemo, resetDemo, signOut,
     studioId, switchStudio, replaceUser, changePassword,
   };

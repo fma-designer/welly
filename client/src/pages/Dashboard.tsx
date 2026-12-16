@@ -52,7 +52,7 @@ function GoalCell({ title, value, children, tone, icon }: { title: string; value
   );
 }
 
-function GoalsModal({ g, onClose }: { g: Goals; onClose: () => void }) {
+export function GoalsModal({ g, onClose }: { g: Goals; onClose: () => void }) {
   const { run, pending } = useMutation();
   const toast = useToast();
   const [d, setD] = useState({ revenue: String(Math.round(g.targets.revenue)), newClients: String(g.targets.newClients), occupancy: String(Math.round(g.targets.occupancy * 100)) });

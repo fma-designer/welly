@@ -10,7 +10,12 @@ export default defineConfig(({ mode }) => {
     root: 'client',
     base: isStatic ? './' : '/',
     plugins: [react(), ...(isStatic ? [viteSingleFile()] : [])],
-    define: { 'import.meta.env.VITE_STATIC': JSON.stringify(isStatic ? '1' : '0') },
+    define: {
+      'import.meta.env.VITE_STATIC': JSON.stringify(isStatic ? '1' : '0'),
+      // Pré-visualizações: versão de design por omissão (1 ou 2) e abrir logo na demo em vez da landing page.
+      'import.meta.env.VITE_DEFAULT_VERSION': JSON.stringify(process.env.WELLY_DEFAULT_VERSION ?? '1'),
+      'import.meta.env.VITE_START_DEMO': JSON.stringify(process.env.WELLY_START_DEMO ?? '0'),
+    },
     resolve: {
       alias: {
         '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
