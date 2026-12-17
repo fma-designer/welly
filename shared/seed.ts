@@ -3,8 +3,9 @@
 
 import type {
   Studio, Attendance, ChatMessage, Client, ClientStatus, Invoice, Modality, Receipt, Series, Staff, Task, Teacher,
-  WaitlistEntry, Activity, SessionException, ClientContact, Expense, ExpenseCategory, Campaign,
+  WaitlistEntry, Activity, SessionException, ClientContact, Expense, ExpenseCategory, Campaign, PaymentMethod,
 } from './types';
+import pausaDefault from '@pausa';
 import type { Snapshot } from './db';
 import { addDays, startOfWeek, todayISO } from './dates';
 import { projectSessions } from './projection';
@@ -99,7 +100,7 @@ export function buildStudio(): Studio {
   };
 }
 
-export function buildSeed(now: Date = new Date()): Snapshot {
+export function buildSeed(now: Date = new Date(), pausa: PausaData = pausaDefault as PausaData): Snapshot {
   const rand = mulberry32(20260917);
   const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)];
   const today = todayISO(now);
@@ -405,6 +406,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   // Tudo o que foi criado acima pertence ao estúdio do Porto.
   for (const t of TENANT_TABLES) for (const row of data[t] as Array<{ studioId?: string }>) row.studioId = DEMO_STUDIO_ID;
   addLisbon(data, now);
+  addPausa(data, now, pausa);
   return data;
 }
 
@@ -545,4 +547,119 @@ function addLisbon(data: Snapshot, now: Date) {
 
 function pick<T>(rand: () => number, arr: T[]): T {
   return arr[Math.floor(rand() * arr.length)];
+}
+
+/** Dados do estúdio «Pausa», gerados por scripts/importar-pausa.py a partir do mapa de turmas e da lista de membros. */
+export interface PausaData {
+  anonymized: boolean;
+  /** Um mês (AAAA-MM) por separador da folha; o penúltimo é o mês atual. */
+  months: string[];
+  modalities: Record<string, { name: string; color: string; capacity: number; description: string }>;
+  teachers: string[];
+  series: Array<{ modality: string; weekday: number; time: string; teacher: number; clients: number[] }>;
+  clients: Array<{ name: string; email: string; phone: string; gender: string; birthDate: string; months: Array<string | null>; weekly: number[]; notes: string }>;
+}
+
+export const PAUSA_STUDIO_ID = 'std_pausa';
+
+/** Mensalidade estimada pelo número de aulas por semana (a folha não tem preços). */
+const PAUSA_PRICE = [0, 65, 115, 160, 200];
+
+/**
+ * Terceiro estúdio, a partir do mapa de turmas mês a mês: as mesmas turmas de quatro lugares, horários e professores,
+ * e quem esteve em cada turma em cada mês (com suspensões, cancelamentos e quem começa no mês seguinte).
+ * O mês atual da folha passa a ser o mês atual da demo e os outros acompanham. Preços estimados; sem presenças.
+ */
+function addPausa(data: Snapshot, now: Date, src: PausaData) {
+  const rand = mulberry32(20261217);
+  const today = todayISO(now);
+  const cur = src.months.length - 2;
+  const [cy, cm] = src.months[cur].split('-').map(Number);
+  const startOf = (col: number) => {
+    const [y, m] = src.months[col].split('-').map(Number);
+    const d = new Date(`${today.slice(0, 7)}-01T12:00:00`);
+    d.setMonth(d.getMonth() + (y - cy) * 12 + (m - cm));
+    return d.toISOString().slice(0, 10);
+  };
+  data.studios.push({
+    ...buildStudio(), id: PAUSA_STUDIO_ID, name: 'Pausa', legalName: 'Pausa, Pilates e Movimento, Lda.',
+    legalForm: 'Sociedade por quotas', nif: '516000019', email: 'ola@pausa.pt', phone: '+351 210 000 000',
+  });
+  const slug = (n: string) => n.normalize('NFKD').replace(/[^\w ]/g, '').toLowerCase().trim().replace(/\s+/g, '.');
+  const head = src.teachers[src.series.reduce((acc, s) => { acc[s.teacher] = (acc[s.teacher] ?? 0) + 1; return acc; }, [] as number[]).reduce((b, n, i, a) => (n > (a[b] ?? 0) ? i : b), 0)] ?? 'Equipa Pausa';
+  data.staff.push({ id: 'stf_pausa', name: head, email: `${slug(head)}@pausa.pt`, role: 'admin', title: 'Direção', color: '#AB9FF2', memberships: [{ studioId: PAUSA_STUDIO_ID, role: 'admin', title: 'Direção' }] });
+  data.staff.find((s) => s.id === 'stf_marta')?.memberships.push({ studioId: PAUSA_STUDIO_ID, role: 'admin', title: 'Consultora' });
+
+  const db = new MemoryDb(data);
+  const ctx = { user: publicStaff(data.staff.find((s) => s.id === 'stf_pausa')!), now, studioId: PAUSA_STUDIO_ID };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const op = (name: string, input: unknown): any => runOp(db, ctx, name, input);
+
+  const mods: Record<string, { id: string }> = {};
+  for (const [key, m] of Object.entries(src.modalities)) {
+    mods[key] = op('modalities.create', { name: m.name, description: m.description, color: m.color, durationMin: 50, capacity: m.capacity, dropInPrice: 25, level: 'Todos os níveis' });
+  }
+  const colors = ['#AB9FF2', '#F4A7C3', '#8FD3C1', '#F6C38B', '#9CC3F5', '#C7B8F5'];
+  const teachers = src.teachers.map((name, i) => op('teachers.create', {
+    name, email: `${slug(name)}@pausa.pt`, phone: '', bio: 'Pilates em máquinas.', color: colors[i % colors.length],
+    payType: 'per_session', perSessionRate: 22, fixedMonthly: 0, modalityIds: Object.values(mods).map((m) => m.id), active: true,
+  }));
+
+  const plan = (w: number) => (w ? `Máquinas ${Math.min(w, 4)}x/semana` : 'Aula experimental');
+  const clients = src.clients.map((c) => {
+    const now_ = c.months[cur];
+    const next = c.months[cur + 1];
+    const firstIdx = c.months.findIndex((v) => v === 'ativo' || v === 'suspensa');
+    const status = now_ === 'ativo' ? 'ativo' : now_ === 'suspensa' ? 'pausado' : now_ === 'antes' || (!now_ && (next === 'ativo' || next === 'antes') && firstIdx > cur) ? 'experimental' : 'inativo';
+    const lastW = [...c.weekly.slice(0, cur + 1)].reverse().find((w) => w > 0) ?? c.weekly[cur + 1] ?? 0;
+    const joinedAt = firstIdx >= 0 && firstIdx <= cur ? addDays(startOf(firstIdx), Math.floor(rand() * 10)) : addDays(today, -Math.floor(rand() * 10));
+    const created = op('clients.create', {
+      name: c.name, email: c.email, phone: c.phone, birthDate: c.birthDate || null, plan: status === 'experimental' ? 'Aula experimental' : plan(lastW), status, joinedAt,
+      consentData: true, consentHealth: false, consentMarketing: rand() < 0.5, notes: c.notes,
+    });
+    return { ...c, id: created.id as string, status };
+  });
+
+  const seriesStart = startOf(0);
+  for (const s of src.series) {
+    const enrolled = s.clients.map((i) => clients[i]).filter((c) => c.status === 'ativo' || c.status === 'pausado');
+    const created = op('agenda.createSeries', { modalityId: mods[s.modality].id, teacherId: teachers[s.teacher].id, weekday: s.weekday, startTime: s.time, room: 'Sala Máquinas', startDate: seriesStart, capacity: Math.max(src.modalities[s.modality].capacity, enrolled.length) });
+    for (const c of enrolled) op('agenda.enroll', { seriesId: created.id, clientId: c.id });
+  }
+
+  // Mensalidades de cada mês com aulas; as do mês atual ficam por pagar para uma parte dos clientes.
+  const scoped = scopedDb(db, PAUSA_STUDIO_ID);
+  const methods: PaymentMethod[] = ['MB WAY', 'MB WAY', 'Transferência', 'Multibanco', 'Numerário'];
+  const rows: Array<{ inv: Invoice; paid: string | null; method: PaymentMethod }> = [];
+  for (const c of clients) {
+    c.months.forEach((v, col) => {
+      const w = Math.min(c.weekly[col] ?? 0, 4);
+      if (col > cur || v !== 'ativo' || !w) return;
+      const issueDate = startOf(col);
+      const item = { description: `Mensalidade ${plan(w)}`, quantity: 1, unitPrice: PAUSA_PRICE[w] };
+      const paidOn = addDays(issueDate, 1 + Math.floor(rand() * 7));
+      const open = col === cur && rand() < 0.2;
+      rows.push({
+        inv: { id: '', number: '', clientId: c.id, items: [item], subtotal: item.unitPrice, discount: 0, discountNote: '', total: item.unitPrice, issueDate, dueDate: addDays(issueDate, 8), status: 'pendente', paidAt: null, method: null, receiptId: null, note: '' },
+        paid: open ? null : paidOn > today ? today : paidOn, method: pick(rand, methods),
+      });
+    });
+  }
+  const seq: Record<string, number> = {};
+  const nextNo = (prefix: string, date: string) => `${prefix} ${date.slice(0, 4)}/${String((seq[prefix + date.slice(0, 4)] = (seq[prefix + date.slice(0, 4)] ?? 0) + 1)).padStart(4, '0')}`;
+  rows.sort((x, y) => x.inv.issueDate.localeCompare(y.inv.issueDate)).forEach((r, i) => {
+    r.inv.id = `inv_pau_${String(i + 1).padStart(4, '0')}`;
+    r.inv.number = nextNo('FI', r.inv.issueDate);
+  });
+  rows.filter((r) => r.paid).sort((x, y) => x.paid!.localeCompare(y.paid!)).forEach((r, i) => {
+    const issuedAt = new Date(`${r.paid}T18:00:00`).toISOString();
+    const receipt: Receipt = { id: `rec_pau_${String(i + 1).padStart(4, '0')}`, number: nextNo('RI', r.paid!), invoiceId: r.inv.id, clientId: r.inv.clientId, amount: r.inv.total, method: r.method, issuedAt, issuedBy: 'stf_pausa' };
+    scoped.insert('receipts', receipt);
+    Object.assign(r.inv, { status: 'pago', paidAt: issuedAt, method: r.method, receiptId: receipt.id });
+  });
+  for (const r of rows) scoped.insert('invoices', r.inv);
+
+  for (const a of scoped.all('activity')) scoped.remove('activity', a.id);
+  const active = clients.filter((c) => c.status === 'ativo').length;
+  scoped.insert('activity', { id: 'act_pau_1', kind: 'cliente', message: `Mapa de turmas importado: ${active} clientes ativos em ${src.series.length} turmas.`, createdAt: new Date(`${today}T09:00:00`).toISOString() });
 }

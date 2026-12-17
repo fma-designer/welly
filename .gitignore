@@ -5,4 +5,6 @@ data/*.db*
 dist-static
 # Dados reais de clientes importados do Excel: nunca vão para o repositório.
 shared/belchior.local.json
+shared/pausa.local.json
+*.xls
 *.xlsx

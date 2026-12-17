@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { fileURLToPath, URL } from 'node:url';
+import { existsSync } from 'node:fs';
 
 // `vite build --mode static` gera a versão online: um único HTML, só Modo Demo.
 export default defineConfig(({ mode }) => {
@@ -25,6 +26,8 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
         '@': fileURLToPath(new URL('./client/src', import.meta.url)),
+        // Estúdio Pausa: os dados reais (só no computador de quem os importou) têm prioridade sobre os anonimizados.
+        '@pausa': fileURLToPath(new URL(existsSync(new URL('./shared/pausa.local.json', import.meta.url)) ? './shared/pausa.local.json' : './shared/pausa.json', import.meta.url)),
       },
     },
     server: {
