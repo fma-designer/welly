@@ -6,18 +6,19 @@ import { cx } from './ui';
  * que entra a meio dos títulos. Desenho original do Welly.
  */
 
-/**
- * A mascote: uma gota lavanda, lisa e sem contornos, com dois olhos brancos. Desenho plano (uma cor, sem brilhos nem
- * sombras). Flutua devagar e pisca (CSS .lav-mascot), salvo com movimento reduzido.
- */
+/** A mascote. Flutua devagar e pisca (CSS .lav-mascot), salvo com movimento reduzido. */
 export function Mascot({ className, still, title }: { className?: string; still?: boolean; title?: string }) {
   return (
-    <svg viewBox="0 0 100 110" className={cx(!still && 'lav-mascot', 'inline-block shrink-0', className)} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <g transform="rotate(-10 50 60)">
-        <path d="M50 4C63 22 90 45 90 70c0 22-18 37-40 37S10 92 10 70C10 45 37 22 50 4Z" fill="#AB9FF2" />
-        <ellipse className="lav-eye" cx="39" cy="66" rx="5.5" ry="8" fill="#FFFDF8" />
-        <ellipse className="lav-eye" cx="61" cy="66" rx="5.5" ry="8" fill="#FFFDF8" />
-      </g>
+    <svg viewBox="0 0 120 110" className={cx(!still && 'lav-mascot', 'inline-block shrink-0', className)} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+      <path d="M60 20c-.5-7 1.5-12.5 6-17" fill="none" stroke="#3C315B" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M64.5 8.5C71 .5 83 .5 87.5 4.5 82 13.5 71 15 64.5 8.5Z" fill="#7C6CDE" />
+      <path d="M60 18c28 0 48 22 50 48 2 24-16 38-50 38S8 90 10 66c2-26 22-48 50-48Z" fill="#AB9FF2" />
+      <path d="M30 44c6-10 16-16 26-17" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="37" cy="74" r="6" fill="#F6B9D6" opacity=".75" />
+      <circle cx="83" cy="74" r="6" fill="#F6B9D6" opacity=".75" />
+      <ellipse className="lav-eye" cx="47" cy="62" rx="4.6" ry="6.2" fill="#3C315B" />
+      <ellipse className="lav-eye" cx="73" cy="62" rx="4.6" ry="6.2" fill="#3C315B" />
+      <path d="M53 75q7 6.5 14 0" fill="none" stroke="#3C315B" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
   );
 }

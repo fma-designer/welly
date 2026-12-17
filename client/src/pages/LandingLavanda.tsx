@@ -164,15 +164,17 @@ export function LandingLavanda() {
               const look = AREA_LOOK[i % AREA_LOOK.length];
               return (
                 <li key={a.name} className={cx(card, 'group')}>
-                  <article className="relative flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] p-7 transition-transform duration-200 ease-out group-hover:-translate-y-1" style={{ background: look.bg, color: look.fg }}>
-                    <div className="flex items-start justify-between gap-4">
-                      <span className="text-sm font-semibold tabular-nums opacity-60">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="flex size-12 items-center justify-center rounded-2xl bg-white/70 [&>svg]:size-6" aria-hidden>{look.icon}</span>
+                  <article className="flex h-full flex-col overflow-hidden rounded-[28px] bg-panel transition-transform duration-200 ease-out group-hover:-translate-y-1">
+                    <div className="relative flex h-44 items-center justify-center overflow-hidden" style={{ background: look.bg, color: look.fg }}>
+                      <span className="absolute -right-6 -top-6 size-28 rounded-full bg-white/40" aria-hidden />
+                      <span className="absolute -bottom-10 left-6 size-24 rounded-full bg-white/30" aria-hidden />
+                      <span className="relative flex size-20 -rotate-6 items-center justify-center rounded-[26px] bg-white/70 transition-transform duration-300 group-hover:rotate-3 [&>svg]:size-9" aria-hidden>{look.icon}</span>
                     </div>
-                    <h3 className="mt-10 max-w-[14ch] text-[26px] font-semibold leading-[1.1] tracking-[-0.02em]">{a.name}</h3>
-                    <p className="mt-3 flex-1 text-[15px] leading-relaxed opacity-75">{a.text}</p>
-                    <div className="relative mt-6 flex flex-wrap gap-2">{look.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
-                    <span className="pointer-events-none absolute -bottom-8 -right-8 opacity-[0.08] transition-transform duration-500 group-hover:-rotate-12 [&>svg]:size-44" aria-hidden>{look.icon}</span>
+                    <div className="flex flex-1 flex-col p-6">
+                      <h3 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[#3C315B]">{a.name}</h3>
+                      <p className="mt-2 flex-1 text-[15px] leading-relaxed text-muted">{a.text}</p>
+                      <div className="mt-5 flex flex-wrap gap-2">{look.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
+                    </div>
                   </article>
                 </li>
               );
