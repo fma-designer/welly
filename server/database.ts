@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -24,9 +24,7 @@ export function verifyPassword(password: string, stored: string | undefined | nu
 }
 
 export function seed(db: SqliteDb) {
-  // Dados reais do estúdio Ana Belchior, se foram importados neste computador (ver scripts/importar-excel.py).
-  const local = new URL('../shared/belchior.local.json', import.meta.url);
-  const data = buildSeed(new Date(), existsSync(fileURLToPath(local)) ? JSON.parse(readFileSync(fileURLToPath(local), 'utf8')) : undefined);
+  const data = buildSeed(new Date());
   data.staff = data.staff.map((s) => ({ ...s, passwordHash: hashPassword(DEMO_PASSWORD) }));
   db.load(data);
 }

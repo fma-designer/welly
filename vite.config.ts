@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -24,8 +23,6 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        // Estúdio Ana Belchior: os dados reais (só no computador de quem os importou) têm prioridade sobre os anonimizados.
-        '@belchior': fileURLToPath(new URL(existsSync(new URL('./shared/belchior.local.json', import.meta.url)) ? './shared/belchior.local.json' : './shared/belchior.json', import.meta.url)),
         '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
         '@': fileURLToPath(new URL('./client/src', import.meta.url)),
       },

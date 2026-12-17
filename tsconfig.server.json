@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "types": ["node"],
-    "paths": { "@shared/*": ["./shared/*"], "@belchior": ["./shared/belchior.json"] }
+    "paths": { "@shared/*": ["./shared/*"] }
   },
   "include": ["server", "shared"]
 }

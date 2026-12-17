@@ -3,13 +3,12 @@
 
 import type {
   Studio, Attendance, ChatMessage, Client, ClientStatus, Invoice, Modality, Receipt, Series, Staff, Task, Teacher,
-  WaitlistEntry, Activity, SessionException, ClientContact, Expense, ExpenseCategory, Campaign, PaymentMethod,
+  WaitlistEntry, Activity, SessionException, ClientContact, Expense, ExpenseCategory, Campaign,
 } from './types';
 import type { Snapshot } from './db';
 import { addDays, startOfWeek, todayISO } from './dates';
 import { projectSessions } from './projection';
 import { ibanFor } from './validation';
-import belchiorDefault from '@belchior';
 import { MemoryDb, scopedDb, TENANT_TABLES } from './db';
 import { activeDiscount, discountAmount, discountLabel, publicStaff, runOp } from './services';
 
@@ -100,7 +99,7 @@ export function buildStudio(): Studio {
   };
 }
 
-export function buildSeed(now: Date = new Date(), belchior: BelchiorData = belchiorDefault as BelchiorData): Snapshot {
+export function buildSeed(now: Date = new Date()): Snapshot {
   const rand = mulberry32(20260917);
   const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)];
   const today = todayISO(now);
@@ -406,7 +405,6 @@ export function buildSeed(now: Date = new Date(), belchior: BelchiorData = belch
   // Tudo o que foi criado acima pertence ao estúdio do Porto.
   for (const t of TENANT_TABLES) for (const row of data[t] as Array<{ studioId?: string }>) row.studioId = DEMO_STUDIO_ID;
   addLisbon(data, now);
-  addBelchior(data, now, belchior);
   return data;
 }
 
@@ -547,112 +545,4 @@ function addLisbon(data: Snapshot, now: Date) {
 
 function pick<T>(rand: () => number, arr: T[]): T {
   return arr[Math.floor(rand() * arr.length)];
-}
-
-/** Dados do estúdio «Ana Belchior», gerados por scripts/importar-excel.py a partir da folha de pagamentos. */
-export interface BelchiorData {
-  anonymized: boolean;
-  months: string[];
-  modalities: Record<string, { name: string; color: string; capacity: number; description: string }>;
-  series: Array<{ modality: string; weekday: number; time: string; clients: number[] }>;
-  clients: Array<{ name: string; email: string; phone: string; plan: string; price: number; modalities: string[]; months: Array<string | null>; notes: string }>;
-}
-
-export const BELCHIOR_STUDIO_ID = 'std_belchior';
-
-/**
- * Terceiro estúdio, simulado a partir do Excel que a Ana Belchior usava antes do Welly: as mesmas modalidades, turmas,
- * planos e o estado de cada mês (pago, em falta, suspensão, cancelamento). As colunas do Excel (abril a janeiro)
- * passam a ser os últimos dez meses até ao mês atual. O Excel não tem preços, métodos de pagamento nem presenças:
- * os preços são estimados por modalidade e não há histórico de presenças.
- */
-function addBelchior(data: Snapshot, now: Date, src: BelchiorData) {
-  const rand = mulberry32(20260317);
-  const today = todayISO(now);
-  const monthStart = (back: number) => {
-    const d = new Date(`${today.slice(0, 7)}-01T12:00:00`);
-    d.setMonth(d.getMonth() - back);
-    return d.toISOString().slice(0, 10);
-  };
-  const cols = src.months.length;
-  // A última coluna (janeiro) estava quase vazia quando a folha foi guardada: dezembro passa a ser o mês atual.
-  const startOf = (col: number) => monthStart(cols - 2 - col);
-  data.studios.push({
-    ...buildStudio(), id: BELCHIOR_STUDIO_ID, name: 'Ana Belchior Pilates', legalName: 'Ana Belchior Pilates',
-    legalForm: 'Empresário em nome individual', nif: '245000017', email: 'geral@anabelchior.pt', phone: '+351 220 000 000',
-  });
-  data.staff.push({ id: 'stf_ana', name: 'Ana Belchior', email: 'ana@anabelchior.pt', role: 'admin', title: 'Diretora e professora', color: '#6980FD', memberships: [{ studioId: BELCHIOR_STUDIO_ID, role: 'admin', title: 'Diretora e professora' }] });
-  data.staff.find((s) => s.id === 'stf_marta')?.memberships.push({ studioId: BELCHIOR_STUDIO_ID, role: 'admin', title: 'Consultora' });
-
-  const db = new MemoryDb(data);
-  const ctx = { user: publicStaff(data.staff.find((s) => s.id === 'stf_ana')!), now, studioId: BELCHIOR_STUDIO_ID };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const op = (name: string, input: unknown, c = ctx): any => runOp(db, c, name, input);
-
-  const mods: Record<string, { id: string }> = {};
-  for (const [key, m] of Object.entries(src.modalities)) {
-    mods[key] = op('modalities.create', { name: m.name, description: m.description, color: m.color, durationMin: key === 'particular' ? 60 : 50, capacity: m.capacity, dropInPrice: key === 'particular' ? 45 : 15, level: key === 'senior' || key === 'parto' ? 'Iniciação' : 'Todos os níveis' });
-  }
-  const ana = op('teachers.create', { name: 'Ana Belchior', email: 'ana@anabelchior.pt', phone: '+351 910 000 000', bio: 'Fundadora do estúdio. Pilates clínico, máquinas e aéreo.', color: '#6980FD', payType: 'fixed', fixedMonthly: 0, perSessionRate: 0, modalityIds: Object.values(mods).map((m) => m.id), active: true });
-
-  // Clientes: estado e data de entrada a partir do último e do primeiro mês com registo.
-  const clients = src.clients.map((c) => {
-    const lastIdx = c.months.reduce((n, v, i) => (v ? i : n), -1);
-    const last = lastIdx >= 0 ? c.months[lastIdx] : null;
-    const firstIdx = c.months.findIndex((v) => v === 'pago' || v === 'falta' || v === 'suspensa' || v === 'taxa');
-    const status = last === 'cancela' ? 'inativo' : last === 'suspensa' || last === 'taxa' ? 'pausado' : last === 'antes' || firstIdx < 0 ? 'experimental' : 'ativo';
-    const joinedAt = firstIdx >= 0 ? addDays(startOf(firstIdx), Math.floor(rand() * 10)) : addDays(today, -Math.floor(rand() * 10));
-    const created = op('clients.create', {
-      name: c.name, email: c.email, phone: c.phone, plan: status === 'experimental' ? 'Aula experimental' : c.plan, status, joinedAt,
-      consentData: true, consentHealth: Boolean(c.notes), consentMarketing: rand() < 0.5, healthNotes: c.notes,
-    });
-    return { ...c, id: created.id as string, status };
-  });
-
-  // Turmas tal como estavam no Excel; a lotação nunca fica abaixo das inscrições reais.
-  const seriesStart = startOf(0);
-  for (const s of src.series) {
-    const m = src.modalities[s.modality];
-    const enrolled = s.clients.map((i) => clients[i]).filter((c) => c.status === 'ativo' || c.status === 'pausado');
-    const room = s.modality === 'maquinas' ? 'Sala Máquinas' : s.modality === 'aereo' ? 'Sala Aéreo' : 'Sala 1';
-    const created = op('agenda.createSeries', { modalityId: mods[s.modality].id, teacherId: ana.id, weekday: s.weekday, startTime: s.time, room, startDate: seriesStart, capacity: Math.max(m.capacity, enrolled.length) });
-    for (const c of enrolled) op('agenda.enroll', { seriesId: created.id, clientId: c.id });
-  }
-
-  // Mensalidades: uma fatura por mês com registo; paga na primeira semana do mês, ou em aberto quando o Excel diz que falta.
-  // São mais de mil, por isso entram diretamente (numeradas por ordem, como a faturação faria), sem passar pelos serviços.
-  const scoped = scopedDb(db, BELCHIOR_STUDIO_ID);
-  const methods: PaymentMethod[] = ['MB WAY', 'MB WAY', 'Transferência', 'Numerário', 'Multibanco'];
-  const rows: Array<{ inv: Invoice; paid: string | null; method: PaymentMethod }> = [];
-  for (const c of clients) {
-    c.months.forEach((v, col) => {
-      if (v !== 'pago' && v !== 'falta' && v !== 'taxa') return;
-      const issueDate = startOf(col);
-      if (issueDate > today) return;
-      const item = v === 'taxa' ? { description: 'Taxa de suspensão', quantity: 1, unitPrice: 15 } : { description: `Mensalidade ${c.plan}`, quantity: 1, unitPrice: c.price };
-      const paidOn = addDays(issueDate, 1 + Math.floor(rand() * 7));
-      rows.push({
-        inv: { id: '', number: '', clientId: c.id, items: [item], subtotal: item.unitPrice, discount: 0, discountNote: '', total: item.unitPrice, issueDate, dueDate: addDays(issueDate, 8), status: 'pendente', paidAt: null, method: null, receiptId: null, note: '' },
-        paid: v === 'falta' ? null : paidOn > today ? today : paidOn, method: pick(rand, methods),
-      });
-    });
-  }
-  const seq: Record<string, number> = {};
-  const next = (prefix: string, date: string) => `${prefix} ${date.slice(0, 4)}/${String((seq[prefix + date.slice(0, 4)] = (seq[prefix + date.slice(0, 4)] ?? 0) + 1)).padStart(4, '0')}`;
-  rows.sort((x, y) => x.inv.issueDate.localeCompare(y.inv.issueDate)).forEach((r, i) => {
-    r.inv.id = `inv_bel_${String(i + 1).padStart(4, '0')}`;
-    r.inv.number = next('FI', r.inv.issueDate);
-  });
-  rows.filter((r) => r.paid).sort((x, y) => x.paid!.localeCompare(y.paid!)).forEach((r, i) => {
-    const issuedAt = new Date(`${r.paid}T18:00:00`).toISOString();
-    const receipt: Receipt = { id: `rec_bel_${String(i + 1).padStart(4, '0')}`, number: next('RI', r.paid!), invoiceId: r.inv.id, clientId: r.inv.clientId, amount: r.inv.total, method: r.method, issuedAt, issuedBy: 'stf_ana' };
-    scoped.insert('receipts', receipt);
-    Object.assign(r.inv, { status: 'pago', paidAt: issuedAt, method: r.method, receiptId: receipt.id });
-  });
-  for (const r of rows) scoped.insert('invoices', r.inv);
-
-  for (const a of scoped.all('activity')) scoped.remove('activity', a.id);
-  const ago = (days: number, time: string) => new Date(`${addDays(today, -days)}T${time}:00`).toISOString();
-  const active = clients.filter((c) => c.status === 'ativo').length;
-  scoped.insert('activity', { id: 'act_bel_1', kind: 'cliente', message: `Clientes importados da folha de pagamentos: ${active} ativos de ${clients.length}.`, createdAt: ago(0, '09:00') });
 }
