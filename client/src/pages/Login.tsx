@@ -45,7 +45,7 @@ export function Login() {
         <aside className="relative hidden overflow-hidden lg:block">
           <Photo k="meditacao" eager className="absolute inset-0" position="50% 40%" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(38_30_25/0)_45%,rgb(38_30_25/0.75)_100%)]" aria-hidden />
-          <p className="luz-serif absolute inset-x-10 bottom-10 max-w-[18ch] text-[40px] font-light leading-[1.05] text-[#F4ECE2]">Cuida de quem cuida do corpo.</p>
+          <p className="luz-serif absolute inset-x-10 bottom-10 max-w-[18ch] text-[40px] font-normal leading-[1.05] tracking-[-0.02em] text-[#F4ECE2]">Cuida de quem cuida do corpo</p>
         </aside>
       )}
     <div className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">

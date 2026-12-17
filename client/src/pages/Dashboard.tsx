@@ -168,7 +168,7 @@ export function Dashboard() {
       </div>
 
       {version === 'luz' && (
-        <LuzBanner title={live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')} no estúdio.` : 'Hoje o estúdio descansa.'}
+        <LuzBanner title={live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')} no estúdio` : 'Hoje o estúdio descansa'}
           lines={live.slice(0, 3).map((s) => `${s.startTime} ${L.modName(s.modalityId)}`)} />
       )}
 

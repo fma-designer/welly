@@ -11,11 +11,14 @@
       var t = 'lima';
       try { t = localStorage.getItem('welly-theme-v3') || 'lima'; } catch (e) {}
       document.documentElement.classList.toggle('dark', t === 'lima-escuro' || t === 'dark' || t === 'azul');
-      // Versão de design: ?v=2 no endereço ou a última escolhida (1 = Lima, 2 = Pinho).
-      var v = '1';
-      try { v = new URLSearchParams(location.search).get('v') || localStorage.getItem('welly-version') || '1'; } catch (e) {}
-      document.documentElement.classList.toggle('theme-lima', v !== '2');
-      document.documentElement.classList.toggle('theme-v2', v === '2');
+      // Versão de design (?v=luz ou ?v=viva, senão a última escolhida): a Luz recebe a sua pele já aqui.
+      var v = '__WELLY_DEFAULT_VERSION__';
+      try {
+        var q = new URLSearchParams(location.search).get('v'), s = localStorage.getItem('welly-version');
+        v = q === 'luz' || q === 'viva' ? q : s === 'luz' || s === 'viva' ? s : v;
+      } catch (e) {}
+      document.documentElement.classList.add('theme-lima', 'theme-viva');
+      document.documentElement.classList.toggle('theme-luz', v === 'luz');
     </script>
   </head>
   <body>

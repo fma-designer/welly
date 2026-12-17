@@ -11,7 +11,6 @@ import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui
 import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { PasswordForm } from './PasswordForm';
-import { SidebarPhoto } from './Luz';
 
 export const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
   {
@@ -246,7 +245,7 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { isAdmin, version } = useApp();
+  const { isAdmin } = useApp();
   return (
     <nav aria-label="Navegação principal" className="flex h-full flex-col gap-5 px-3 py-5">
       <div className="space-y-4">
@@ -280,7 +279,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </div>
-      {version === 'luz' && <SidebarPhoto />}
       <UserMenu />
     </nav>
   );
