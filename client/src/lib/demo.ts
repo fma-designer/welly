@@ -11,7 +11,7 @@ import type { PublicStaff, Staff } from '@shared/types';
 export const DEMO_KEY = 'welly-demo-v5';
 
 interface DemoBlob {
-  version: 5;
+  version: 6;
   createdAt: string;
   userId: string | null;
   data: Snapshot;
@@ -22,7 +22,7 @@ function read(): DemoBlob | null {
     const raw = localStorage.getItem(DEMO_KEY);
     if (!raw) return null;
     const blob = JSON.parse(raw) as DemoBlob;
-    return blob.version === 5 && blob.data ? blob : null;
+    return blob.version === 6 && blob.data ? blob : null;
   } catch {
     return null;
   }
@@ -41,7 +41,7 @@ let db: MemoryDb | null = null;
 
 function ensure(): { blob: DemoBlob; db: MemoryDb } {
   if (!blob || !db) {
-    blob = blob ?? read() ?? { version: 5, createdAt: new Date().toISOString(), userId: null, data: buildSeed(new Date()) };
+    blob = blob ?? read() ?? { version: 6, createdAt: new Date().toISOString(), userId: null, data: buildSeed(new Date()) };
     const b = blob;
     // Demos guardadas antes de existirem tabelas novas (ex.: ficha do estúdio): completa-as sem perder dados.
     const missing = tableNames.filter((t) => !Array.isArray(b.data[t]));
@@ -96,7 +96,7 @@ export const demo = {
   /** Repõe os dados de demonstração mantendo o utilizador atual. */
   reset() {
     const userId = read()?.userId ?? null;
-    blob = { version: 5, createdAt: new Date().toISOString(), userId, data: buildSeed(new Date()) };
+    blob = { version: 6, createdAt: new Date().toISOString(), userId, data: buildSeed(new Date()) };
     db = null;
     write(blob);
   },

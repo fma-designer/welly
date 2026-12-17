@@ -3,3 +3,6 @@ dist
 data/*.db*
 .DS_Store
 dist-static
+# Dados reais de clientes importados do Excel: nunca vão para o repositório.
+shared/belchior.local.json
+*.xlsx
