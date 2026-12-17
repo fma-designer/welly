@@ -28,6 +28,7 @@ import { Tasks } from '@/pages/Tasks';
 import { Chat } from '@/pages/Chat';
 import { Landing } from '@/pages/Landing';
 import { LandingLuz } from '@/pages/LandingLuz';
+import { LandingLavanda } from '@/pages/LandingLavanda';
 
 /** /demo: entra no Modo Demo com o perfil da diretora e abre a app (usado pela landing page). */
 function DemoEntry() {
@@ -41,7 +42,7 @@ function Routed() {
   const { ready, user, mode, version } = useApp();
   const { pathname } = useLocation();
   // A landing page e a entrada na demo são públicas: não dependem de sessão.
-  if (pathname.startsWith('/site')) return version === 'luz' ? <LandingLuz /> : <Landing />;
+  if (pathname.startsWith('/site')) return version === 'luz' ? <LandingLuz /> : version === 'lavanda' ? <LandingLavanda /> : <Landing />;
   if (!ready) return <Spinner label="A preparar o estúdio…" />;
   if (pathname.startsWith('/demo')) return <DemoEntry />;
   if (!user) return <Login />;

@@ -288,6 +288,71 @@
   .dark.theme-luz section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 38 30 25; --muted: 90 70 58; color: rgb(38 30 25); }
   .theme-luz .viva-pill { background: rgb(var(--ink)); }
   .theme-luz ::selection { background: rgb(var(--lime) / 0.5); }
+  /* ── «Lavanda» ─────────────────────────────────────────────────────────────────────────────────
+     Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
+     Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
+  .theme-lima.theme-viva.theme-lavanda {
+    --font-sans: 'Figtree Variable';
+    --bg: 255 253 248;
+    --surface: 255 255 255;
+    --panel: 241 239 245;
+    --raised: 230 227 238;
+    --line: 228 225 234;
+    --ink: 60 49 91;
+    --muted: 119 115 138;
+    --accent: 171 159 242;
+    --accent-ink: 60 49 91;
+    --accent-soft: 226 223 254;
+    --lime: 171 159 242;
+    --chart: 60 49 91;
+    --goal-revenue: 171 159 242;
+    --goal-clients: 205 199 232;
+    --goal-occupancy: 60 49 91;
+    --goal-active: 140 130 190;
+    --ok: 40 132 88;
+    --danger: 206 58 72;
+    --clay: 124 108 222;
+    --avatar-bg: 60 49 91;
+  }
+  .dark.theme-lima.theme-viva.theme-lavanda {
+    --bg: 23 20 31;
+    --surface: 33 29 45;
+    --panel: 33 29 45;
+    --raised: 46 41 62;
+    --line: 56 50 74;
+    --ink: 245 242 255;
+    --muted: 170 164 194;
+    --accent-soft: 58 50 96;
+    --chart: 171 159 242;
+    --goal-clients: 110 102 146;
+    --goal-occupancy: 245 242 255;
+    --dot-ring: 23 20 31;
+    --clay: 190 180 250;
+    --avatar-bg: 74 62 120;
+  }
+  .theme-lavanda h1, .theme-lavanda .lav-title { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-weight: 600; letter-spacing: -0.025em; }
+  .theme-lavanda :is(div, li, a, article, section, label, button).border-line:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[24px\], .rounded-\[28px\]):not(.rounded-full) { border-color: transparent; }
+  .theme-lavanda .panel { border-color: transparent; }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(60 49 91); color: #F5F2FF; }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(245 242 255 / 0.65); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(60 49 91); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(60 49 91) !important; }
+  .dark.theme-lavanda section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 60 49 91; --muted: 90 80 130; color: rgb(60 49 91); }
+  .theme-lavanda .viva-pill { background: rgb(var(--ink)); }
+  .theme-lavanda ::selection { background: rgb(var(--lime) / 0.5); }
+  .theme-lavanda .bg-\[\#0E0F11\], .theme-lavanda .bg-ink.text-lime { background-color: rgb(60 49 91); }
+  /* A mascote respira devagar e pisca de vez em quando. */
+  @keyframes lav-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+  @keyframes lav-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+  .lav-mascot { animation: lav-float 5s ease-in-out infinite; transform-origin: 50% 80%; }
+  .lav-mascot .lav-eye { animation: lav-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: reduce) { .lav-mascot, .lav-mascot .lav-eye { animation: none; } }
+  .lav-track { scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lav-track::-webkit-scrollbar { display: none; }
+  .lav-track > * { scroll-snap-align: start; }
+
   .luz-photo { position: relative; overflow: hidden; background: rgb(var(--raised)); }
   .luz-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 

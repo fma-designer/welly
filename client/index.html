@@ -15,10 +15,12 @@
       var v = '__WELLY_DEFAULT_VERSION__';
       try {
         var q = new URLSearchParams(location.search).get('v'), s = localStorage.getItem('welly-version');
-        v = q === 'luz' || q === 'viva' ? q : s === 'luz' || s === 'viva' ? s : v;
+        var ok = function (x) { return x === 'luz' || x === 'viva' || x === 'lavanda'; };
+        v = ok(q) ? q : ok(s) ? s : v;
       } catch (e) {}
       document.documentElement.classList.add('theme-lima', 'theme-viva');
       document.documentElement.classList.toggle('theme-luz', v === 'luz');
+      document.documentElement.classList.toggle('theme-lavanda', v === 'lavanda');
     </script>
   </head>
   <body>

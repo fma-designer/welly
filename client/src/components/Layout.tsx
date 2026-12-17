@@ -317,6 +317,7 @@ const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
 export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
   { value: 'viva', label: 'Lima Viva', hint: 'Verde-lima e tinta', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
   { value: 'luz', label: 'Luz', hint: 'Tons quentes e fotos', swatch: ['#FAF6F0', '#261E19', '#E6A27A'] },
+  { value: 'lavanda', label: 'Lavanda', hint: 'Lavanda suave e mascote', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
 ];
 /** Seletor compacto de versão, no cabeçalho. */
 export function VersionSwitch({ className }: { className?: string }) {

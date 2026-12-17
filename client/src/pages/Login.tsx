@@ -7,6 +7,7 @@ import { demo } from '@/lib/demo';
 import { Logo, ThemeToggle } from '@/components/Layout';
 import { Avatar, Button, Field, Input, cx } from '@/components/ui';
 import { Photo } from '@/components/Luz';
+import { Mascot } from '@/components/Lavanda';
 import { STATIC } from '@/lib/env';
 import type { PublicStaff } from '@shared/types';
 
@@ -52,6 +53,7 @@ export function Login() {
       {!luz && <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />}
       <div className="absolute right-4 top-4"><ThemeToggle /></div>
       <div className={cx('relative w-full', STATIC ? 'max-w-[460px]' : 'max-w-[880px]')}>
+        {version === 'lavanda' && <div className="mb-4 flex justify-center"><Mascot className="h-20 w-24" title="Mascote do Welly" /></div>}
         <Logo className="mb-3 justify-center" />
         <p className="mb-8 text-center text-sm"><Link to="/site" className="text-muted underline underline-offset-4 hover:text-ink">Conhecer o Welly e os planos</Link></p>
         <div className={cx('grid grid-cols-1 gap-4', !STATIC && 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]')}>
