@@ -286,7 +286,7 @@ export function Landing() {
               </span></span>
             </h1>
             <p data-fade className="mt-7 max-w-[36ch] text-lg leading-relaxed text-muted sm:text-xl">
-              Agenda, consultas, presenças, clientes, faturação e metas do mês num só sítio. Para clínicas, médicos, fisioterapia, Pilates, yoga, treino e terapias. Feito em português, para quem cuida de pessoas.
+              Agenda, clientes e faturação num só sítio, para quem cuida de pessoas.
             </p>
             <div data-fade className="mt-9 flex flex-wrap items-center gap-3">
               <Pill to={DEMO}>Experimentar a demo</Pill>

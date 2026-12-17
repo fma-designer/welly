@@ -145,7 +145,7 @@ export function LandingLavanda() {
             O teu estúdio <span data-hero-mascot className="inline-block align-middle"><Mascot className="h-[0.86em] w-[0.95em] -translate-y-[0.04em]" title="Mascote do Welly" /></span> em paz
           </h1>
           <p data-in className="mt-7 max-w-[40rem] text-lg leading-relaxed text-muted sm:text-xl">
-            Agenda, consultas, presenças, clientes, faturação e metas do mês num só sítio. Para clínicas, médicos, fisioterapia, Pilates, yoga, treino e terapias. Feito em português.
+            Agenda, clientes e faturação num só sítio, para quem cuida de pessoas.
           </p>
           <div data-in className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Pill to={DEMO}>Experimentar a demo</Pill>
