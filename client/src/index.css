@@ -1,6 +1,4 @@
 @import '@fontsource-variable/figtree';
-@import '@fontsource-variable/fraunces';
-@import '@fontsource-variable/fraunces/wght-italic.css';
 
 /* Oldschool Grotesk (fontes fornecidas pelo utilizador, licença comercial) para o tema Lima e a landing page.
    Light 300, Book 400, Regular 500–700 (a família não tem negrito neste pacote; os títulos ficam no Regular). */
@@ -236,7 +234,7 @@
   /* ── «Luz» ─────────────────────────────────────────────────────────────────────────────────────
      Segunda versão, para quem trabalha com saúde e bem-estar: parte da Lima Viva (mesma estrutura e movimento)
      e troca o verde-lima por um pêssego-argila, o branco por um creme quente e a tinta por um castanho-café.
-     Os títulos passam a uma serifada editorial (Fraunces) e as fotos entram na landing e na app. */
+     Os títulos usam a grotesca do corpo e as fotos entram na landing e na app. */
   .theme-lima.theme-viva.theme-luz {
     --bg: 250 246 240;
     --surface: 255 252 247;
@@ -274,9 +272,12 @@
     --dot-ring: 24 20 17;
     --clay: 236 170 130;
   }
-  .theme-luz .font-serif, .theme-luz h1, .theme-luz .luz-serif { font-family: 'Fraunces Variable', ui-serif, Georgia, serif; font-optical-sizing: auto; font-variation-settings: 'SOFT' 60, 'WONK' 0; }
-  .theme-luz h1 { font-weight: 380; letter-spacing: -0.02em; }
-  .theme-luz section[aria-label="Metas do mês"] p.text-\[36px\] { font-family: 'Fraunces Variable', ui-serif, serif; font-weight: 340; letter-spacing: -0.03em; }
+  /* Títulos em sans (a mesma grotesca do corpo), mais justos e com peso médio. */
+  .theme-luz .font-serif, .theme-luz h1, .theme-luz .luz-serif { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-weight: 500; letter-spacing: -0.035em; }
+  .theme-luz section[aria-label="Metas do mês"] p.text-\[36px\] { letter-spacing: -0.03em; }
+  /* Cartões sem contorno: a separação faz-se só pelo tom do fundo. Botões e campos mantêm o seu. */
+  .theme-luz :is(div, li, a, article, section, label, button).border-line:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[24px\], .rounded-\[28px\]):not(.rounded-full) { border-color: transparent; }
+  .theme-luz .panel { border-color: transparent; }
   /* O bloco tinta passa a café, o bloco lima a pêssego. */
   .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(52 40 33); color: #F4ECE2; }
   .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
@@ -364,3 +365,6 @@
 
 /* Luz: os fundos «tinta» fixos (etiquetas, botões da landing) passam a café. */
 .theme-luz .bg-\[\#0E0F11\], .theme-luz .bg-ink.text-lime { background-color: rgb(52 40 33); }
+
+/* Luz: o conteúdo da app ocupa toda a largura disponível. */
+.theme-luz .luz-main { max-width: none; }

@@ -83,7 +83,7 @@ export function LandingLuz() {
   return (
     <div ref={root} className="min-h-dvh bg-bg font-sans text-ink antialiased">
       <header className={cx('sticky top-0 z-30 transition-[background-color,box-shadow] duration-200', scrolled ? 'bg-bg/85 shadow-[0_1px_0_rgb(var(--line))] backdrop-blur-md' : 'bg-bg')}>
-        <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-none items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12">
           <Link to="/site" className="luz-serif text-[28px] font-normal tracking-[-0.03em]">welly<span className="text-[rgb(var(--clay))]">.</span></Link>
           <nav aria-label="Secções" className="hidden items-center gap-1 text-[15px] md:flex">
             {[['#para-quem', 'Para quem'], ['#funcionalidades', 'Funcionalidades'], ['#precos', 'Preços'], ['#perguntas', 'Perguntas']].map(([h, l]) => (
@@ -100,7 +100,7 @@ export function LandingLuz() {
       <main>
         {/* Abertura: ecrã inteiro, a promessa à esquerda e a praticante recortada sobre um sol pêssego. */}
         <section data-hero aria-label="Apresentação" className="relative isolate flex min-h-[calc(100svh-80px)] flex-col overflow-hidden bg-[linear-gradient(180deg,rgb(var(--bg))_0%,rgb(var(--panel))_100%)]">
-          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 pt-10 sm:px-8 lg:flex lg:flex-1 lg:items-center lg:pb-24 lg:pt-0">
+          <div className="relative z-10 mx-auto w-full max-w-none px-5 pt-10 sm:px-8 lg:px-12 lg:flex lg:flex-1 lg:items-center lg:pb-24 lg:pt-0">
             <div className="lg:max-w-[560px]">
               <p data-in className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
               <h1 data-in className="luz-serif mt-6 text-[44px] font-normal leading-[1.02] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">
@@ -123,7 +123,7 @@ export function LandingLuz() {
         </section>
 
         {/* Para quem: seis áreas, cada uma com a sua foto. */}
-        <section data-sec id="para-quem" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="para-quem" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <Eyebrow>Para quem</Eyebrow>
@@ -145,7 +145,7 @@ export function LandingLuz() {
         </section>
 
         {/* Funcionalidades: foto grande à esquerda, a lista ao lado, e o mês num olhar. */}
-        <section data-sec id="funcionalidades" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="funcionalidades" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12">
           <Eyebrow>Funcionalidades</Eyebrow>
           <Title>Tudo o que acontece ao balcão</Title>
           <div className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -171,7 +171,7 @@ export function LandingLuz() {
           </div>
           <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {MORE.map((f, i) => (
-              <li key={f.title} data-item className="viva-card flex h-full flex-col rounded-[24px] border border-line bg-surface p-6 sm:p-8">
+              <li key={f.title} data-item className="viva-card flex h-full flex-col rounded-[24px] bg-panel p-6 sm:p-8">
                 <span className="text-sm text-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                 <h3 className="mt-4 min-h-[2.3em] text-[20px] font-medium leading-[1.15] tracking-[-0.01em]">{f.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">{f.text}</p>
@@ -181,7 +181,7 @@ export function LandingLuz() {
         </section>
 
         {/* Faixa de foto a toda a largura, com uma frase. */}
-        <section data-sec aria-label="Respira" className="mx-auto max-w-[1320px] px-5 py-8 sm:px-8">
+        <section data-sec aria-label="Respira" className="mx-auto max-w-none px-5 py-8 sm:px-8 lg:px-12">
           <div className="luz-photo relative h-[420px] rounded-[32px] sm:h-[520px]">
             <Photo k="porDoSol" decorative className="absolute inset-0" />
             <div className="absolute inset-0 bg-[linear-gradient(120deg,rgb(38_30_25/0.75)_0%,rgb(38_30_25/0.1)_55%)]" aria-hidden />
@@ -190,7 +190,7 @@ export function LandingLuz() {
         </section>
 
         {/* Preços */}
-        <section data-sec id="precos" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="precos" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12">
           <Eyebrow>Preços</Eyebrow>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <Title>Um plano para cada espaço</Title>
@@ -220,7 +220,7 @@ export function LandingLuz() {
         </section>
 
         {/* Perguntas, com uma foto ao lado. */}
-        <section data-sec id="perguntas" className="mx-auto grid max-w-[1320px] scroll-mt-20 grid-cols-1 gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr]">
+        <section data-sec id="perguntas" className="mx-auto grid max-w-none scroll-mt-20 grid-cols-1 gap-10 px-5 py-20 sm:px-8 lg:px-12 lg:grid-cols-[1fr_1.6fr]">
           <div>
             <Eyebrow>Perguntas</Eyebrow>
             <Title>Antes de começares</Title>
@@ -246,7 +246,7 @@ export function LandingLuz() {
       </main>
 
       {/* Fecho sobre foto */}
-      <footer className="mx-auto max-w-[1320px] px-5 pb-8 pt-8 sm:px-8">
+      <footer className="mx-auto max-w-none px-5 pb-8 pt-8 sm:px-8 lg:px-12">
         <div className="relative overflow-hidden rounded-[32px] text-[#F4ECE2]">
           <Photo k="praiaGrupo" decorative className="absolute inset-0" position="50% 60%" />
           <div className="absolute inset-0 bg-[rgb(38_30_25/0.72)]" aria-hidden />

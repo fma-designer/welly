@@ -271,7 +271,7 @@ export function Studio() {
 
       {isAdmin && (dirty || serverError) && (
         <div className="fixed inset-x-0 bottom-20 z-30 lg:bottom-0 border-t border-line bg-surface/95 backdrop-blur-md lg:left-[264px]">
-          <div className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
+          <div className="luz-main mx-auto flex max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
             <p className={cx('flex-1 text-sm', serverError ? 'text-danger' : 'text-muted')} role={serverError ? 'alert' : undefined}>
               {serverError || (showErrors && hasErrors ? 'Há campos por corrigir.' : 'Tens alterações por guardar.')}
             </p>
