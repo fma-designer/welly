@@ -18,3 +18,4 @@ Cada ficheiro vem da foto com este identificador em https://unsplash.com/photos/
 | alongamento-pb.webp | images.unsplash.com/photo-1593810450967-f9c42742e326 |
 | aula-grupo.webp | images.unsplash.com/photo-1588286840104-8957b019727f |
 | hero-recorte.webp | unsplash.com/photos/vDV-JauWp3Q (Alireza Skndari), fundo removido |
+| consulta.webp | images.unsplash.com/photo-1631217868264-e5b90bb7e133 |

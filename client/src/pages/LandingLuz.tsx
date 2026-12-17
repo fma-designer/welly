@@ -24,7 +24,7 @@ const CLEAR = 'transform,opacity,visibility';
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Uma foto por área de trabalho, pela mesma ordem de AREAS. */
-const AREA_PHOTOS: PhotoKey[] = ['turmaMat', 'casaPlantas', 'massagem', 'treinoPt', 'tapete', 'terapiaOleo'];
+const AREA_PHOTOS: PhotoKey[] = ['consulta', 'turmaMat', 'casaPlantas', 'massagem', 'treinoPt', 'tapete', 'terapiaOleo'];
 
 function Pill({ to, children, tone = 'clay', className }: { to: string; children: ReactNode; tone?: 'clay' | 'cafe' | 'light'; className?: string }) {
   const tones = {
@@ -102,12 +102,12 @@ export function LandingLuz() {
         <section data-hero aria-label="Apresentação" className="relative isolate flex min-h-[calc(100svh-80px)] flex-col overflow-hidden bg-[linear-gradient(180deg,rgb(var(--bg))_0%,rgb(var(--panel))_100%)]">
           <div className="relative z-10 mx-auto w-full max-w-none px-5 pt-10 sm:px-8 lg:px-12 lg:flex lg:flex-1 lg:items-center lg:pb-24 lg:pt-0">
             <div className="lg:max-w-[560px]">
-              <p data-in className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
+              <p data-in className="text-sm text-muted">Gestão para clínicas, médicos e espaços de bem-estar</p>
               <h1 data-in className="luz-serif mt-6 text-[44px] font-normal leading-[1.02] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">
                 Mais tempo para cuidar de pessoas
               </h1>
               <p data-in className="mt-6 max-w-[30rem] text-lg leading-relaxed text-muted sm:text-xl">
-                Agenda, presenças, clientes, faturação e metas do mês num só sítio. Para Pilates, yoga, fisioterapia, treino e terapias. Feito em português.
+                Agenda, consultas, presenças, clientes, faturação e metas do mês num só sítio. Para clínicas, médicos, fisioterapia, Pilates, yoga, treino e terapias. Feito em português.
               </p>
               <div data-in className="mt-8 flex flex-wrap items-center gap-3">
                 <Pill to={DEMO}>Experimentar a demo</Pill>
@@ -127,15 +127,15 @@ export function LandingLuz() {
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <Eyebrow>Para quem</Eyebrow>
-              <Title>Para quem cuida do corpo e da cabeça</Title>
+              <Title>Para quem cuida da saúde e do bem-estar</Title>
             </div>
-            <p data-reveal className="max-w-[38ch] text-muted">Estúdios, clínicas, ginásios boutique e terapeutas. Turmas ou sessões individuais: horários, pessoas e pagamentos.</p>
+            <p data-reveal className="max-w-[38ch] text-muted">Clínicas, consultórios médicos, estúdios, ginásios boutique e terapeutas. Turmas ou sessões individuais: horários, pessoas e pagamentos.</p>
           </div>
           <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {AREAS.map((a, i) => (
-              <li key={a.name} data-item className="flex flex-col overflow-hidden rounded-[24px] bg-panel">
-                <Photo k={AREA_PHOTOS[i]} className="aspect-[4/3]" />
-                <div className="flex flex-1 flex-col gap-2 p-6">
+              <li key={a.name} data-item className={cx('flex flex-col overflow-hidden rounded-[24px] bg-panel', i === 0 && 'sm:col-span-2 lg:col-span-3 lg:flex-row')}>
+                <Photo k={AREA_PHOTOS[i]} className={cx('aspect-[4/3]', i === 0 && 'lg:aspect-[16/9] lg:w-1/2 lg:shrink-0')} position={i === 0 ? '30% 40%' : undefined} />
+                <div className={cx('flex flex-1 flex-col gap-2 p-6', i === 0 && 'lg:justify-center lg:p-12')}>
                   <h3 className="luz-serif text-[24px] font-normal leading-[1.15] tracking-[-0.01em]">{a.name}</h3>
                   <p className="text-[15px] leading-relaxed text-muted">{a.text}</p>
                 </div>
@@ -265,7 +265,7 @@ export function LandingLuz() {
               </nav>
             </div>
             <p className="luz-serif mt-16 text-[22vw] font-normal leading-[0.85] tracking-[-0.04em] sm:text-[14vw] lg:text-[192px]">welly<span className="text-lime">.</span></p>
-            <p className="mt-6 border-t border-white/15 pt-4 text-xs text-[#F4ECE2]/55">Gestão para espaços de saúde e bem-estar · Portugal · Fotos: Unsplash</p>
+            <p className="mt-6 border-t border-white/15 pt-4 text-xs text-[#F4ECE2]/55">Gestão para clínicas, médicos e espaços de bem-estar · Portugal · Fotos: Unsplash</p>
           </div>
         </div>
       </footer>

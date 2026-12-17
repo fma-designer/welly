@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   Activity, ArrowLeft, ArrowRight, ArrowUpRight, Baby, CalendarDays, Check, Flower2, Hand, HeartPulse, LayoutGrid,
-  LogIn, MessageCircleQuestion, Plus, Sparkles, Target, Wallet,
+  LogIn, MessageCircleQuestion, Plus, Sparkles, Stethoscope, Target, Wallet,
 } from 'lucide-react';
 import { RingsChart } from '@/components/charts';
 import { cx } from '@/components/ui';
@@ -25,6 +25,7 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 
 /** Um ícone, um tom pastel e duas etiquetas por área, pela mesma ordem de AREAS. */
 const AREA_LOOK: Array<{ icon: ReactNode; bg: string; fg: string; tags: string[] }> = [
+  { icon: <Stethoscope />, bg: '#D3EFEC', fg: '#174744', tags: ['Consultas', 'Pacientes'] },
   { icon: <Activity />, bg: '#E2DFFE', fg: '#3C315B', tags: ['Turmas', 'Lista de espera'] },
   { icon: <Flower2 />, bg: '#D7F1E3', fg: '#1F4D38', tags: ['Turmas', 'Packs'] },
   { icon: <HeartPulse />, bg: '#FFE1CF', fg: '#5B3320', tags: ['Individual', 'Saúde'] },
@@ -139,12 +140,12 @@ export function LandingLavanda() {
       <main>
         {/* Abertura: ao centro, como uma capa, com a mascote a meio do título. */}
         <section data-hero aria-label="Apresentação" className="flex min-h-[72svh] flex-col items-center justify-center px-5 pb-16 pt-10 sm:min-h-[calc(100svh-80px)] sm:pb-20 text-center sm:px-8">
-          <p data-in className="inline-flex h-9 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium text-[#3C315B]">Gestão para saúde e bem-estar</p>
+          <p data-in className="inline-flex h-9 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium text-[#3C315B]">Para clínicas, médicos e bem-estar</p>
           <h1 data-in className="mt-8 max-w-[15ch] text-[52px] leading-[1.02] text-[#3C315B] sm:text-[84px] lg:text-[112px]">
             O teu estúdio <span data-hero-mascot className="inline-block align-middle"><Mascot className="h-[0.86em] w-[0.95em] -translate-y-[0.04em]" title="Mascote do Welly" /></span> em paz
           </h1>
           <p data-in className="mt-7 max-w-[40rem] text-lg leading-relaxed text-muted sm:text-xl">
-            Agenda, presenças, clientes, faturação e metas do mês num só sítio. Para Pilates, yoga, fisioterapia, treino e terapias. Feito em português.
+            Agenda, consultas, presenças, clientes, faturação e metas do mês num só sítio. Para clínicas, médicos, fisioterapia, Pilates, yoga, treino e terapias. Feito em português.
           </p>
           <div data-in className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Pill to={DEMO}>Experimentar a demo</Pill>
@@ -156,7 +157,7 @@ export function LandingLavanda() {
         {/* Para quem: carrossel de áreas, cada uma com o seu tom. */}
         <section data-sec id="para-quem" className="scroll-mt-24 py-16">
           <div className="px-5 sm:px-8">
-            <SectionHead before="Para quem" badge={<InlineBadge tone="mint"><Flower2 /></InlineBadge>} after="cuida" text="Estúdios, clínicas, ginásios boutique e terapeutas. Turmas ou sessões individuais: horários, pessoas e pagamentos." link={{ href: '#funcionalidades', label: 'Ver o que faz' }} />
+            <SectionHead before="Para quem" badge={<InlineBadge tone="mint"><Flower2 /></InlineBadge>} after="cuida" text="Clínicas, consultórios médicos, estúdios, ginásios boutique e terapeutas. Turmas ou sessões individuais: horários, pessoas e pagamentos." link={{ href: '#funcionalidades', label: 'Ver o que faz' }} />
           </div>
           <Carousel icon={<LayoutGrid />} label="Áreas">
             {AREAS.map((a, i) => {
@@ -290,7 +291,7 @@ export function LandingLavanda() {
             </nav>
           </div>
           <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-sm text-muted">
-            <span>© Welly 2026 · Gestão para espaços de saúde e bem-estar · Portugal</span>
+            <span>© Welly 2026 · Gestão para clínicas, médicos e espaços de bem-estar · Portugal</span>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-medium text-[#3C315B]">Tudo a funcionar</span>
           </div>
         </div>

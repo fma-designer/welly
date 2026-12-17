@@ -11,6 +11,7 @@ import tapete from '@/assets/luz/tapete.webp';
 import casaPlantas from '@/assets/luz/casa-plantas.webp';
 import alongamentoPb from '@/assets/luz/alongamento-pb.webp';
 import aulaGrupo from '@/assets/luz/aula-grupo.webp';
+import consulta from '@/assets/luz/consulta.webp';
 
 /*
  * Fotos da versão «Luz» (Unsplash, ver assets/luz/CREDITOS.md) e as peças da app que as usam.
@@ -29,6 +30,7 @@ export const PHOTOS = {
   casaPlantas: { src: casaPlantas, alt: 'Mulher numa postura de alongamento numa sala com plantas' },
   alongamentoPb: { src: alongamentoPb, alt: 'Alongamento profundo, a preto e branco' },
   aulaGrupo: { src: aulaGrupo, alt: 'Aula de grupo com várias pessoas em afundo' },
+  consulta: { src: consulta, alt: 'Médica de bata a conversar com uma paciente numa consulta' },
 };
 export type PhotoKey = keyof typeof PHOTOS;
 

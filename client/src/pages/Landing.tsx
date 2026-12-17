@@ -36,6 +36,7 @@ export const PLANS: Array<{ name: string; price: number; pitch: string; features
 ];
 
 export const AREAS: Array<{ name: string; text: string }> = [
+  { name: 'Clínicas e consultórios médicos', text: 'Consultas por médico e por gabinete, fichas de pacientes com notas de saúde só para quem as pode ver e pagamentos registados no momento.' },
   { name: 'Pilates e Reformer', text: 'Turmas pequenas com a lotação certa, lista de espera agrupada por procura e os lugares que vão ficar livres à vista.' },
   { name: 'Yoga e meditação', text: 'Aulas por nível, alunos avulsos registados na hora e packs de aulas na faturação.' },
   { name: 'Fisioterapia e reabilitação', text: 'Sessões individuais todas as semanas, notas de saúde só para administradores e consentimento próprio para dados de saúde.' },
@@ -56,7 +57,7 @@ export const MORE: Array<{ title: string; text: string }> = [
 
 export const FAQ: Array<{ q: string; a: string }> = [
   { q: 'Preciso de instalar alguma coisa?', a: 'Não. O Welly funciona no browser, no computador ao balcão e no telemóvel.' },
-  { q: 'Serve para fisioterapia ou terapias individuais?', a: 'Sim, para a agenda, os clientes, os pagamentos e as notas de saúde, que só os administradores veem. Cada cliente com sessão fixa ocupa um horário semanal só seu. O Welly não substitui um software clínico com relatórios ou faturação a seguradoras.' },
+  { q: 'Serve para clínicas, médicos e terapias individuais?', a: 'Sim, para a agenda de consultas e sessões, os pacientes, os pagamentos e as notas de saúde, que só os administradores veem. Cada paciente com horário fixo ocupa um lugar semanal só seu. O Welly não substitui o processo clínico eletrónico nem a faturação a seguradoras e subsistemas.' },
   { q: 'Posso experimentar antes de decidir?', a: 'Sim. A demonstração abre com dados de exemplo de dois estúdios e não precisa de conta.' },
   { q: 'Dá para gerir vários espaços?', a: 'Sim, no plano Multi-espaço. Cada espaço tem os seus clientes, agenda, faturação e equipa, e cada pessoa tem um papel em cada espaço.' },
   { q: 'As faturas são certificadas pela AT?', a: 'Ainda não. Hoje o Welly emite faturas e recibos internos; a ligação a um programa de faturação certificado está em preparação.' },
@@ -271,7 +272,7 @@ export function Landing() {
         {/* Abertura */}
         <section data-hero className="mx-auto grid max-w-none grid-cols-1 items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:px-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16">
           <div>
-            <p data-fade className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
+            <p data-fade className="text-sm text-muted">Gestão para clínicas, médicos e espaços de bem-estar</p>
             <h1 className="mt-6 text-[52px] font-light leading-[0.96] tracking-[-0.05em] sm:text-[76px] lg:text-[96px]">
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block">O teu espaço,</span></span>
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block whitespace-nowrap">
@@ -282,7 +283,7 @@ export function Landing() {
               </span></span>
             </h1>
             <p data-fade className="mt-7 max-w-[36ch] text-lg leading-relaxed text-muted sm:text-xl">
-              Agenda, presenças, clientes, faturação e metas do mês num só sítio. Para Pilates, yoga, fisioterapia, treino e terapias. Feito em português, para quem cuida de pessoas.
+              Agenda, consultas, presenças, clientes, faturação e metas do mês num só sítio. Para clínicas, médicos, fisioterapia, Pilates, yoga, treino e terapias. Feito em português, para quem cuida de pessoas.
             </p>
             <div data-fade className="mt-9 flex flex-wrap items-center gap-3">
               <Pill to={DEMO}>Experimentar a demo</Pill>
@@ -298,8 +299,8 @@ export function Landing() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_2fr]">
             <div>
               <Kicker>Para quem</Kicker>
-              <Title lines={['Para quem cuida', 'do corpo e da cabeça.']} />
-              <p data-reveal className="mt-5 max-w-[36ch] text-muted">Estúdios, clínicas, ginásios boutique e terapeutas. Turmas ou sessões individuais, o dia a dia é o mesmo: horários, pessoas e pagamentos.</p>
+              <Title lines={['Para quem cuida', 'da saúde e do bem-estar.']} />
+              <p data-reveal className="mt-5 max-w-[36ch] text-muted">Clínicas, consultórios médicos, estúdios, ginásios boutique e terapeutas. Turmas ou sessões individuais, o dia a dia é o mesmo: horários, pessoas e pagamentos.</p>
             </div>
             <ul className="border-t border-line">
               {AREAS.map((a, i) => (
@@ -421,7 +422,7 @@ export function Landing() {
             {'welly'.split('').map((c, i) => <span key={i} data-letter aria-hidden className="block">{c}</span>)}
             <span data-letter aria-hidden className="block text-lime">.</span>
           </p>
-          <p className="mt-6 border-t border-white/15 pt-4 text-xs text-white/50">Gestão para espaços de saúde e bem-estar · Portugal</p>
+          <p className="mt-6 border-t border-white/15 pt-4 text-xs text-white/50">Gestão para clínicas, médicos e espaços de bem-estar · Portugal</p>
         </div>
       </footer>
     </div>
