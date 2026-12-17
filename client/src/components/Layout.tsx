@@ -481,7 +481,7 @@ export function Layout() {
           <VersionSwitch className="hidden md:inline-flex" />
           <ThemeToggle />
         </header>
-        <main className="luz-main mx-auto w-full max-w-[1320px] px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">
+        <main className="mx-auto w-full max-w-none px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">
           <Outlet />
         </main>
         <BottomNav />

@@ -255,7 +255,7 @@ export function LandingLavanda() {
         {/* Perguntas. */}
         <section data-sec id="perguntas" className="scroll-mt-24 px-5 py-16 sm:px-8 lg:px-12">
           <SectionHead before="Antes de" badge={<InlineBadge><MessageCircleQuestion /></InlineBadge>} after="começares" text="As dúvidas que nos chegam mais vezes." />
-          <ul className="mx-auto mt-12 max-w-[56rem] space-y-3">
+          <ul className="mt-12 space-y-3">
             {FAQ.map((f, i) => {
               const isOpen = open === i;
               return (

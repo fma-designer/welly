@@ -252,7 +252,7 @@ export function Landing() {
   return (
     <div ref={root} className="theme-lima theme-viva min-h-dvh bg-white font-sans text-ink antialiased" style={{ fontWeight: 400 }}>
       <header className={cx('sticky top-0 z-30 transition-[background-color,box-shadow] duration-200', scrolled ? 'bg-white/85 shadow-[0_1px_0_rgb(var(--line))] backdrop-blur-md' : 'bg-white')}>
-        <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-none items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12">
           <Link to="/site" className="text-[26px] font-medium tracking-[-0.04em]">welly<span className="text-[#8DC22A]">.</span></Link>
           <nav aria-label="Secções" className="relative hidden items-center text-[15px] md:flex" onMouseLeave={() => moveTo(null)}>
             <span ref={pill} className="pointer-events-none absolute left-0 top-0 h-full rounded-full bg-[rgb(var(--panel))] opacity-0" aria-hidden />
@@ -269,7 +269,7 @@ export function Landing() {
 
       <main>
         {/* Abertura */}
-        <section data-hero className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16">
+        <section data-hero className="mx-auto grid max-w-none grid-cols-1 items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:px-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16">
           <div>
             <p data-fade className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
             <h1 className="mt-6 text-[52px] font-light leading-[0.96] tracking-[-0.05em] sm:text-[76px] lg:text-[96px]">
@@ -294,7 +294,7 @@ export function Landing() {
         </section>
 
         {/* Para quem */}
-        <section data-sec id="para-quem" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="para-quem" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12 lg:px-12">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_2fr]">
             <div>
               <Kicker>Para quem</Kicker>
@@ -314,7 +314,7 @@ export function Landing() {
         </section>
 
         {/* Funcionalidades: dois cartões que mostram o produto e seis em texto */}
-        <section data-sec id="funcionalidades" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="funcionalidades" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12 lg:px-12">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <Kicker>Funcionalidades</Kicker>
@@ -359,7 +359,7 @@ export function Landing() {
         </section>
 
         {/* Preços */}
-        <section data-sec id="precos" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-20 sm:px-8">
+        <section data-sec id="precos" className="mx-auto max-w-none scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12 lg:px-12">
           <Kicker>Preços</Kicker>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <Title lines={['Um plano para', 'cada espaço.']} />
@@ -391,7 +391,7 @@ export function Landing() {
         </section>
 
         {/* Perguntas */}
-        <section data-sec id="perguntas" className="mx-auto grid max-w-[1320px] scroll-mt-20 grid-cols-1 gap-8 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr]">
+        <section data-sec id="perguntas" className="mx-auto grid max-w-none scroll-mt-20 grid-cols-1 gap-8 px-5 py-20 sm:px-8 lg:px-12 lg:grid-cols-[1fr_2fr]">
           <div>
             <Kicker>Perguntas</Kicker>
             <Title lines={['Antes de', 'começares.']} />
@@ -402,7 +402,7 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-[1320px] px-5 pb-8 pt-8 sm:px-8">
+      <footer className="mx-auto max-w-none px-5 pb-8 pt-8 sm:px-8 lg:px-12">
         <div className="overflow-hidden rounded-[32px] bg-ink px-6 pb-6 pt-12 text-[#F2F3EE] sm:px-10 sm:pt-16">
           <div className="flex flex-wrap items-start justify-between gap-8">
             <div>

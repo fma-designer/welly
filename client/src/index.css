@@ -431,5 +431,3 @@
 /* Luz: os fundos «tinta» fixos (etiquetas, botões da landing) passam a café. */
 .theme-luz .bg-\[\#0E0F11\], .theme-luz .bg-ink.text-lime { background-color: rgb(52 40 33); }
 
-/* Luz: o conteúdo da app ocupa toda a largura disponível. */
-.theme-luz .luz-main { max-width: none; }
