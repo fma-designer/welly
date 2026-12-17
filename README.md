@@ -59,23 +59,6 @@ base de dados em memória, por isso as regras (permissões, projeção da agenda
 
 Atalho de partilha: `?demo=stf_marta` (ou outro id de perfil) abre logo o Modo Demo com esse perfil.
 
-### Estúdio Pausa (a partir de um mapa de turmas real)
-
-A demo inclui um terceiro estúdio, **Pausa**, criado a partir do mapa de turmas mês a mês e da lista de membros
-de um estúdio real. No repositório só está a versão **anonimizada** (`shared/pausa.json`): turmas, horários,
-lotações e quem está em que turma em cada mês são reais; nomes, contactos, datas de nascimento, professores e
-observações são fictícios. As mensalidades são estimadas pelo número de aulas por semana.
-
-Para ver os dados reais **só no teu computador**:
-
-```bash
-pip install openpyxl xlrd
-python3 scripts/importar-pausa.py "<mapa de turmas>.xlsx" nusers.xls --reais shared/pausa.local.json
-```
-
-`shared/pausa.local.json` está no `.gitignore` e, quando existe, a app e o servidor usam-no em vez do anonimizado.
-Nunca o envies para o repositório nem o uses numa pré-visualização partilhada.
-
 ## Design
 
 Visual suave e claro por omissão: fundo lilás, cartões brancos muito redondos, metas em blocos pastel e

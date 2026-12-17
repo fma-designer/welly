@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "types": ["node"],
-    "paths": { "@shared/*": ["./shared/*"], "@pausa": ["./shared/pausa.json"] }
+    "paths": { "@shared/*": ["./shared/*"] }
   },
   "include": ["server", "shared"]
 }

@@ -13,7 +13,7 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "types": ["vite/client"],
-    "paths": { "@shared/*": ["./shared/*"], "@/*": ["./client/src/*"], "@pausa": ["./shared/pausa.json"] }
+    "paths": { "@shared/*": ["./shared/*"], "@/*": ["./client/src/*"] }
   },
   "include": ["client/src", "shared", "vite.config.ts"]
 }
