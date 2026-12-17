@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, Flower2, LayoutGrid,
-  LogIn, MessageCircleQuestion, Plus, Sparkles, Target, Wallet,
+  Activity, ArrowLeft, ArrowRight, ArrowUpRight, Baby, CalendarDays, Check, Flower2, Hand, HeartPulse, LayoutGrid,
+  LogIn, MessageCircleQuestion, Plus, Sparkles, Stethoscope, Target, Wallet,
 } from 'lucide-react';
 import { RingsChart } from '@/components/charts';
 import { cx } from '@/components/ui';
@@ -24,14 +24,14 @@ const CLEAR = 'transform,opacity,visibility';
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Um ícone, um tom pastel e duas etiquetas por área, pela mesma ordem de AREAS. */
-const AREA_LOOK: Array<{ bg: string; fg: string; tags: string[] }> = [
-  { bg: '#D3EFEC', fg: '#174744', tags: ['Consultas', 'Pacientes'] },
-  { bg: '#E2DFFE', fg: '#3C315B', tags: ['Turmas', 'Lista de espera'] },
-  { bg: '#D7F1E3', fg: '#1F4D38', tags: ['Turmas', 'Packs'] },
-  { bg: '#FFE1CF', fg: '#5B3320', tags: ['Individual', 'Saúde'] },
-  { bg: '#DCEBFC', fg: '#1E3A5F', tags: ['Grupos', 'Alertas'] },
-  { bg: '#FBEFC4', fg: '#5A4512', tags: ['Turmas', 'Saúde'] },
-  { bg: '#F8DCEA', fg: '#5E2340', tags: ['Individual', 'MB WAY'] },
+const AREA_LOOK: Array<{ icon: ReactNode; bg: string; fg: string; tags: string[] }> = [
+  { icon: <Stethoscope />, bg: '#D3EFEC', fg: '#174744', tags: ['Consultas', 'Pacientes'] },
+  { icon: <Activity />, bg: '#E2DFFE', fg: '#3C315B', tags: ['Turmas', 'Lista de espera'] },
+  { icon: <Flower2 />, bg: '#D7F1E3', fg: '#1F4D38', tags: ['Turmas', 'Packs'] },
+  { icon: <HeartPulse />, bg: '#FFE1CF', fg: '#5B3320', tags: ['Individual', 'Saúde'] },
+  { icon: <Sparkles />, bg: '#DCEBFC', fg: '#1E3A5F', tags: ['Grupos', 'Alertas'] },
+  { icon: <Baby />, bg: '#FBEFC4', fg: '#5A4512', tags: ['Turmas', 'Saúde'] },
+  { icon: <Hand />, bg: '#F8DCEA', fg: '#5E2340', tags: ['Individual', 'MB WAY'] },
 ];
 const MORE_TAGS = [['Agenda'], ['Vagas', 'Espera'], ['Faturação'], ['Despesas'], ['Campanhas'], ['RGPD']];
 
@@ -164,10 +164,17 @@ export function LandingLavanda() {
               const look = AREA_LOOK[i % AREA_LOOK.length];
               return (
                 <li key={a.name} className={cx(card, 'group')}>
-                  <article className="flex h-full min-h-[340px] flex-col rounded-[28px] p-7 transition-transform duration-200 ease-out group-hover:-translate-y-1" style={{ background: look.bg, color: look.fg }}>
-                    <h3 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{a.name}</h3>
-                    <p className="mt-3 flex-1 text-[15px] leading-relaxed opacity-75">{a.text}</p>
-                    <div className="mt-6 flex flex-wrap gap-2">{look.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
+                  <article className="flex h-full flex-col overflow-hidden rounded-[28px] bg-panel transition-transform duration-200 ease-out group-hover:-translate-y-1">
+                    <div className="relative flex h-44 items-center justify-center overflow-hidden" style={{ background: look.bg, color: look.fg }}>
+                      <span className="absolute -right-6 -top-6 size-28 rounded-full bg-white/40" aria-hidden />
+                      <span className="absolute -bottom-10 left-6 size-24 rounded-full bg-white/30" aria-hidden />
+                      <span className="relative flex size-20 -rotate-6 items-center justify-center rounded-[26px] bg-white/70 transition-transform duration-300 group-hover:rotate-3 [&>svg]:size-9" aria-hidden>{look.icon}</span>
+                    </div>
+                    <div className="flex flex-1 flex-col p-6">
+                      <h3 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[#3C315B]">{a.name}</h3>
+                      <p className="mt-2 flex-1 text-[15px] leading-relaxed text-muted">{a.text}</p>
+                      <div className="mt-5 flex flex-wrap gap-2">{look.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
+                    </div>
                   </article>
                 </li>
               );
