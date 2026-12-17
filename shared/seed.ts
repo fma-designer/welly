@@ -7,6 +7,7 @@ import type {
 } from './types';
 import type { Snapshot } from './db';
 import { addDays, startOfWeek, todayISO } from './dates';
+import { PLANS, planByName } from './plans';
 import { projectSessions } from './projection';
 import { ibanFor } from './validation';
 import { MemoryDb, scopedDb, TENANT_TABLES } from './db';
@@ -55,11 +56,11 @@ const HEALTH = [
   'Tendinopatia no ombro esquerdo. Limitar elevação acima dos 90°.',
   'Diástase abdominal pós-parto (2 cm). Progressão cuidadosa no core.',
 ];
-const PLANS = [
-  { name: 'Mensal 1x/semana', price: 75 },
-  { name: 'Mensal 2x/semana', price: 119 },
-  { name: 'Ilimitado', price: 159 },
-  { name: 'Pack 10 aulas', price: 190 },
+/** Planos mais comuns aparecem mais vezes (Máquinas e Mat à frente, Personal Training raro). */
+const PLAN_MIX = [
+  'Pilates Máquinas 1x/semana', 'Pilates Máquinas 1x/semana', 'Pilates Máquinas 1x/semana', 'Pilates Máquinas 2x/semana', 'Pilates Máquinas 2x/semana',
+  'Pilates Mat 1x/semana', 'Pilates Mat 1x/semana', 'Pilates Mat 2x/semana', 'Pilates Combinado 2x/semana', 'Pilates Combinado 3x/semana',
+  'Pilates Fusion 1x/semana', 'Personal Training Máquinas 1x/semana',
 ];
 
 export const DEMO_PASSWORD = 'welly2026';
@@ -70,14 +71,14 @@ export const LISBON_STUDIO_ID = 'std_lisboa';
 export function buildStudio(): Studio {
   return {
     id: DEMO_STUDIO_ID,
-    name: 'Welly Studio Porto',
-    legalName: 'Welly Studio, Lda.',
+    name: 'Pausa',
+    legalName: 'Pausa, Pilates e Movimento, Lda.',
     legalForm: 'Sociedade por quotas (Lda.)',
     nif: '515000000',
     cae: '93130',
-    email: 'ola@wellystudio.pt',
+    email: 'ola@pausa.pt',
     phone: '+351 220 000 000',
-    website: 'wellystudio.pt',
+    website: 'pausa.pt',
     address: 'Rua de Cedofeita, 210',
     postalCode: '4050-174',
     city: 'Porto',
@@ -85,7 +86,7 @@ export function buildStudio(): Studio {
     vatRegime: 'normal',
     defaultVatRate: 23,
     vatExemptionCode: '',
-    accountHolder: 'Welly Studio, Lda.',
+    accountHolder: 'Pausa, Pilates e Movimento, Lda.',
     iban: ibanFor('PT', '003500000012345678901'),
     bic: 'CGDIPTPL',
     bankName: 'Caixa Geral de Depósitos',
@@ -171,7 +172,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
     usedNames.add(name);
     const [first, , last] = name.split(' ');
     const slug = `${first}.${last}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const plan = status === 'experimental' ? 'Aula experimental' : pick(PLANS).name;
+    const plan = status === 'experimental' ? 'Aula experimental' : pick(PLAN_MIX);
     const hasHealth = status !== 'experimental' && rand() < 0.32;
     const joined = status === 'experimental' ? addDays(today, -Math.floor(rand() * 5)) : addDays(today, -60 - Math.floor(rand() * 600));
     return {
@@ -222,8 +223,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   const others = active.filter((c) => !pregnant.includes(c));
   let cursor = 0;
   for (const c of others) {
-    const plan = PLANS.find((p) => p.name === c.plan);
-    const n = plan?.name.includes('2x') ? 3 : plan?.name === 'Ilimitado' ? 4 : 2;
+    const n = planByName(c.plan)?.weekly ?? 1;
     for (let k = 0; k < n; k++) {
       // Distribui com rotação, deixando as turmas de Reformer ao fim do dia cheias.
       for (let tries = 0; tries < series.length; tries++) {
@@ -315,7 +315,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
     for (const c of clients.filter((x) => x.status === 'ativo' || x.status === 'pausado')) {
       if (c.joinedAt > addDays(start, 20)) continue;
       if (older && rand() < 0.12) continue; // meses com algumas pausas e férias
-      const plan = PLANS.find((p) => p.name === c.plan) ?? PLANS[0];
+      const plan = planByName(c.plan) ?? PLANS[2];
       const issueDate = addDays(start, Math.floor(rand() * 3));
       if (issueDate > today) continue;
       const id = `inv_${String(++inv).padStart(4, '0')}`;
@@ -496,7 +496,7 @@ function addLisbon(data: Snapshot, now: Date) {
     return op('clients.create', {
       name, email: `${first}.${last}@gmail.com`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
       phone: `+351 91${Math.floor(rand() * 10)} ${String(100 + Math.floor(rand() * 900))} ${String(100 + Math.floor(rand() * 900))}`,
-      plan: i < 9 ? pick(rand, ['Mensal 1x/semana', 'Mensal 2x/semana', 'Pack 10 aulas']) : 'Aula experimental',
+      plan: i < 9 ? pick(rand, ['Pilates Mat 1x/semana', 'Pilates Máquinas 1x/semana', 'Pilates Máquinas 2x/semana']) : 'Aula experimental',
       status: i < 9 ? 'ativo' : 'experimental', joinedAt: i < 9 ? addDays(start, Math.floor(rand() * 5)) : addDays(today, -1),
       consentData: true, consentHealth: false, consentMarketing: rand() < 0.5,
     });
@@ -520,7 +520,7 @@ function addLisbon(data: Snapshot, now: Date) {
   }
 
   clients.slice(0, 9).forEach((c, i) => {
-    const price = c.plan === 'Mensal 2x/semana' ? 85 : c.plan === 'Pack 10 aulas' ? 170 : 55;
+    const price = planByName(c.plan)?.price ?? 54;
     const invoice = op('billing.create', { clientId: c.id, items: [{ description: c.plan, quantity: 1, unitPrice: price }], issueDate: addDays(today, -6) });
     if (i % 3 !== 2) op('billing.markPaid', { id: invoice.id, method: pick(rand, ['MB WAY', 'Multibanco', 'Cartão']) });
   });

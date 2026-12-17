@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLANS as PLAN_LIST } from '@shared/plans';
 import { Lock } from 'lucide-react';
 import type { ClientView, ClientStatus } from '@shared/types';
 import { useApp } from '@/lib/app';
@@ -7,7 +8,7 @@ import { Button, Checkbox, Field, Input, Modal, Select, Textarea } from './ui';
 import { useToast } from './toast';
 import { DiscountFields, parseValue, type DiscountDraft } from './DiscountFields';
 
-export const PLANS = ['Aula experimental', 'Mensal 1x/semana', 'Mensal 2x/semana', 'Ilimitado', 'Pack 10 aulas', 'Aula avulsa'];
+export const PLANS = ['Aula experimental', ...PLAN_LIST.map((p) => p.name), 'Aula avulsa'];
 export const STATUS_LABEL: Record<ClientStatus, string> = { ativo: 'Ativo', experimental: 'Experimental', pausado: 'Pausado', inativo: 'Inativo' };
 
 type Draft = {
