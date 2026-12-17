@@ -8,7 +8,6 @@ import type { OpOutput } from '@shared/services';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
-import { LuzBanner } from '@/components/Luz';
 import { LavandaBanner } from '@/components/Lavanda';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
@@ -168,10 +167,6 @@ export function Dashboard() {
         </Link>
       </div>
 
-      {version === 'luz' && (
-        <LuzBanner title={live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')} no estúdio` : 'Hoje o estúdio descansa'}
-          lines={live.slice(0, 3).map((s) => `${s.startTime} ${L.modName(s.modalityId)}`)} />
-      )}
       {version === 'lavanda' && (
         <LavandaBanner title={live.length ? `Hoje há ${plural(live.length, 'aula', 'aulas')} no estúdio` : 'Hoje o estúdio descansa'}
           chips={live.slice(0, 4).map((s) => `${s.startTime} · ${L.modName(s.modalityId)}`)} />

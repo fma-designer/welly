@@ -7,9 +7,9 @@ import { invalidate } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
-/** Versões de design: «viva» (Lima Viva, verde-lima e tinta), «luz» (tons quentes e fotos de saúde e bem-estar)
+/** Versões de design: «viva» (Lima Viva, verde-lima e tinta), «lilas» (a Lima Viva com as cores da Lavanda)
  * e «lavanda» (lavanda e roxo-tinta, cartões suaves e uma mascote). */
-export type Version = 'viva' | 'luz' | 'lavanda';
+export type Version = 'viva' | 'lilas' | 'lavanda';
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -53,9 +53,9 @@ function readTheme(): Theme {
   } catch { return 'lima'; }
 }
 
-/** ?v=luz ou ?v=viva no endereço tem prioridade (e fica guardado); senão a última escolha neste browser. */
+/** ?v=viva, ?v=lilas ou ?v=lavanda no endereço tem prioridade (e fica guardado); senão a última escolha neste browser. */
 function readVersion(): Version {
-  const ok = (v: string | null): v is Version => v === 'viva' || v === 'luz' || v === 'lavanda';
+  const ok = (v: string | null): v is Version => v === 'viva' || v === 'lilas' || v === 'lavanda';
   try {
     const q = new URLSearchParams(window.location.search).get('v');
     if (ok(q)) { localStorage.setItem('welly-version', q); return q; }
@@ -63,7 +63,7 @@ function readVersion(): Version {
     if (ok(stored)) return stored;
   } catch { /* sem armazenamento */ }
   const d = import.meta.env.VITE_DEFAULT_VERSION;
-  return d === 'luz' || d === 'lavanda' ? d : 'viva';
+  return d === 'lilas' || d === 'lavanda' ? d : 'viva';
 }
 
 /** Versão atual sem rebentar fora do AppProvider. */
@@ -87,15 +87,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
-  // As duas versões partem da Lima Viva (.theme-lima .theme-viva); a Luz acrescenta a sua pele (.theme-luz).
+  // Todas as versões partem da Lima Viva (.theme-lima .theme-viva); a Lilás e a Lavanda acrescentam a sua pele.
   useEffect(() => {
     const root = document.documentElement;
     const dark = theme === 'lima-escuro';
     root.classList.add('theme-lima', 'theme-viva');
-    root.classList.toggle('theme-luz', version === 'luz');
+    root.classList.toggle('theme-lilas', version === 'lilas');
     root.classList.toggle('theme-lavanda', version === 'lavanda');
     root.classList.toggle('dark', dark);
-    const color = version === 'luz' ? (dark ? '#181411' : '#FAF6F0') : version === 'lavanda' ? (dark ? '#17141F' : '#FFFDF8') : (dark ? '#0B0C0D' : '#FFFFFF');
+    const color = version === 'lilas' || version === 'lavanda' ? (dark ? '#17141F' : '#FFFDF8') : (dark ? '#0B0C0D' : '#FFFFFF');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', version); } catch { /* ignore */ }
   }, [theme, version]);

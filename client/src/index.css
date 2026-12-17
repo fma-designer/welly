@@ -231,63 +231,53 @@
   /* Listas de verificação e confirmações: o visto num círculo verde-lima com o traço a tinta. */
   .check-lime { color: rgb(14 15 17); }
   .check-lime circle { fill: rgb(var(--lime)); stroke: rgb(var(--lime)); }
-  /* ── «Luz» ─────────────────────────────────────────────────────────────────────────────────────
-     Segunda versão, para quem trabalha com saúde e bem-estar: parte da Lima Viva (mesma estrutura e movimento)
-     e troca o verde-lima por um pêssego-argila, o branco por um creme quente e a tinta por um castanho-café.
-     Os títulos usam a grotesca do corpo e as fotos entram na landing e na app. */
-  .theme-lima.theme-viva.theme-luz {
-    --bg: 250 246 240;
-    --surface: 255 252 247;
-    --panel: 243 237 228;
-    --raised: 233 225 213;
-    --line: 226 217 204;
-    --ink: 38 30 25;
-    --muted: 118 104 93;
-    --accent: 232 162 122;
-    --accent-ink: 38 30 25;
-    --accent-soft: 248 228 214;
-    --lime: 232 162 122;
-    --chart: 38 30 25;
-    --goal-revenue: 232 162 122;
-    --goal-clients: 176 160 144;
-    --goal-occupancy: 38 30 25;
-    --goal-active: 150 134 120;
-    --ok: 74 112 64;
-    --danger: 190 52 44;
-    --clay: 168 84 50;
-    --avatar-bg: 52 40 33;
+  /* ── «Lilás» ─────────────────────────────────────────────────────────────────────────────────
+     A Lima Viva tal como está (letra, contornos, componentes e movimento), só com as cores da Lavanda:
+     branco-casca, tinta roxo-escura e lavanda no lugar do verde-lima. */
+  .theme-lima.theme-viva.theme-lilas {
+    --bg: 255 253 248;
+    --surface: 255 255 255;
+    --panel: 243 241 247;
+    --raised: 232 229 240;
+    --line: 229 226 236;
+    --ink: 60 49 91;
+    --muted: 112 107 133;
+    --accent: 171 159 242;
+    --accent-ink: 60 49 91;
+    --accent-soft: 226 223 254;
+    --lime: 171 159 242;
+    --chart: 60 49 91;
+    --goal-revenue: 171 159 242;
+    --goal-clients: 205 199 232;
+    --goal-occupancy: 60 49 91;
+    --goal-active: 140 130 190;
+    --ok: 40 132 88;
+    --avatar-bg: 60 49 91;
   }
-  .dark.theme-lima.theme-viva.theme-luz {
-    --bg: 24 20 17;
-    --surface: 34 29 25;
-    --panel: 34 29 25;
-    --raised: 47 40 35;
-    --line: 58 50 44;
-    --ink: 244 236 226;
-    --muted: 172 158 145;
-    --accent-soft: 70 48 36;
-    --chart: 232 162 122;
-    --goal-clients: 128 114 102;
-    --goal-occupancy: 244 236 226;
-    --dot-ring: 24 20 17;
-    --clay: 236 170 130;
+  .dark.theme-lima.theme-viva.theme-lilas {
+    --bg: 23 20 31;
+    --surface: 33 29 45;
+    --panel: 33 29 45;
+    --raised: 46 41 62;
+    --line: 56 50 74;
+    --ink: 245 242 255;
+    --muted: 170 164 194;
+    --accent-soft: 58 50 96;
+    --chart: 171 159 242;
+    --goal-clients: 110 102 146;
+    --goal-occupancy: 245 242 255;
+    --dot-ring: 23 20 31;
+    --avatar-bg: 74 62 120;
   }
-  /* Títulos em sans (a mesma grotesca do corpo), mais justos e com peso médio. */
-  .theme-luz .font-serif, .theme-luz h1, .theme-luz .luz-serif { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-weight: 500; letter-spacing: -0.035em; }
-  .theme-luz section[aria-label="Metas do mês"] p.text-\[36px\] { letter-spacing: -0.03em; }
-  /* Cartões sem contorno: a separação faz-se só pelo tom do fundo. Botões e campos mantêm o seu. */
-  .theme-luz :is(div, li, a, article, section, label, button).border-line:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[24px\], .rounded-\[28px\]):not(.rounded-full) { border-color: transparent; }
-  .theme-luz .panel { border-color: transparent; }
-  /* O bloco tinta passa a café, o bloco lima a pêssego. */
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(52 40 33); color: #F4ECE2; }
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(244 236 226 / 0.65); }
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(38 30 25); }
-  .theme-luz section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(38 30 25) !important; }
-  .dark.theme-luz section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 38 30 25; --muted: 90 70 58; color: rgb(38 30 25); }
-  .theme-luz .viva-pill { background: rgb(var(--ink)); }
-  .theme-luz ::selection { background: rgb(var(--lime) / 0.5); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(60 49 91); color: #F5F2FF; }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(245 242 255 / 0.65); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(60 49 91); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(60 49 91); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(60 49 91) !important; }
+  .dark.theme-lilas section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 60 49 91; --muted: 90 80 130; color: rgb(60 49 91); }
+  .dark.theme-lilas nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(60 49 91); }
+  .theme-lilas ::selection { background: rgb(var(--lime) / 0.5); }
+  .theme-lilas .check-lime { color: rgb(60 49 91); }
   /* ── «Lavanda» ─────────────────────────────────────────────────────────────────────────────────
      Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
      Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
@@ -353,8 +343,6 @@
   .lav-track::-webkit-scrollbar { display: none; }
   .lav-track > * { scroll-snap-align: start; }
 
-  .luz-photo { position: relative; overflow: hidden; background: rgb(var(--raised)); }
-  .luz-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
   html { -webkit-tap-highlight-color: transparent; }
   body {
@@ -428,6 +416,8 @@
 .ring-grow { animation: ring-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) { .ring-grow { animation: none; } }
 
-/* Luz: os fundos «tinta» fixos (etiquetas, botões da landing) passam a café. */
-.theme-luz .bg-\[\#0E0F11\], .theme-luz .bg-ink.text-lime { background-color: rgb(52 40 33); }
+/* Lilás: os fundos «tinta» fixos (etiquetas, botões da landing) e os verdes da landing passam a roxo e lavanda. */
+.theme-lilas .bg-\[\#0E0F11\], .theme-lilas .bg-ink.text-lime { background-color: rgb(60 49 91); }
+.theme-lilas .hover\:bg-\[\#BBEA4C\]:hover { background-color: rgb(152 138 236); }
+.theme-lilas .text-\[\#8DC22A\] { color: rgb(124 108 222); }
 

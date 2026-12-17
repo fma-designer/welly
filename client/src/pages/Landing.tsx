@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Check, Plus, Users, Wallet, CalendarCheck2, BellRing, CircleCheck, CircleX } from 'lucide-react';
 import { RingsChart, type Ring } from '@/components/charts';
 import { cx } from '@/components/ui';
+import { useVersion } from '@/lib/app';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -190,6 +191,8 @@ function AttendanceDemo() {
 }
 
 export function Landing() {
+  // A versão Lilás usa esta mesma landing, só com as cores da Lavanda.
+  const lilas = useVersion() === 'lilas';
   const root = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState<number | null>(0);
@@ -251,8 +254,8 @@ export function Landing() {
   };
 
   return (
-    <div ref={root} className="theme-lima theme-viva min-h-dvh bg-white font-sans text-ink antialiased" style={{ fontWeight: 400 }}>
-      <header className={cx('sticky top-0 z-30 transition-[background-color,box-shadow] duration-200', scrolled ? 'bg-white/85 shadow-[0_1px_0_rgb(var(--line))] backdrop-blur-md' : 'bg-white')}>
+    <div ref={root} className={cx('theme-lima theme-viva min-h-dvh bg-[rgb(var(--bg))] font-sans text-ink antialiased', lilas && 'theme-lilas')} style={{ fontWeight: 400 }}>
+      <header className={cx('sticky top-0 z-30 transition-[background-color,box-shadow] duration-200', scrolled ? 'bg-[rgb(var(--bg)/0.85)] shadow-[0_1px_0_rgb(var(--line))] backdrop-blur-md' : 'bg-[rgb(var(--bg))]')}>
         <div className="mx-auto flex max-w-none items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12">
           <Link to="/site" className="text-[26px] font-medium tracking-[-0.04em]">welly<span className="text-[#8DC22A]">.</span></Link>
           <nav aria-label="Secções" className="relative hidden items-center text-[15px] md:flex" onMouseLeave={() => moveTo(null)}>

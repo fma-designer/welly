@@ -1,6 +1,4 @@
 import { useId, useMemo, useState } from 'react';
-import { Photo, modalityPhoto } from '@/components/Luz';
-import { useVersion } from '@/lib/app';
 import { SummaryCards } from '@/components/SummaryCards';
 import { CalendarDays } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -160,13 +158,11 @@ function SlotCard({ slot, clientName, busy, onAct, highlight }: { slot: Slot; cl
   const L = useLookups();
   const mod = L.modalities.get(slot.modalityId);
   const full = slot.free === 0;
-  const luz = useVersion() === 'luz';
   return (
     <article
       className={cx('panel relative flex flex-col gap-3 overflow-hidden p-4', highlight && 'ring-1 ring-accent/50')}
       aria-label={`${mod?.name ?? 'Aula'}, ${WEEKDAYS[slot.weekday - 1]} às ${slot.startTime}`}
     >
-      {luz && <Photo k={modalityPhoto(mod?.name)} decorative className="-mx-4 -mt-4 mb-1 h-28" />}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="num text-lg font-medium tracking-tight text-ink">{slot.startTime}<span className="text-sm font-normal text-muted">–{slot.endTime}</span></p>
