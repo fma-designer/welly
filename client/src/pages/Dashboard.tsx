@@ -10,7 +10,7 @@ import { useMutation, useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
 import { LavandaBanner } from '@/components/Lavanda';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
-import { Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
+import { ArrowBadge, Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
 import { GoalBar, RateBars, RingsChart, TrendChart, type Ring } from '@/components/charts';
 import { Occupancy } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
@@ -186,8 +186,8 @@ export function Dashboard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isAdmin && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
-          <Link to="/presencas" className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-accent-ink transition hover:bg-accent/90 active:scale-[0.97]">
-            <CalendarCheck2 className="size-4" aria-hidden /> Registar presenças
+          <Link to="/presencas" className="group inline-flex h-11 items-center gap-2 rounded-full bg-accent pl-5 pr-1.5 text-sm font-medium text-accent-ink transition hover:bg-accent/90 active:scale-[0.97]">
+            Registar presenças <ArrowBadge />
           </Link>
         </div>
       </div>

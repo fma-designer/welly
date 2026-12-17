@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, X } from 'lucide-react';
+import { ArrowUpRight, Loader2, X } from 'lucide-react';
 import { initials } from '@/lib/format';
 
 export const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -13,15 +13,18 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'bg-danger-soft text-danger hover:brightness-110',
 };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode }>(
-  function Button({ variant = 'secondary', size = 'md', loading, icon, className, children, disabled, ...rest }, ref) {
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode; arrow?: boolean }>(
+  function Button({ variant = 'secondary', size = 'md', loading, icon, arrow, className, children, disabled, ...rest }, ref) {
+    // Como na landing: as ações principais sem ícone levam a seta num círculo, que roda ao passar o rato.
+    const withArrow = arrow ?? (variant === 'primary' && size === 'md' && !icon);
     return (
       <button
         ref={ref}
         disabled={disabled || loading}
         className={cx(
           'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,color,transform,filter] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
-          size === 'sm' ? 'h-8 px-3.5 text-[13px]' : 'h-11 px-5 text-sm',
+          size === 'sm' ? 'h-8 px-3.5 text-[13px]' : withArrow ? 'h-11 pl-5 pr-1.5 text-sm' : 'h-11 px-5 text-sm',
+          withArrow && 'group',
           VARIANTS[variant],
           className,
         )}
@@ -29,10 +32,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
       >
         {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
         {children}
+        {withArrow && <ArrowBadge />}
       </button>
     );
   },
 );
+
+/** A seta das pílulas da landing: círculo escuro com a seta na cor de destaque, que roda 45° quando o botão está sob o rato. */
+export function ArrowBadge({ className }: { className?: string }) {
+  return (
+    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--accent-ink))] text-[rgb(var(--accent))] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-45', className)} aria-hidden>
+      <ArrowUpRight className="size-4" />
+    </span>
+  );
+}
 
 export function IconButton({ label, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
