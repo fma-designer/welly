@@ -139,7 +139,7 @@ export function LandingLavanda() {
       <main>
         {/* Abertura: ao centro, como uma capa, com a mascote a meio do título. */}
         <section data-hero aria-label="Apresentação" className="flex min-h-[72svh] flex-col items-center justify-center px-5 pb-16 pt-10 sm:min-h-[calc(100svh-80px)] sm:pb-20 text-center sm:px-8">
-          <p data-in className="inline-flex h-9 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium text-[#3C315B]"><span className="size-2 rounded-full bg-[#28845A]" />Gestão para saúde e bem-estar</p>
+          <p data-in className="inline-flex h-9 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium text-[#3C315B]">Gestão para saúde e bem-estar</p>
           <h1 data-in className="mt-8 max-w-[15ch] text-[52px] leading-[1.02] text-[#3C315B] sm:text-[84px] lg:text-[112px]">
             O teu estúdio <span data-hero-mascot className="inline-block align-middle"><Mascot className="h-[0.86em] w-[0.95em] -translate-y-[0.04em]" title="Mascote do Welly" /></span> em paz
           </h1>
@@ -291,7 +291,7 @@ export function LandingLavanda() {
           </div>
           <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-sm text-muted">
             <span>© Welly 2026 · Gestão para espaços de saúde e bem-estar · Portugal</span>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-medium text-[#3C315B]"><span className="size-2 rounded-full bg-[#28845A]" />Tudo a funcionar</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-medium text-[#3C315B]">Tudo a funcionar</span>
           </div>
         </div>
       </footer>
