@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { EXTRA_ITEMS, PLANS } from '@shared/plans';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AlertTriangle, Clock3, Wallet } from 'lucide-react';
 import { Ban, Banknote, FileText, Plus, Printer, Receipt as ReceiptIcon, Trash2 } from 'lucide-react';
@@ -18,7 +17,10 @@ import { activeDiscount, discountAmount } from '@shared/services';
 import { DiscountFields, discountText, emptyDiscount, parseValue, type DiscountDraft } from '@/components/DiscountFields';
 
 const METHODS: PaymentMethod[] = ['MB WAY', 'Multibanco', 'Numerário', 'Transferência', 'Cartão'];
-const PLAN_PRICES = [...PLANS, ...EXTRA_ITEMS].map((p) => ({ label: p.name, price: p.price }));
+const PLAN_PRICES = [
+  { label: 'Mensal 1x/semana', price: 75 }, { label: 'Mensal 2x/semana', price: 119 }, { label: 'Ilimitado', price: 159 },
+  { label: 'Pack 10 aulas', price: 190 }, { label: 'Aula avulsa Reformer', price: 28 }, { label: 'Aula avulsa Mat', price: 16 },
+];
 
 function InvoiceForm({ onClose }: { onClose: () => void }) {
   const { isAdmin } = useApp();
@@ -77,7 +79,7 @@ function InvoiceForm({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-[1fr_70px_100px_36px] gap-2 text-xs text-muted"><span>Descrição</span><span>Qtd.</span><span>Preço (€)</span><span /></div>
           {items.map((it, idx) => (
             <div key={idx} className="grid grid-cols-[1fr_70px_100px_36px] gap-2">
-              <Input aria-label="Descrição" value={it.description} onChange={(e) => setItem(idx, 'description', e.target.value)} placeholder="Ex.: Pilates Máquinas 2x/semana · dezembro" />
+              <Input aria-label="Descrição" value={it.description} onChange={(e) => setItem(idx, 'description', e.target.value)} placeholder="Ex.: Mensal 2x/semana · dezembro" />
               <Input aria-label="Quantidade" inputMode="decimal" value={it.quantity} onChange={(e) => setItem(idx, 'quantity', e.target.value)} />
               <Input aria-label="Preço unitário" inputMode="decimal" value={it.unitPrice} onChange={(e) => setItem(idx, 'unitPrice', e.target.value)} />
               <button type="button" aria-label="Remover linha" disabled={items.length === 1} onClick={() => setItems((xs) => xs.filter((_, i) => i !== idx))} className="flex items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-danger disabled:opacity-30"><Trash2 className="size-4" /></button>
