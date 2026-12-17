@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUpRight, BellRing, Check, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import { RingsChart } from '@/components/charts';
 import { cx } from '@/components/ui';
 import { Photo, type PhotoKey } from '@/components/Luz';
+import heroRecorte from '@/assets/luz/hero-recorte.webp';
 import { AREAS, FAQ, MORE, PLANS, SAMPLE_RINGS } from './Landing';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -67,8 +68,7 @@ export function LandingLuz() {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: EASE } });
       tl.fromTo('[data-hero-photo]', { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.6, clearProps: CLEAR }, 0)
-        .fromTo('[data-hero] [data-in]', { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, stagger: 0.05, clearProps: CLEAR }, 0.1)
-        .fromTo('[data-chip]', { y: 8, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, clearProps: CLEAR }, 0.5);
+        .fromTo('[data-hero] [data-in]', { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, stagger: 0.05, clearProps: CLEAR }, 0.1);
       el.querySelectorAll<HTMLElement>('section[data-sec]').forEach((sec) => {
         gsap.fromTo(sec.querySelectorAll('[data-reveal]'), { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, stagger: 0.05, ease: EASE, clearProps: CLEAR, scrollTrigger: { trigger: sec, start: 'top 80%', once: true } });
       });
@@ -98,29 +98,27 @@ export function LandingLuz() {
       </header>
 
       <main>
-        {/* Abertura: a promessa e uma foto grande com dois apontamentos da app por cima. */}
-        <section data-hero className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-12 px-5 pb-24 pt-8 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pt-14">
-          <div>
-            <p data-in className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
-            <h1 data-in className="luz-serif mt-6 text-[48px] font-normal leading-[1.02] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">
-              Mais tempo para cuidar de pessoas
-            </h1>
-            <p data-in className="mt-6 max-w-[36rem] text-lg leading-relaxed text-muted sm:text-xl">
-              Agenda, presenças, clientes, faturação e metas do mês num só sítio. Para Pilates, yoga, fisioterapia, treino e terapias. Feito em português.
-            </p>
-            <div data-in className="mt-8 flex flex-wrap items-center gap-3">
-              <Pill to={DEMO}>Experimentar a demo</Pill>
-              <a href="#precos" className="viva-press inline-flex h-12 items-center rounded-full border border-line px-5 text-[15px] transition-colors hover:bg-raised">Ver preços</a>
+        {/* Abertura: ecrã inteiro, a promessa à esquerda e a praticante recortada sobre um sol pêssego. */}
+        <section data-hero aria-label="Apresentação" className="relative isolate flex min-h-[calc(100svh-80px)] flex-col overflow-hidden bg-[linear-gradient(180deg,rgb(var(--bg))_0%,rgb(var(--panel))_100%)]">
+          <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 pt-10 sm:px-8 lg:flex lg:flex-1 lg:items-center lg:pb-24 lg:pt-0">
+            <div className="lg:max-w-[560px]">
+              <p data-in className="text-sm text-muted">Gestão para espaços de saúde e bem-estar</p>
+              <h1 data-in className="luz-serif mt-6 text-[44px] font-normal leading-[1.02] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">
+                Mais tempo para cuidar de pessoas
+              </h1>
+              <p data-in className="mt-6 max-w-[30rem] text-lg leading-relaxed text-muted sm:text-xl">
+                Agenda, presenças, clientes, faturação e metas do mês num só sítio. Para Pilates, yoga, fisioterapia, treino e terapias. Feito em português.
+              </p>
+              <div data-in className="mt-8 flex flex-wrap items-center gap-3">
+                <Pill to={DEMO}>Experimentar a demo</Pill>
+                <a href="#precos" className="viva-press inline-flex h-12 items-center rounded-full border border-line px-5 text-[15px] transition-colors hover:bg-raised">Ver preços</a>
+              </div>
             </div>
           </div>
-          <div className="relative">
-            <div data-hero-photo className="overflow-hidden rounded-[32px]">
-              <Photo k="heroEstudio" eager className="aspect-[4/5] sm:aspect-square lg:aspect-[4/5]" position="55% 50%" />
-            </div>
-            <div data-chip role="status" className="absolute -bottom-6 right-4 flex max-w-[320px] items-center gap-3 rounded-2xl border border-line bg-surface p-3 pr-4 shadow-[0_8px_24px_rgba(38,30,25,0.10)] sm:right-8">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lime"><BellRing className="size-4" aria-hidden /></span>
-              <span className="text-sm leading-snug"><span className="block font-medium">Rita faltou 3 vezes seguidas</span><span className="block text-muted">Criámos a tarefa de contacto</span></span>
-            </div>
+          <div data-hero-photo aria-hidden className="pointer-events-none relative mt-6 flex flex-1 items-end justify-center lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:w-[54%]">
+            <div className="absolute bottom-[-18%] left-1/2 aspect-square w-[118%] max-w-[880px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_50%_40%,rgb(var(--accent-soft))_0%,rgb(var(--accent)/0.55)_60%,rgb(var(--accent)/0)_71%)] lg:bottom-[-12%] lg:w-[96%]" />
+            <div className="absolute bottom-[2%] left-1/2 h-6 w-[70%] -translate-x-1/2 rounded-[50%] bg-[rgb(38_30_25/0.22)] blur-xl" />
+            <img src={heroRecorte} alt="" fetchPriority="high" decoding="async" className="relative max-h-[40svh] w-auto max-w-[92%] object-contain object-bottom lg:max-h-[86%] lg:max-w-[94%]" />
           </div>
         </section>
 

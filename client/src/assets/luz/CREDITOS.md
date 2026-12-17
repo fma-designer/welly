@@ -17,3 +17,4 @@ Cada ficheiro vem da foto com este identificador em https://unsplash.com/photos/
 | casa-plantas.webp | images.unsplash.com/photo-1575052814086-f385e2e2ad1b |
 | alongamento-pb.webp | images.unsplash.com/photo-1593810450967-f9c42742e326 |
 | aula-grupo.webp | images.unsplash.com/photo-1588286840104-8957b019727f |
+| hero-recorte.webp | unsplash.com/photos/vDV-JauWp3Q (Alireza Skndari), fundo removido |
