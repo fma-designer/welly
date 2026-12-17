@@ -58,16 +58,16 @@ function readVersion(): Version {
   const ok = (v: string | null): v is Version => v === 'viva' || v === 'lilas' || v === 'lavanda';
   try {
     const q = new URLSearchParams(window.location.search).get('v');
-    if (ok(q)) { localStorage.setItem('welly-version', q); return q; }
-    const stored = localStorage.getItem('welly-version');
+    if (ok(q)) { localStorage.setItem('welly-version-v2', q); return q; }
+    const stored = localStorage.getItem('welly-version-v2');
     if (ok(stored)) return stored;
   } catch { /* sem armazenamento */ }
   const d = import.meta.env.VITE_DEFAULT_VERSION;
-  return d === 'lilas' || d === 'lavanda' ? d : 'viva';
+  return d === 'viva' || d === 'lavanda' ? d : 'lilas';
 }
 
 /** Versão atual sem rebentar fora do AppProvider. */
-export const useVersion = (): Version => useContext(Ctx)?.version ?? 'viva';
+export const useVersion = (): Version => useContext(Ctx)?.version ?? 'lilas';
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -97,7 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     root.classList.toggle('dark', dark);
     const color = version === 'lilas' || version === 'lavanda' ? (dark ? '#17141F' : '#FFFDF8') : (dark ? '#0B0C0D' : '#FFFFFF');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
-    try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version', version); } catch { /* ignore */ }
+    try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version-v2', version); } catch { /* ignore */ }
   }, [theme, version]);
 
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
