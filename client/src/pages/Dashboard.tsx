@@ -42,10 +42,10 @@ const TILE = {
 /** Bloco pastel de uma meta: ícone num círculo branco, número grande, nome e a barra de progresso. */
 function GoalCell({ title, value, children, tone, icon }: { title: string; value: ReactNode; children: ReactNode; tone: keyof typeof TILE; icon: ReactNode }) {
   return (
-    <div className={cx('goal-tile flex min-w-0 flex-col gap-4 rounded-3xl p-5 text-ink sm:p-6', TILE[tone].box)}>
-      <span className={cx('goal-icon [&>svg]:size-7', TILE[tone].icon)} aria-hidden>{icon}</span>
+    <div className={cx('goal-tile flex min-w-0 flex-col gap-3 rounded-3xl p-4 text-ink sm:gap-4 sm:p-6', TILE[tone].box)}>
+      <span className={cx('goal-icon [&>svg]:size-6 sm:[&>svg]:size-7', TILE[tone].icon)} aria-hidden>{icon}</span>
       <div>
-        <p className="text-[36px] font-semibold leading-none tracking-tight sm:text-[40px]">{value}</p>
+        <p className="goal-num truncate text-[28px] font-semibold leading-none tracking-tight sm:text-[40px]">{value}</p>
         <h2 className="mt-1.5 text-sm font-medium opacity-75">{title}</h2>
       </div>
       {children}
@@ -193,12 +193,12 @@ export function Dashboard() {
       </div>
 
       {/* Metas do mês: número grande e barra de progresso até à meta */}
-      <section aria-label="Metas do mês" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Metas do mês" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {/* Clientes ativos: não é uma meta, por isso não tem barra; mostra quem está em aula experimental e leva à lista. */}
-        <Link to="/clientes" className={cx('goal-tile flex min-w-0 flex-col gap-4 rounded-3xl p-5 text-ink transition-transform hover:-translate-y-0.5 sm:p-6', TILE.active.box)}>
-          <span className={cx('goal-icon [&>svg]:size-7', TILE.active.icon)} aria-hidden><Users /></span>
+        <Link to="/clientes" className={cx('goal-tile flex min-w-0 flex-col gap-3 rounded-3xl p-4 text-ink transition-transform hover:-translate-y-0.5 sm:gap-4 sm:p-6', TILE.active.box)}>
+          <span className={cx('goal-icon [&>svg]:size-6 sm:[&>svg]:size-7', TILE.active.icon)} aria-hidden><Users /></span>
           <div>
-            <p className="text-[36px] font-semibold leading-none tracking-tight sm:text-[40px]">{k.activeClients}</p>
+            <p className="goal-num truncate text-[28px] font-semibold leading-none tracking-tight sm:text-[40px]">{k.activeClients}</p>
             <h2 className="mt-1.5 text-sm font-medium opacity-75">Clientes ativos</h2>
           </div>
           <p className="goal-sub mt-auto text-xs font-medium text-muted">{k.trialClients ? `+ ${plural(k.trialClients, 'em aula experimental', 'em aula experimental')}` : 'Ninguém em aula experimental'}</p>

@@ -198,7 +198,8 @@
   .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
   .theme-viva section[aria-label="Metas do mês"] .goal-icon { color: rgb(var(--ink)); }
   .theme-viva section[aria-label="Metas do mês"] .goal-icon > svg { width: 22px; height: 22px; stroke-width: 1.6; }
-  .theme-viva section[aria-label="Metas do mês"] p.text-\[36px\] { font-size: 3.5rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  .theme-viva section[aria-label="Metas do mês"] p.goal-num { font-size: 2.25rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  @media (min-width: 640px) { .theme-viva section[aria-label="Metas do mês"] p.goal-num { font-size: 3.5rem; } }
   .theme-viva section[aria-label="Metas do mês"] h2 { font-size: 0.9375rem; opacity: 0.8; }
   .theme-viva section[aria-label="Metas do mês"] .goal-bar { background: rgb(var(--ink)) !important; }
   .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(14 15 17) !important; }
