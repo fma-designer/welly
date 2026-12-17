@@ -275,7 +275,7 @@ export function Landing() {
         {/* Abertura */}
         <section data-hero className="mx-auto grid max-w-none grid-cols-1 items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:px-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16">
           <div>
-            <p data-fade className="text-sm text-muted">Gestão para clínicas, médicos e espaços de bem-estar</p>
+            <p data-fade className="text-sm text-muted">Gestão para clínicas e bem-estar</p>
             <h1 className="mt-6 text-[52px] font-light leading-[0.96] tracking-[-0.05em] sm:text-[76px] lg:text-[96px]">
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block">O teu espaço,</span></span>
               <span className="block overflow-hidden pb-[0.05em]"><span data-line className="block whitespace-nowrap">
@@ -425,7 +425,7 @@ export function Landing() {
             {'welly'.split('').map((c, i) => <span key={i} data-letter aria-hidden className="block">{c}</span>)}
             <span data-letter aria-hidden className="block text-lime">.</span>
           </p>
-          <p className="mt-6 border-t border-white/15 pt-4 text-xs text-white/50">Gestão para clínicas, médicos e espaços de bem-estar · Portugal</p>
+          <p className="mt-6 border-t border-white/15 pt-4 text-xs text-white/50">Gestão para clínicas e bem-estar · Portugal</p>
         </div>
       </footer>
     </div>
