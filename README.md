@@ -94,7 +94,9 @@ do produto está em `PRODUCT.md`.
   não as podem alterar (403).
 - **Professores:** remuneração **fixa mensal** ou **por sessão** (aulas efetivamente dadas × tarifa).
   Substituições contam para quem deu a aula; cancelamentos não contam. Mostra o valor a pagar até hoje e a
-  previsão do mês. Valores visíveis só para admin.
+  previsão do mês. Valores visíveis só para admin. Cada professor tem o **mês aula a aula** (dadas, previstas,
+  canceladas, horas dadas, substituições que cobriu e que entregou) e há exportação para Excel do mês de um
+  professor ou de todos. O ícone de calendário dá o link para subscrever as aulas no telemóvel (`.ics`).
 - **Modalidades:** duração, lotação, preço avulso, nível, ocupação e procura em espera.
 - **Agenda e séries semanais:** as aulas nunca são gravadas uma a uma. São **projetadas em leitura**
   a partir das séries (`shared/projection.ts`): função pura, ordenada e determinística. Cancelar uma aula
@@ -122,6 +124,9 @@ do produto está em `PRODUCT.md`.
 - **Faturação:** faturas manuais numeradas (`FI 2026/0001`), pagamento por MB WAY, Multibanco, numerário,
   transferência ou cartão, com emissão de **recibo interno** numerado (`RI 2026/0001`) imprimível.
   Os recibos são documentos internos e não substituem faturação certificada pela AT.
+- **Faturar o mês:** com o preço de cada mensalidade na ficha do estúdio, o botão «Faturar o mês» na
+  Faturação lista quem ainda não tem a mensalidade do mês (com o desconto da ficha) e emite as faturas todas
+  de uma vez. A partir do dia 20 propõe o mês seguinte.
 - **Descontos na mensalidade:** na ficha do cliente (só admin) dá para pôr um desconto em **percentagem** ou
   **valor fixo**, com motivo (família, estudante, protocolo, …) e data de fim opcional. É aplicado sozinho a
   todas as faturas desse cliente enquanto for válido; o admin pode mudar ou tirar o desconto numa fatura
@@ -152,13 +157,20 @@ do produto está em `PRODUCT.md`.
   pagamentos em aberto com a referência Multibanco. As marcações ficam na tabela `bookings` (`extra` ocupa um
   lugar, `ausencia` liberta-o) e aparecem na chamada. O link pode ser trocado, e o antigo deixa de funcionar.
   API pública: `GET /api/portal/:token`, `POST /api/portal/:token/book` e `/cancel`.
+  «Pôr no calendário» subscreve as aulas no calendário do telemóvel (`GET /api/portal/:token/aulas.ics`);
+  os professores têm o seu feed em `GET /api/calendario/:segredo`. Atualizam sozinhos.
 - **Lembretes automáticos** (Ficha do estúdio): por email, a aula de amanhã (às 17h) e as faturas em atraso
   (a partir das 10h, de 7 em 7 dias, até 3 vezes). O servidor corre-os de meia em meia hora quando há SMTP;
-  cada lembrete fica registado na tabela `reminders` para não repetir.
+  cada lembrete fica registado na tabela `reminders` para não repetir. Também os **parabéns no dia de anos**
+  (às 9h, com a data de nascimento da ficha; quem nasceu a 29 de fevereiro recebe a 28 nos anos comuns), com
+  uma oferta opcional que só vai para quem aceitou comunicações do estúdio.
 - **Multibanco e MB WAY:** com a entidade e a subentidade da ifthenpay na ficha do estúdio, cada fatura em
   aberto tem uma referência Multibanco gerada localmente (algoritmo offline da ifthenpay, `shared/multibanco.ts`).
   Na Faturação, o botão de envio mostra a referência, o MB WAY e o IBAN, prontos a mandar por WhatsApp ou email;
   os mesmos dados vão no lembrete de pagamento e no link de marcações. O pagamento continua a ser registado à mão.
+- **App no telemóvel:** com a API ativa, o Welly instala-se no ecrã principal (menu do utilizador,
+  «Instalar no telemóvel»; no iPhone, Partilhar → Adicionar ao ecrã principal). Abre sem rede com a sessão
+  guardada; os dados e as ações precisam de ligação. A versão de demonstração online não instala.
 - **Tarefas:** quadro Por fazer / Em curso / Feito, filtros para as minhas e as criadas por automação.
 - **Ficha do estúdio:** dados da empresa (denominação social, NIF/NIPC, CAE, morada fiscal, regime e
   taxa de IVA), dados bancários (titular, IBAN, BIC) e identificador de credor SEPA, com validação dos
@@ -169,6 +181,8 @@ do produto está em `PRODUCT.md`.
 - **Vários estúdios:** clientes, professores, modalidades, agenda, presenças, lista de espera, faturação
   (com numeração própria), tarefas, chat e atividade pertencem a um estúdio. Quem tem acesso a mais do que um
   troca no seletor da barra lateral; os administradores criam estúdios novos (começam vazios).
+  **Todos os estúdios** (no seletor) mostra os números de cada um lado a lado: clientes, ocupação,
+  assiduidade, recebido e por receber (só onde a pessoa é admin) e o que precisa de atenção.
 - **Equipa:** quem tem acesso ao estúdio ativo, com papel (Admin ou Equipa) e função **por estúdio**.
   Os administradores adicionam pessoas pelo email: se a conta já existir noutro estúdio, é ligada; se não,
   é criada com uma palavra-passe temporária mostrada uma só vez (no Modo Demo não há palavras-passe).
