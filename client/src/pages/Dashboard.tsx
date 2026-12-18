@@ -11,7 +11,7 @@ import { useLookups } from '@/lib/lookups';
 import { LavandaBanner } from '@/components/Lavanda';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { ArrowBadge, Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
-import { GoalBar, RateBars, TrendChart, type Ring } from '@/components/charts';
+import { GoalBar, RateBars, RingsChart, TrendChart, type Ring } from '@/components/charts';
 import { Occupancy } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
 
@@ -30,18 +30,6 @@ const monthShort = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateStrin
 function goalNote(value: number, target: number, targetLabel: string, missing: (n: number) => string) {
   if (!(target > 0)) return 'sem meta definida';
   return value >= target ? `meta de ${targetLabel} cumprida` : `meta ${targetLabel} · ${missing(target - value)}`;
-}
-
-/** Anel pequeno de um sinal de saúde do mês (enche até 100 %). */
-function MiniRing({ rate, color }: { rate: number | null; color: string }) {
-  const r = 15, c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 40 40" className="size-10 shrink-0 -rotate-90" aria-hidden>
-      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" className="stroke-raised" />
-      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" strokeLinecap="round" stroke={`rgb(var(${color}))`}
-        strokeDasharray={`${c * Math.max(0, Math.min(1, rate ?? 0))} ${c}`} />
-    </svg>
-  );
 }
 
 function greeting(d = new Date()) {
@@ -240,10 +228,29 @@ export function Dashboard() {
       </section>
 
       {/* Uma só grelha de duas colunas iguais: os cartões de cada linha partilham a altura, por isso os topos
-          e as bases ficam alinhados. A ordem segue a prioridade: hoje (com a saúde do mês), alertas,
+          e as bases ficam alinhados. A ordem segue a prioridade: anéis do mês, hoje, alertas,
           faturação, ocupação, tarefas, atividade. */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel className="h-full order-3" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
+        <Panel className="h-full order-1" title="Anéis do mês" meta={g.isCurrent ? 'Saúde do estúdio até hoje' : 'Saúde do estúdio no mês'}>
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+            <RingsChart rings={rings} size={210} />
+            <ul className="w-full min-w-0 flex-1 space-y-2">
+              {rings.map((r) => (
+                <li key={r.key}>
+                  <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
+                    <span className="size-4 shrink-0 rounded-full border-[3.5px]" style={{ borderColor: `rgb(var(${r.color}))` }} aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{r.label}</p>
+                      <p className="num truncate text-xs text-muted">{r.detail}</p>
+                    </div>
+                    <span className="num text-lg font-semibold text-ink">{r.display}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+        <Panel className="h-full order-4" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
           <div className="px-5 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -268,7 +275,7 @@ export function Dashboard() {
             </span>
           </div>
         </Panel>
-        <Panel className="h-full order-2" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
+        <Panel className="h-full order-3" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
           {attention.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {attention.map((a) => (
@@ -283,7 +290,7 @@ export function Dashboard() {
             </ul>
           ) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
         </Panel>
-        <Panel className="h-full order-1" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
+        <Panel className="h-full order-2" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
           action={<Link to="/agenda" className={linkCls}>Agenda <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
           <div className="flex h-full flex-col">
           {data.todaySessions.length ? (
@@ -319,31 +326,13 @@ export function Dashboard() {
           ) : (
             <Empty icon={<CalendarCheck2 className="size-5" />} title="Dia livre">Não há aulas hoje. Aproveita para pôr as tarefas em dia.</Empty>
           )}
-          {/* Saúde do mês: os três sinais que as metas não mostram, cada um leva à página que os resolve. */}
-          <div className="mt-auto border-t border-line px-5 pb-4 pt-3">
-            <p className="mb-2 text-xs text-muted">{g.isCurrent ? 'Saúde do estúdio este mês, até hoje' : 'Saúde do estúdio no mês'}</p>
-            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-              {rings.map((r) => (
-                <li key={r.key}>
-                  <Link to={r.to} title={r.detail} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
-                    <MiniRing rate={r.rate} color={r.color} />
-                    <div className="min-w-0">
-                      <p className="num text-base font-semibold leading-tight text-ink">{r.display}</p>
-                      <p className="truncate text-xs text-muted">{r.label}</p>
-                    </div>
-                    <span className="sr-only">{r.detail}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
           </div>
         </Panel>
-        <Panel className="h-full order-4" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
+        <Panel className="h-full order-5" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
           action={<Link to="/vagas" className={linkCls}>Vagas <ArrowRight className="size-3.5" aria-hidden /></Link>}>
           {occRows.length ? <RateBars rows={occRows} /> : <p className="text-sm text-muted">Ainda não houve aulas neste mês.</p>}
         </Panel>
-        <Panel className="h-full order-5" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
+        <Panel className="h-full order-6" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
           {data.myTasks.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {data.myTasks.map((t) => (
@@ -359,7 +348,7 @@ export function Dashboard() {
             </ul>
           ) : <Empty icon={<ListTodo className="size-5" />} title="Nada pendente">Não tens tarefas atribuídas.</Empty>}
         </Panel>
-        <Panel className="h-full order-6" title="Atividade recente" pad={false}>
+        <Panel className="h-full order-7 xl:col-span-2" title="Atividade recente" pad={false}>
           <ul className="divide-y divide-line border-t border-line">
             {data.activity.slice(0, 6).map((a) => (
               <li key={a.id} className="flex gap-3 px-5 py-3">
