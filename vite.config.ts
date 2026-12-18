@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
       react(),
       // A versão por omissão também chega ao script do <head>, que aplica o tema antes de pintar.
       { name: 'welly-default-version', transformIndexHtml: (html: string) => html.replace('__WELLY_DEFAULT_VERSION__', process.env.WELLY_DEFAULT_VERSION ?? 'lilas') },
+      // O build estático (um só HTML) não é instalável: sem manifesto nem ícones externos.
+      ...(isStatic ? [{ name: 'welly-no-pwa', transformIndexHtml: (html: string) => html.replace(/\s*<link rel="(manifest|apple-touch-icon)"[^>]*>|\s*<meta name="apple-mobile-web-app-[^>]*>/g, '') }] : []),
       ...(isStatic ? [viteSingleFile()] : []),
     ],
     define: {

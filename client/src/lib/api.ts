@@ -46,6 +46,9 @@ async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(studioId ? { 'x-welly-studio': studioId } : {}), ...init.headers },
     });
   } catch {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new RequestError('Estás sem rede. Os dados aparecem assim que a ligação voltar.');
+    }
     throw new RequestError('Não foi possível falar com o servidor. Verifica se a API está a correr ou usa o Modo Demo.');
   }
   const body = await res.json().catch(() => ({}));

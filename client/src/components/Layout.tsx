@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
-  RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone,
-} from 'lucide-react';
+  RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone, Download } from 'lucide-react';
 import { useApp, type Theme, type Version } from '@/lib/app';
 import { demo } from '@/lib/demo';
+import { canPromptInstall, isInstalled, isIos, onInstallChange, promptInstall } from '@/lib/pwa';
+import { STATIC } from '@/lib/env';
 import { useMutation, useOp } from '@/lib/hooks';
 import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui';
 import { useToast } from './toast';
@@ -65,6 +66,10 @@ export function UserMenu({ compact, avatarOnly }: { compact?: boolean; avatarOnl
   const ask = useConfirm();
   const [open, setOpen] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [iosHelp, setIosHelp] = useState(false);
+  const [, rerender] = useState(0);
+  useEffect(() => onInstallChange(() => rerender((n) => n + 1)), []);
+  const showInstall = !STATIC && !isInstalled() && (canPromptInstall() || isIos());
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -129,10 +134,20 @@ export function UserMenu({ compact, avatarOnly }: { compact?: boolean; avatarOnl
               <KeyRound className="size-4 text-muted" aria-hidden /> Mudar palavra-passe
             </button>
           )}
+          {showInstall && (
+            <button role="menuitem" onClick={async () => { setOpen(false); if (canPromptInstall()) { if (await promptInstall()) toast('Welly instalado. Abre-o pelo ícone no ecrã principal.'); } else setIosHelp(true); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
+              <Download className="size-4 text-muted" aria-hidden /> Instalar no telemóvel
+            </button>
+          )}
           <button role="menuitem" onClick={() => signOut()} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
             <LogOut className="size-4 text-muted" aria-hidden /> {mode === 'demo' ? 'Sair da demo' : 'Terminar sessão'}
           </button>
         </div>
+      )}
+      {iosHelp && (
+        <Modal open onClose={() => setIosHelp(false)} title="Instalar no iPhone" description="No Safari, toca no botão Partilhar (o quadrado com a seta) e escolhe «Adicionar ao ecrã principal». O Welly passa a abrir como uma app.">
+          <div className="flex justify-end"><Button onClick={() => setIosHelp(false)}>Percebi</Button></div>
+        </Modal>
       )}
       {changing && (
         <Modal open onClose={() => setChanging(false)} title="Mudar palavra-passe" description="Por segurança, terminamos as tuas sessões noutros dispositivos.">

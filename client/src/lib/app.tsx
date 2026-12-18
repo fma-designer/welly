@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { PublicStaff } from '@shared/types';
-import { auth, loadEngine, session, type Mode } from './api';
+import { auth, loadEngine, RequestError, session, type Mode } from './api';
+
+/** Última conta com sessão no servidor, para a app instalada abrir sem rede. */
+const LAST_USER_KEY = 'welly-last-user';
 import { asMember, resolveStudioId } from '@shared/access';
 import { DEMO_KEY } from './demoKey';
 import { invalidate } from './hooks';
@@ -127,10 +130,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           session.useServer(token);
           try {
             const { user } = await auth.me();
+            try { localStorage.setItem(LAST_USER_KEY, JSON.stringify(user)); } catch { /* sem armazenamento */ }
             setMode('server');
             adopt(user);
-          } catch {
-            session.clear();
+          } catch (e) {
+            // Sem rede (app instalada no telemóvel): fica com a sessão e a última conta conhecida; os dados
+            // voltam quando houver ligação. Só uma resposta do servidor a recusar a sessão a termina.
+            const last = (() => { try { return JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? 'null') as PublicStaff | null; } catch { return null; } })();
+            if (e instanceof RequestError && e.status === 0 && last) { setMode('server'); adopt(last); }
+            else session.clear();
           }
         }
       }
@@ -140,6 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signInServer = useCallback(async (email: string, password: string) => {
     const { token, user } = await auth.login(email, password);
+    try { localStorage.setItem(LAST_USER_KEY, JSON.stringify(user)); } catch { /* sem armazenamento */ }
     session.useServer(token);
     setMode('server');
     adopt(user);
@@ -167,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (session.mode === 'demo') (await loadEngine()).demo.signOut();
     else await auth.logout();
+    try { localStorage.removeItem(LAST_USER_KEY); } catch { /* sem armazenamento */ }
     session.clear();
     adopt(null);
   }, [adopt]);
