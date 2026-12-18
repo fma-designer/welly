@@ -49,7 +49,7 @@ O papel é definido por estúdio. A Marta é admin no Porto e em Lisboa. A Inês
 ## Modo Demo
 
 No ecrã de entrada escolhe um perfil em **Modo Demo**. Toda a base de dados passa a viver em
-`localStorage`, na chave **`welly-demo-v5`**, e **não é feito nenhum pedido de rede**: podes parar a API
+`localStorage`, na chave **`welly-demo-v6`**, e **não é feito nenhum pedido de rede**: podes parar a API
 (ou nunca a arrancar, com `npm run demo`) e navegar, registar presenças, faturar, criar tarefas e
 conversar no chat. O menu do utilizador (canto inferior esquerdo) permite trocar de perfil (admin ou equipa)
 e **repor os dados demo**.

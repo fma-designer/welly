@@ -13,6 +13,7 @@ import { dateLong } from '@/lib/format';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, cx } from '@/components/ui';
 import { SessionRow } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
+import { PackBadge } from '@/components/Pack';
 
 const OPTIONS: Array<{ value: AttendanceStatus; label: string; icon: React.ReactNode; on: string }> = [
   { value: 'presente', label: 'Presente', icon: <Check className="size-3.5" />, on: 'bg-lime text-[#0E0F11] border-transparent' },
@@ -117,6 +118,7 @@ function Roster({ sessionKey }: { sessionKey: string }) {
                   {r.status === 'experimental' && <Badge tone="accent">Experimental</Badge>}
                   {r.visits === 0 && <Badge tone="accent">1.ª visita</Badge>}
                   {!r.enrolled && <Badge>Avulso</Badge>}
+                  {r.pack && <PackBadge pack={r.pack} />}
                   {r.absenceStreak >= 2 && <Badge tone={r.absenceStreak >= 3 ? 'danger' : 'warn'}><AlertTriangle className="size-3" aria-hidden />{r.absenceStreak} faltas seguidas</Badge>}
                 </p>
               </div>

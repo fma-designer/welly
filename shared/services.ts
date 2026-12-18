@@ -4,7 +4,7 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, Modality, PackBalance, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
 import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
@@ -312,6 +312,48 @@ interface ClientStats {
   lastVisit: string | null;
   visits: number;
   absenceStreak: number;
+  pack: PackBalance | null;
+}
+
+
+/** «resta 1 aula de 10», «pack de 10 aulas gasto». */
+export function packLabel(p: PackBalance): string {
+  const over = p.used - p.size;
+  if (over > 0) return `pack de ${p.size} aulas gasto, mais ${over === 1 ? '1 aula' : `${over} aulas`} sem pack`;
+  return p.left === 0 ? `pack de ${p.size} aulas gasto` : `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}`;
+}
+
+/** A partir de quantas aulas por gastar o pack aparece como «a acabar». */
+export const PACK_LOW = 2;
+const PACK_RE = /pack\s*(?:de\s*)?(\d+)\s*aulas?/i;
+
+/** Número de aulas de pack numa fatura (0 se não tiver nenhuma linha de pack). */
+export function packSize(inv: Pick<Invoice, 'items'>): number {
+  return inv.items.reduce((n, it) => {
+    const m = PACK_RE.exec(it.description);
+    return m ? n + Number(m[1]) * Math.max(1, it.quantity) : n;
+  }, 0);
+}
+
+/**
+ * Saldo de packs por cliente. Conta a partir da fatura de pack mais recente (não anulada): as aulas do pack
+ * menos as presenças e faltas sem aviso registadas desde o dia da fatura. Um pack novo substitui o anterior.
+ */
+function packBalances(db: Db, groups: Map<string, Attendance[]>): Map<string, PackBalance> {
+  const latest = new Map<string, { inv: Invoice; size: number }>();
+  for (const inv of db.all('invoices')) {
+    if (inv.status === 'anulado') continue;
+    const size = packSize(inv);
+    if (!size) continue;
+    const cur = latest.get(inv.clientId);
+    if (!cur || inv.issueDate > cur.inv.issueDate || (inv.issueDate === cur.inv.issueDate && inv.number > cur.inv.number)) latest.set(inv.clientId, { inv, size });
+  }
+  const out = new Map<string, PackBalance>();
+  for (const [clientId, { inv, size }] of latest) {
+    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && a.status !== 'justificada').length;
+    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago' });
+  }
+  return out;
 }
 
 function sortAttendance(rows: Attendance[]) {
@@ -336,6 +378,7 @@ function statsByClient(db: Db): Map<string, ClientStats> {
     g.push(a);
     groups.set(a.clientId, g);
   }
+  const packs = packBalances(db, groups);
   const out = new Map<string, ClientStats>();
   for (const [clientId, rows] of groups) {
     const present = rows.filter((r) => r.status === 'presente');
@@ -343,8 +386,11 @@ function statsByClient(db: Db): Map<string, ClientStats> {
       visits: present.length,
       lastVisit: present.reduce<string | null>((m, r) => (m === null || r.date > m ? r.date : m), null),
       absenceStreak: absenceStreak(rows),
+      pack: packs.get(clientId) ?? null,
     });
   }
+  // Quem comprou um pack e ainda não veio também tem saldo.
+  for (const [clientId, pack] of packs) if (!out.has(clientId)) out.set(clientId, { visits: 0, lastVisit: null, absenceStreak: 0, pack });
   return out;
 }
 
@@ -357,6 +403,7 @@ function viewClient(ctx: Ctx, c: Client, stats?: ClientStats): ClientView {
     lastVisit: stats?.lastVisit ?? null,
     visits: stats?.visits ?? 0,
     absenceStreak: stats?.absenceStreak ?? 0,
+    pack: stats?.pack ?? null,
   };
 }
 
@@ -950,6 +997,7 @@ function rosterFor(db: Db, ctx: Ctx, session: Session) {
       attendance: rows.find((r) => r.clientId === c.id)?.status ?? null,
       visits: stats.get(c.id)?.visits ?? 0,
       absenceStreak: stats.get(c.id)?.absenceStreak ?? 0,
+      pack: stats.get(c.id)?.pack ?? null,
       hasHealthNotes: ctx.user.role === 'admin' && !!c.healthNotes,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
@@ -996,6 +1044,30 @@ function runAutomations(db: Db, ctx: Ctx, client: Client, session: Session, stat
     if (alert) {
       db.update('tasks', alert.id, { status: 'feito', completedAt: iso(ctx) });
       fired.push(`${first} voltou: o alerta de faltas foi fechado.`);
+    }
+  }
+
+  // Pack de aulas: avisa quando está a acabar e cria uma tarefa para renovar quando acaba.
+  if (status !== 'justificada') {
+    const pack = statsByClient(db).get(client.id)?.pack;
+    if (pack && pack.left === 0) {
+      const key = `pack:${client.id}:${pack.invoiceNumber}`;
+      if (!db.all('tasks').some((t) => t.automationKey === key)) {
+        createTask(db, ctx, {
+          title: `Renovar pack: ${client.name}`,
+          description: `${first} gastou as ${pack.size} aulas do pack (${pack.invoiceNumber}). Propõe o próximo pack ou um plano mensal e emite a fatura.`,
+          priority: 'normal',
+          assigneeId: ctx.user.id,
+          clientId: client.id,
+          dueDate: today(ctx),
+          source: 'follow-up',
+          automationKey: key,
+        });
+        fired.push(`O pack de ${first} acabou: foi criada uma tarefa para renovar.`);
+        log(db, ctx, 'automacao', `Pack de ${client.name} esgotado.`);
+      }
+    } else if (pack && pack.left <= PACK_LOW) {
+      fired.push(`${first}: ${pack.left === 1 ? 'resta 1 aula' : `restam ${pack.left} aulas`} no pack.`);
     }
   }
 
@@ -1806,6 +1878,10 @@ const dashboard = {
       .filter((c) => c.status === 'ativo' && (stats.get(c.id)?.absenceStreak ?? 0) >= 2)
       .map((c) => ({ id: c.id, name: c.name, streak: stats.get(c.id)!.absenceStreak }))
       .sort((a, b) => b.streak - a.streak);
+    const packsLow = allClients
+      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && stats.get(c.id)!.pack!.left <= PACK_LOW)
+      .map((c) => { const p = stats.get(c.id)!.pack!; return { id: c.id, name: c.name, left: p.left, size: p.size, over: Math.max(0, p.used - p.size) }; })
+      .sort((a, b) => a.left - b.left);
     return {
       today: t,
       greetingName: ctx.user.name.split(' ')[0],
@@ -1825,6 +1901,7 @@ const dashboard = {
       todaySessions: todays,
       trend,
       atRisk,
+      packsLow,
       myTasks: tasks.list(db, ctx).filter((x) => x.status !== 'feito' && x.assigneeId === ctx.user.id).slice(0, 5),
       activity: db.all('activity').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8),
       topWaitlist: waitlist.list(db, ctx).slice(0, 3),
@@ -1841,8 +1918,9 @@ export const FOLLOW_UP_LABEL: Record<FollowUpReason, string> = {
   experimental: 'Aula experimental',
   ausente: 'Deixou de vir',
   aniversario: 'Aniversário',
+  pack: 'Pack a acabar',
 };
-const FOLLOW_UP_WEIGHT: Record<FollowUpReason, number> = { agendado: 5, pagamento: 4, faltas: 4, experimental: 3, ausente: 2, aniversario: 1 };
+const FOLLOW_UP_WEIGHT: Record<FollowUpReason, number> = { agendado: 5, pagamento: 4, faltas: 4, pack: 3, experimental: 3, ausente: 2, aniversario: 1 };
 const CHANNEL_LABEL: Record<ContactChannel, string> = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'email', telefone: 'chamada', presencial: 'conversa no estúdio' };
 /** Dias sem vir a partir dos quais um cliente ativo entra no acompanhamento. */
 const AWAY_DAYS = 21;
@@ -1891,6 +1969,7 @@ const followup = {
         add('pagamento', `${total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })} desde ${ptDate(oldest)}`);
       }
       if (c.status !== 'inativo' && (st?.absenceStreak ?? 0) >= 2) add('faltas', `${st!.absenceStreak} faltas sem aviso`);
+      if (c.status !== 'inativo' && st?.pack && st.pack.left <= PACK_LOW) add('pack', packLabel(st.pack));
       if (c.status === 'experimental') add('experimental', st?.lastVisit ? `veio a ${ptDate(st.lastVisit)}` : 'ainda sem aula registada');
       if (c.status === 'ativo') {
         const away = st?.lastVisit ? diffDays(st.lastVisit, t) : null;
@@ -1932,7 +2011,7 @@ const followup = {
       counts: {
         queue: queue.length,
         agendado: count('agendado'), pagamento: count('pagamento'), faltas: count('faltas'),
-        experimental: count('experimental'), ausente: count('ausente'), aniversario: count('aniversario'),
+        experimental: count('experimental'), ausente: count('ausente'), aniversario: count('aniversario'), pack: count('pack'),
         scheduled: scheduled.length,
         thisWeek: contacts.filter((c) => c.createdAt.slice(0, 10) >= weekAgo).length,
       },

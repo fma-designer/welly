@@ -110,6 +110,21 @@ export interface ClientView extends Omit<Client, 'healthNotes'> {
   lastVisit: string | null;
   visits: number;
   absenceStreak: number;
+  /** Saldo do pack de aulas mais recente, se o cliente comprou algum. */
+  pack: PackBalance | null;
+}
+
+/** Saldo do pack de aulas mais recente de um cliente. */
+export interface PackBalance {
+  /** Aulas compradas no pack. */
+  size: number;
+  /** Aulas gastas desde a compra: presenças e faltas sem aviso (as justificadas não gastam). */
+  used: number;
+  left: number;
+  /** Data da fatura do pack: a contagem começa neste dia. */
+  since: string;
+  invoiceNumber: string;
+  paid: boolean;
 }
 
 export type PayType = 'fixed' | 'per_session';
@@ -310,7 +325,7 @@ export interface Activity {
 
 export type ContactChannel = 'whatsapp' | 'sms' | 'email' | 'telefone' | 'presencial';
 /** Motivos para acompanhar um cliente. `agendado` é um acompanhamento marcado num contacto anterior. */
-export type FollowUpReason = 'experimental' | 'faltas' | 'ausente' | 'pagamento' | 'aniversario' | 'agendado';
+export type FollowUpReason = 'experimental' | 'faltas' | 'ausente' | 'pagamento' | 'aniversario' | 'agendado' | 'pack';
 
 /** Um contacto feito a um cliente (mensagem enviada, chamada ou conversa ao balcão). */
 export interface ClientContact {

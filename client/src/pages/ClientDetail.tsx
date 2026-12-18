@@ -12,6 +12,7 @@ import { ClientForm, STATUS_LABEL } from '@/components/ClientForm';
 import { useToast } from '@/components/toast';
 import { STATUS_TONE } from './Clients';
 import { STATIC } from '@/lib/env';
+import { PackMeter } from '@/components/Pack';
 import { CHANNEL_ICON, ContactModal } from '@/components/ContactModal';
 import { CHANNEL_NAME, REASON_LABEL } from '@/lib/followup';
 
@@ -110,6 +111,7 @@ export function ClientDetail() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-1">
+          {c.pack && <Section title="Pack de aulas"><PackMeter pack={c.pack} /></Section>}
           <Section title="Dados pessoais">
             <dl className="divide-y divide-line/50">
               <Row label="Email" value={c.email} />

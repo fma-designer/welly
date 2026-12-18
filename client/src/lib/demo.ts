@@ -1,4 +1,4 @@
-// Modo Demo: base de dados completa em localStorage (chave welly-demo-v5), sem qualquer pedido de rede.
+// Modo Demo: base de dados completa em localStorage (chave welly-demo-v6), sem qualquer pedido de rede.
 // Corre exatamente a mesma camada de serviços do servidor, sobre uma MemoryDb.
 
 import { MemoryDb, type Snapshot } from '@shared/db';
@@ -8,7 +8,7 @@ import { TENANT_TABLES } from '@shared/db';
 import { publicStaff } from '@shared/services';
 import type { PublicStaff, Staff } from '@shared/types';
 
-export const DEMO_KEY = 'welly-demo-v5';
+export const DEMO_KEY = 'welly-demo-v6';
 
 interface DemoBlob {
   version: 11;
