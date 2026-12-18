@@ -5,7 +5,6 @@ import { ConfirmProvider } from '@/components/confirm';
 import { AppProvider, useApp } from '@/lib/app';
 import { ToastProvider } from '@/components/toast';
 import { Spinner } from '@/components/ui';
-import { PuffyDefs } from '@/components/PuffyDefs';
 
 // Cada entrada carrega só o que usa: a landing page, o link de marcações dos clientes e a app da equipa
 // são ficheiros separados (no build estático ficam todos no mesmo HTML).
@@ -34,7 +33,6 @@ function Router({ children }: { children: React.ReactNode }) {
 export function App() {
   return (
     <AppProvider>
-      <PuffyDefs />
       <ToastProvider>
         <ConfirmProvider>
           <Router>
