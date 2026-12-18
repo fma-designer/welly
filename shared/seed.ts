@@ -94,6 +94,10 @@ export function buildStudio(): Studio {
     accountingCompanyId: '',
     accountingDocumentSeries: '',
     paymentProvider: 'nenhum',
+    // Entidade e subentidade do exemplo da documentação da ifthenpay: só para a demonstração.
+    mbEntity: '11604',
+    mbSubEntity: '999',
+    mbwayPhone: '912 345 678',
     updatedAt: null,
     updatedBy: null,
   };
@@ -251,7 +255,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   ];
 
   // Histórico de presenças (até ontem): ~86 % presente, 9 % falta, 5 % justificada
-  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [] });
+  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [], bookings: [], reminders: [] });
   const past = projectSessions(tmp, seriesStart, addDays(today, -1)).filter((s) => !s.cancelled);
   const attendance: Attendance[] = [];
   let n = 0;
@@ -309,6 +313,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   let ms = monthStart;
   for (let i = 0; i < 6; i++) { starts.unshift([ms, i === 0 ? 0.8 : i === 1 ? 0.95 : 1] as const); ms = `${addDays(ms, -1).slice(0, 7)}-01`; }
   void prevStart;
+  const lateRenewals = new Set(clients.filter((x) => x.status === 'ativo' && x.plan === 'Pack 10 aulas').slice(0, 2).map((x) => x.id));
   for (const [start, paidShare] of starts) {
     const year = start.slice(0, 4);
     const older = start < prevStart;
@@ -316,6 +321,8 @@ export function buildSeed(now: Date = new Date()): Snapshot {
       if (c.joinedAt > addDays(start, 20)) continue;
       if (older && rand() < 0.12) continue; // meses com algumas pausas e férias
       const plan = PLANS.find((p) => p.name === c.plan) ?? PLANS[0];
+      // Dois clientes de pack ainda não renovaram este mês: o pack de novembro está a acabar ou acabou.
+      if (start === monthStart && lateRenewals.has(c.id)) continue;
       const issueDate = addDays(start, Math.floor(rand() * 3));
       if (issueDate > today) continue;
       const id = `inv_${String(++inv).padStart(4, '0')}`;
@@ -401,7 +408,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
     ...C(4, regulars[1], 'email', 'pagamento', 4, '10:30', 'stf_rui', 'Olá {nome}, lembrete simpático: tens a mensalidade em aberto.', 'Pagou no dia seguinte por MB WAY.', null),
   ];
 
-  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients) };
+  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients), bookings: [], reminders: [] };
   // Tudo o que foi criado acima pertence ao estúdio do Porto.
   for (const t of TENANT_TABLES) for (const row of data[t] as Array<{ studioId?: string }>) row.studioId = DEMO_STUDIO_ID;
   addLisbon(data, now);

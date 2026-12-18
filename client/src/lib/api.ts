@@ -1,4 +1,5 @@
-import { ApiError, READ_OPS, resolveStudioId, runOp, type OpInput, type OpName, type OpOutput } from '@shared/services';
+import { ApiError, portal, READ_OPS, resolveStudioId, runOp, type OpInput, type OpName, type OpOutput } from '@shared/services';
+import { STATIC } from './env';
 import type { PublicStaff } from '@shared/types';
 import { demo } from './demo';
 
@@ -86,3 +87,37 @@ export const auth = {
     http<{ user: PublicStaff }>('/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
   logout: () => http('/auth/logout', { method: 'POST' }).catch(() => undefined),
 };
+
+export type PortalView = ReturnType<typeof portal.view>;
+
+/**
+ * Link de marcações do cliente. Tenta o servidor; sem servidor (versão online ou Modo Demo) usa os dados da demo
+ * neste browser, para se poder experimentar o link de um cliente de demonstração.
+ */
+export async function portalCall(action: 'view' | 'book' | 'cancel', token: string, key = ''): Promise<PortalView> {
+  const local = () => {
+    try {
+      const db = demo.db();
+      return clone(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key }));
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  };
+  if (STATIC) return local();
+  try {
+    const path = `/portal/${encodeURIComponent(token)}${action === 'view' ? '' : `/${action}`}`;
+    const res = action === 'view'
+      ? await http<{ data: PortalView }>(path)
+      : await http<{ data: PortalView }>(path, { method: 'POST', body: JSON.stringify({ key }) });
+    // Só o frontend a correr (sem API): o pedido devolve a página e não os dados.
+    return res?.data ?? local();
+  } catch (e) {
+    // Sem servidor, ou link desconhecido no servidor: pode ser um link da demo.
+    // (Com o Vite sem API, o proxy responde 500.)
+    if (e instanceof RequestError && (e.status === 0 || e.status === 404 || e.status >= 500)) {
+      try { return local(); } catch (d) { if (e.status !== 404) throw d; }
+    }
+    throw e;
+  }
+}

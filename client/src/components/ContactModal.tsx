@@ -48,8 +48,8 @@ export function ContactModal({ client, channel: initialChannel = 'whatsapp', rea
   const vars = useMemo(() => ({
     nome: client.name.split(' ')[0],
     estudio: studioName,
-    detalhe: reasons.find((r) => r.key === 'pagamento')?.detail,
-  }), [client.name, studioName, reasons]);
+    detalhe: reasons.find((r) => r.key === (templateKey === 'pack' ? 'pack' : 'pagamento'))?.detail,
+  }), [client.name, studioName, reasons, templateKey]);
   const [edited, setEdited] = useState<{ subject?: string; body?: string }>({});
   const subject = edited.subject ?? fillTemplate(template.subject, vars);
   const body = edited.body ?? fillTemplate(template.body, vars);

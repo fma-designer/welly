@@ -4,13 +4,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
-import { emailQueue, mailEnabled } from './mail';
-import { ApiError, passwordProblem, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { emailQueue, emailSender, mailEnabled } from './mail';
+import { ApiError, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const db = openDatabase();
 const queueEmails = emailQueue(db);
+const sendEmails = emailSender();
+/** Endereço público da app, para o link de marcações nos lembretes (ex.: https://app.estudio.pt). */
+const publicUrl = process.env.WELLY_PUBLIC_URL || undefined;
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
@@ -79,6 +82,8 @@ app.all('/api/rpc/:op', auth, (req: AuthedRequest, res) => {
     const ctx: Ctx = { user: req.user!, now: new Date(), studioId: resolveStudioId(req.user!, typeof requested === 'string' ? requested : null), hashPassword,
       revokeSessions: (staffId: string) => { db.sql.prepare('DELETE FROM auth_sessions WHERE staff_id = ?').run(staffId); },
       queueEmails,
+      sendEmails,
+      publicUrl,
     };
     res.json({ data: runOp(db, ctx, op, input) });
   } catch (e) {
@@ -89,6 +94,27 @@ app.all('/api/rpc/:op', auth, (req: AuthedRequest, res) => {
   }
 });
 
+/**
+ * Link de marcações dos clientes: público, sem sessão. O segredo no endereço identifica o cliente;
+ * só dá para ver as suas aulas e vagas, marcar uma aula com lugar e desmarcar.
+ */
+function portalRoute(fn: (token: string, input: { key: string }) => unknown) {
+  return (req: Request, res: Response) => {
+    res.setHeader('cache-control', 'no-store');
+    res.setHeader('referrer-policy', 'no-referrer');
+    try {
+      res.json({ data: fn(String(req.params.token), { key: String(req.body?.key ?? '') }) });
+    } catch (e) {
+      if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+      console.error(e);
+      res.status(500).json({ error: 'Algo correu mal do nosso lado. Tenta outra vez.' });
+    }
+  };
+}
+app.get('/api/portal/:token', portalRoute((token) => portal.view(db, token, new Date())));
+app.post('/api/portal/:token/book', portalRoute((token, input) => portal.book(db, token, new Date(), input)));
+app.post('/api/portal/:token/cancel', portalRoute((token, input) => portal.cancel(db, token, new Date(), input)));
+
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 
 // Em produção (npm start) o próprio Express serve o frontend compilado.
@@ -96,6 +122,21 @@ const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (process.env.NODE_ENV === 'production' && existsSync(dist)) {
   app.use(express.static(dist));
   app.get('*', (_req, res) => res.sendFile(resolve(dist, 'index.html')));
+}
+
+// Lembretes automáticos: de meia em meia hora, para cada estúdio com a opção ligada. Só com SMTP configurado.
+if (sendEmails) {
+  const tick = () => {
+    for (const st of db.all('studios')) {
+      if (!st.remindClasses && !st.remindPayments) continue;
+      try {
+        const system = { id: 'sistema', name: 'Welly', email: '', role: 'admin', title: 'Automação', color: '#000000', memberships: [{ studioId: st.id, role: 'admin', title: 'Automação' }] } as PublicStaff;
+        runOp(db, { user: system, now: new Date(), studioId: st.id, sendEmails, publicUrl }, 'reminders.run', {});
+      } catch (e) { console.error(`[welly] Lembretes do estúdio ${st.id}:`, e); }
+    }
+  };
+  setTimeout(tick, 10_000);
+  setInterval(tick, 30 * 60_000);
 }
 
 app.listen(PORT, () => console.log(`[welly] API a correr em http://localhost:${PORT}${mailEnabled ? ' · envio de emails ativo' : ''}`));

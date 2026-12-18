@@ -39,3 +39,22 @@ export function emailQueue(db: SqliteDb, t: Transporter | null = transport) {
     })();
   };
 }
+
+/** Envio de emails avulsos (lembretes automáticos), em série. Sem SMTP devolve undefined. */
+export function emailSender(t: Transporter | null = transport) {
+  if (!t) return undefined;
+  return (messages: OutgoingEmail[]) => {
+    void (async () => {
+      let failed = 0;
+      for (const m of messages) {
+        try {
+          await t.sendMail({ from: { name: m.fromName ?? 'Welly', address: FROM }, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text });
+        } catch (e) {
+          failed++;
+          console.error(`[welly] Lembrete para ${m.to} falhou: ${(e as Error).message.slice(0, 200)}`);
+        }
+      }
+      console.log(`[welly] Lembretes: ${messages.length - failed} enviados, ${failed} falhados.`);
+    })();
+  };
+}

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, CircleDollarSign, Hourglass,
-  ListTodo, Pencil, Sparkles, Activity as ActivityIcon, Clock3, Bell, Wallet, UserPlus, Armchair, Users,
+  ListTodo, Pencil, Ticket, Sparkles, Activity as ActivityIcon, Clock3, Bell, Wallet, UserPlus, Armchair, Users,
 } from 'lucide-react';
 import type { OpOutput } from '@shared/services';
 import { useApp } from '@/lib/app';
@@ -11,7 +11,7 @@ import { useLookups } from '@/lib/lookups';
 import { LavandaBanner } from '@/components/Lavanda';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { ArrowBadge, Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
-import { GoalBar, RateBars, RingsChart, TrendChart, type Ring } from '@/components/charts';
+import { GoalBar, RateBars, TrendChart, type Ring } from '@/components/charts';
 import { Occupancy } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
 
@@ -25,6 +25,24 @@ const shiftMonth = (m: string, d: number) => {
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 const monthShort = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'short' }).replace('.', '');
+
+/** Linha por baixo da barra de uma meta: qual é a meta e quanto falta (ou que já foi cumprida). */
+function goalNote(value: number, target: number, targetLabel: string, missing: (n: number) => string) {
+  if (!(target > 0)) return 'sem meta definida';
+  return value >= target ? `meta de ${targetLabel} cumprida` : `meta ${targetLabel} · ${missing(target - value)}`;
+}
+
+/** Anel pequeno de um sinal de saúde do mês (enche até 100 %). */
+function MiniRing({ rate, color }: { rate: number | null; color: string }) {
+  const r = 15, c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 40 40" className="size-10 shrink-0 -rotate-90" aria-hidden>
+      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" className="stroke-raised" />
+      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" strokeLinecap="round" stroke={`rgb(var(${color}))`}
+        strokeDasharray={`${c * Math.max(0, Math.min(1, rate ?? 0))} ${c}`} />
+    </svg>
+  );
+}
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -40,7 +58,7 @@ const TILE = {
 } as const;
 
 /** Bloco pastel de uma meta: ícone num círculo branco, número grande, nome e a barra de progresso. */
-function GoalCell({ title, value, children, tone, icon }: { title: string; value: ReactNode; children: ReactNode; tone: keyof typeof TILE; icon: ReactNode }) {
+function GoalCell({ title, value, children, tone, icon, note }: { title: string; value: ReactNode; children: ReactNode; tone: keyof typeof TILE; icon: ReactNode; note?: ReactNode }) {
   return (
     <div className={cx('goal-tile flex min-w-0 flex-col gap-3 rounded-3xl p-4 text-ink sm:gap-4 sm:p-6', TILE[tone].box)}>
       <span className={cx('goal-icon [&>svg]:size-6 sm:[&>svg]:size-7', TILE[tone].icon)} aria-hidden>{icon}</span>
@@ -48,7 +66,10 @@ function GoalCell({ title, value, children, tone, icon }: { title: string; value
         <p className="goal-num truncate text-[28px] font-semibold leading-none tracking-tight sm:text-[40px]">{value}</p>
         <h2 className="mt-1.5 text-sm font-medium opacity-75">{title}</h2>
       </div>
-      {children}
+      <div className="mt-auto space-y-2">
+        {children}
+        {note && <p className="goal-sub num truncate text-xs font-medium text-muted">{note}</p>}
+      </div>
     </div>
   );
 }
@@ -120,6 +141,7 @@ export function Dashboard() {
   // Cada alerta termina com a ação que o resolve.
   const attention = [
     ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle className={cx('size-4', c.streak >= 3 ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name} tem ${c.streak} faltas seguidas`, tone: c.streak >= 3 ? 'danger' as const : 'warn' as const, tag: 'Contactar' })),
+    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket className={cx('size-4', c.left === 0 ? 'text-danger' : 'text-warn')} aria-hidden />, text: c.left === 0 ? `O pack de ${c.name} acabou${c.over ? ` · mais ${plural(c.over, 'aula', 'aulas')} sem pack` : ''}` : `${c.name}: ${c.left === 1 ? 'resta 1 aula' : `restam ${c.left} aulas`} no pack`, tone: 'warn' as const, tag: 'Renovar' })),
     ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign className="size-4 text-warn" aria-hidden />, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tone: 'warn' as const, tag: 'Cobrar' }] : []),
     ...data.topWaitlist.filter((w) => w.demand >= 2).map((w) => ({
       key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass className="size-4 text-muted" aria-hidden />,
@@ -203,41 +225,25 @@ export function Dashboard() {
           </div>
           <p className="goal-sub mt-auto text-xs font-medium text-muted">{k.trialClients ? `+ ${plural(k.trialClients, 'em aula experimental', 'em aula experimental')}` : 'Ninguém em aula experimental'}</p>
         </Link>
-        <GoalCell tone="revenue" icon={<Wallet />} title="Faturação recebida" value={eur0(g.actual.revenue)}>
+        <GoalCell tone="revenue" icon={<Wallet />} title="Faturação recebida" value={eur0(g.actual.revenue)}
+          note={goalNote(g.actual.revenue, g.targets.revenue, eur0(g.targets.revenue), (n) => `faltam ${eur0(n)}`)}>
           <GoalBar value={g.actual.revenue} target={g.targets.revenue} label={`Faturação: ${eur0(g.actual.revenue)} de ${eur0(g.targets.revenue)} (${pct0(g.targets.revenue ? g.actual.revenue / g.targets.revenue : 0)} da meta)`} onTile fill={cx('goal-bar', TILE.revenue.bar)} />
         </GoalCell>
-        <GoalCell tone="clients" icon={<UserPlus />} title="Novos clientes" value={g.actual.newClients}>
+        <GoalCell tone="clients" icon={<UserPlus />} title="Novos clientes" value={g.actual.newClients}
+          note={goalNote(g.actual.newClients, g.targets.newClients, String(g.targets.newClients), (n) => `faltam ${n}`)}>
           <GoalBar value={g.actual.newClients} target={g.targets.newClients} label={`Novos clientes: ${g.actual.newClients} de ${g.targets.newClients}`} onTile fill={cx('goal-bar', TILE.clients.bar)} />
         </GoalCell>
-        <GoalCell tone="occupancy" icon={<Armchair />} title="Ocupação das turmas" value={pct0(g.actual.occupancy)}>
+        <GoalCell tone="occupancy" icon={<Armchair />} title="Ocupação das turmas" value={pct0(g.actual.occupancy)}
+          note={goalNote(g.actual.occupancy, g.targets.occupancy, pct0(g.targets.occupancy), (n) => `faltam ${Math.round(n * 100)} pontos`)}>
           <GoalBar value={g.actual.occupancy} target={g.targets.occupancy} label={`Ocupação: ${pct0(g.actual.occupancy)}, meta ${pct0(g.targets.occupancy)}`} onTile fill={cx('goal-bar', TILE.occupancy.bar)} />
         </GoalCell>
       </section>
 
-      {/* Uma só grelha de duas colunas iguais: os cartões de cada linha partilham a altura,
-          por isso os topos e as bases ficam alinhados. No telemóvel a ordem segue a prioridade:
-          anéis, faturação, hoje, alertas, ocupação, tarefas, atividade. */}
+      {/* Uma só grelha de duas colunas iguais: os cartões de cada linha partilham a altura, por isso os topos
+          e as bases ficam alinhados. A ordem segue a prioridade: hoje (com a saúde do mês), alertas,
+          faturação, ocupação, tarefas, atividade. */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel className="h-full max-xl:order-1" title="Anéis do mês" meta={g.isCurrent ? 'Saúde do estúdio até hoje' : 'Saúde do estúdio no mês'}>
-          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-            <RingsChart rings={rings} size={210} />
-            <ul className="w-full min-w-0 flex-1 space-y-2">
-              {rings.map((r) => (
-                <li key={r.key}>
-                  <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
-                    <span className="size-4 shrink-0 rounded-full border-[3.5px]" style={{ borderColor: `rgb(var(${r.color}))` }} aria-hidden />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{r.label}</p>
-                      <p className="num truncate text-xs text-muted">{r.detail}</p>
-                    </div>
-                    <span className="num text-lg font-semibold text-ink">{r.display}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Panel>
-        <Panel className="h-full max-xl:order-2" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
+        <Panel className="h-full order-3" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
           <div className="px-5 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -262,7 +268,7 @@ export function Dashboard() {
             </span>
           </div>
         </Panel>
-        <Panel className="h-full max-xl:order-4" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
+        <Panel className="h-full order-2" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
           {attention.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {attention.map((a) => (
@@ -277,8 +283,9 @@ export function Dashboard() {
             </ul>
           ) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
         </Panel>
-        <Panel className="h-full max-xl:order-3" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
+        <Panel className="h-full order-1" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
           action={<Link to="/agenda" className={linkCls}>Agenda <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
+          <div className="flex h-full flex-col">
           {data.todaySessions.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {data.todaySessions.map((s) => {
@@ -312,12 +319,31 @@ export function Dashboard() {
           ) : (
             <Empty icon={<CalendarCheck2 className="size-5" />} title="Dia livre">Não há aulas hoje. Aproveita para pôr as tarefas em dia.</Empty>
           )}
+          {/* Saúde do mês: os três sinais que as metas não mostram, cada um leva à página que os resolve. */}
+          <div className="mt-auto border-t border-line px-5 pb-4 pt-3">
+            <p className="mb-2 text-xs text-muted">{g.isCurrent ? 'Saúde do estúdio este mês, até hoje' : 'Saúde do estúdio no mês'}</p>
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-3">
+              {rings.map((r) => (
+                <li key={r.key}>
+                  <Link to={r.to} title={r.detail} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
+                    <MiniRing rate={r.rate} color={r.color} />
+                    <div className="min-w-0">
+                      <p className="num text-base font-semibold leading-tight text-ink">{r.display}</p>
+                      <p className="truncate text-xs text-muted">{r.label}</p>
+                    </div>
+                    <span className="sr-only">{r.detail}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          </div>
         </Panel>
-        <Panel className="h-full max-xl:order-5" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
+        <Panel className="h-full order-4" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
           action={<Link to="/vagas" className={linkCls}>Vagas <ArrowRight className="size-3.5" aria-hidden /></Link>}>
           {occRows.length ? <RateBars rows={occRows} /> : <p className="text-sm text-muted">Ainda não houve aulas neste mês.</p>}
         </Panel>
-        <Panel className="h-full max-xl:order-6" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
+        <Panel className="h-full order-5" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
           {data.myTasks.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {data.myTasks.map((t) => (
@@ -333,7 +359,7 @@ export function Dashboard() {
             </ul>
           ) : <Empty icon={<ListTodo className="size-5" />} title="Nada pendente">Não tens tarefas atribuídas.</Empty>}
         </Panel>
-        <Panel className="h-full max-xl:order-7 xl:col-span-2" title="Atividade recente" pad={false}>
+        <Panel className="h-full order-6" title="Atividade recente" pad={false}>
           <ul className="divide-y divide-line border-t border-line">
             {data.activity.slice(0, 6).map((a) => (
               <li key={a.id} className="flex gap-3 px-5 py-3">

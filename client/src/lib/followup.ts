@@ -24,6 +24,7 @@ export const REASON_LABEL: Record<FollowUpReason | 'outro', string> = {
   experimental: 'Aula experimental',
   ausente: 'Deixou de vir',
   aniversario: 'Aniversário',
+  pack: 'Pack a acabar',
   outro: 'Outro assunto',
 };
 
@@ -51,6 +52,10 @@ export const TEMPLATES: Template[] = [
   {
     key: 'pagamento', label: 'Lembrete de pagamento', subject: 'Lembrete de pagamento',
     body: 'Olá {nome}, um lembrete simpático: tens um pagamento em aberto no {estudio} ({detalhe}). Podes pagar por MB WAY, Multibanco ou ao balcão. Obrigado!',
+  },
+  {
+    key: 'pack', label: 'Renovar pack', subject: 'O teu pack está a acabar',
+    body: 'Olá {nome}! O teu pack de aulas no {estudio} está a acabar ({detalhe}). Queres que prepare já o próximo, para não perderes o lugar na turma?',
   },
   {
     key: 'aniversario', label: 'Parabéns', subject: 'Parabéns!',
