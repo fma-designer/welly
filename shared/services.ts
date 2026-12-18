@@ -691,6 +691,11 @@ export interface Payroll {
   cancelled: number;
   amountDue: number;
   amountProjected: number;
+  /** Minutos das aulas já dadas. */
+  minutesDone: number;
+  /** Aulas que deu (ou vai dar) no lugar de outro professor, e aulas suas entregues a outro. */
+  covered: number;
+  handedOver: number;
 }
 
 function isPast(ctx: Ctx, s: Session) {
@@ -706,6 +711,9 @@ export function payrollFor(ctx: Ctx, teacher: Teacher, monthSessions: Session[],
   const fixed = teacher.payType === 'fixed';
   return {
     month,
+    minutesDone: active.filter((s) => isPast(ctx, s)).reduce((n, s) => n + s.durationMin, 0),
+    covered: active.filter((s) => s.originalTeacherId !== teacher.id).length,
+    handedOver: monthSessions.filter((s) => !s.cancelled && s.originalTeacherId === teacher.id && s.teacherId !== teacher.id).length,
     sessionsDone: done,
     sessionsPlanned: active.length,
     cancelled: mine.length - active.length,
@@ -730,6 +738,43 @@ const teachers = {
         if (ctx.user.role === 'admin') return { ...t, payroll, payHidden: false };
         return { ...t, fixedMonthly: 0, perSessionRate: 0, payroll: { ...payroll, amountDue: 0, amountProjected: 0 }, payHidden: true };
       });
+  },
+  /**
+   * O mês de um professor, aula a aula: dadas, previstas, canceladas e substituições (as que cobriu e as que entregou).
+   * Os valores só aparecem a administradores.
+   */
+  month(db: Db, ctx: Ctx, input: { id: string; month?: string }) {
+    const teacher = must(db.get('teachers', input.id), 'Professor');
+    const month = input.month ?? today(ctx).slice(0, 7);
+    const { from, to } = monthBounds(month);
+    const sessions = decorate(db, projectSessions(db, from, to));
+    const payroll = payrollFor(ctx, teacher, sessions, month);
+    const admin = ctx.user.role === 'admin';
+    const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+    const names = new Map(db.all('teachers').map((x) => [x.id, x.name]));
+    const rate = teacher.payType === 'per_session' ? teacher.perSessionRate : 0;
+    const rows = sessions
+      .filter((x) => x.teacherId === teacher.id || x.originalTeacherId === teacher.id)
+      .map((x) => {
+        const handed = x.teacherId !== teacher.id;
+        const status: 'dada' | 'prevista' | 'cancelada' | 'entregue' = handed ? 'entregue' : x.cancelled ? 'cancelada' : isPast(ctx, x) ? 'dada' : 'prevista';
+        return {
+          key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, durationMin: x.durationMin,
+          modality: mods.get(x.modalityId) ?? 'Aula', room: x.room, status,
+          /** Com quem trocou: quem cobriu a aula (se a entregou) ou de quem era (se a cobriu). */
+          swapWith: handed ? names.get(x.teacherId) ?? '—' : x.originalTeacherId !== teacher.id ? names.get(x.originalTeacherId) ?? '—' : null,
+          present: x.present, booked: x.booked,
+          amount: admin && status === 'dada' ? rate : 0,
+        };
+      })
+      .filter((r) => !(r.status === 'entregue' && sessions.find((x) => x.key === r.key)?.cancelled));
+    return {
+      teacher: { id: teacher.id, name: teacher.name, color: teacher.color, payType: teacher.payType, fixedMonthly: admin ? teacher.fixedMonthly : 0, perSessionRate: admin ? rate : 0 },
+      month,
+      rows,
+      payroll: admin ? payroll : { ...payroll, amountDue: 0, amountProjected: 0 },
+      payHidden: !admin,
+    };
   },
   create(db: Db, ctx: Ctx, input: TeacherInput) {
     requireAdmin(ctx, 'a gestão de professores');
@@ -2771,6 +2816,7 @@ export const services = {
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,
+  'teachers.month': teachers.month,
   'teachers.create': teachers.create,
   'teachers.update': teachers.update,
   'teachers.calendarLink': teachers.calendarLink,
@@ -2838,7 +2884,7 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
-  'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
+  'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
   'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
