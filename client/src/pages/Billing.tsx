@@ -7,7 +7,7 @@ import { addDays, todayISO } from '@shared/dates';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { dateFull, eur, monthLabel, time } from '@/lib/format';
-import { Badge, Button, Empty, ErrorBox, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from '@/components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { MonthPicker } from './Teachers';
 import { Logo } from '@/components/Layout';
@@ -196,17 +196,16 @@ export function Billing() {
         invoices.error ? <ErrorBox message={invoices.error} onRetry={invoices.reload} /> : invoices.loading && !invoices.data ? <Spinner /> : (
           <div className="panel overflow-x-auto">
             {invoices.data?.length ? (
-              <table className="w-full min-w-[820px] text-sm">
+              <table className="w-full min-w-[720px] text-sm">
                 <thead><tr className="border-b border-line/70 text-left text-xs text-muted">
-                  <th className="px-4 py-3 font-medium">Número</th><th className="px-4 py-3 font-medium">Cliente</th><th className="px-4 py-3 font-medium">Emissão</th>
+                  <th className="px-4 py-3 font-medium">Número</th><th className="px-4 py-3 font-medium">Cliente</th>
                   <th className="px-4 py-3 font-medium">Vencimento</th><th className="px-4 py-3 text-right font-medium">Total</th><th className="px-4 py-3 font-medium">Estado</th><th className="px-4 py-3"><span className="sr-only">Ações</span></th>
                 </tr></thead>
                 <tbody className="divide-y divide-line/50">
                   {invoices.data.map((i) => (
                     <tr key={i.id} className={i.status === 'anulado' ? 'opacity-60' : ''}>
-                      <td className="num whitespace-nowrap px-4 py-3 font-medium">{i.number}</td>
+                      <td className="num whitespace-nowrap px-4 py-3"><p className="font-medium">{i.number}</p><p className="text-xs text-muted">emitida a {dateFull(i.issueDate)}</p></td>
                       <td className="px-4 py-3"><p>{i.clientName}</p><p className="max-w-[260px] truncate text-xs text-muted">{i.items.map((x) => x.description).join(', ')}</p></td>
-                      <td className="num whitespace-nowrap px-4 py-3 text-muted">{dateFull(i.issueDate)}</td>
                       <td className={`num whitespace-nowrap px-4 py-3 ${i.overdue ? 'text-danger' : 'text-muted'}`}>{dateFull(i.dueDate)}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right font-medium">{eur(i.total)}{(i.discount ?? 0) > 0 && <span className="block text-xs font-normal text-muted" title={i.discountNote}>com desconto de {eur(i.discount ?? 0)}</span>}</td>
                       <td className="px-4 py-3">{i.status === 'pago' ? <Badge tone="ok">Paga · {i.method}</Badge> : i.status === 'anulado' ? <Badge>Anulada</Badge> : i.overdue ? <Badge tone="danger">Em atraso</Badge> : <Badge tone="warn">Pendente</Badge>}</td>
@@ -214,12 +213,12 @@ export function Billing() {
                         <div className="flex justify-end gap-1.5">
                           {i.status === 'pendente' && <Button size="sm" variant="primary" icon={<Banknote className="size-3.5" />} onClick={() => setPaying(i)}>Pagamento</Button>}
                           {i.receiptId && <Button size="sm" icon={<FileText className="size-3.5" />} onClick={() => setReceiptId(i.receiptId)}>Recibo</Button>}
-                          {i.status === 'pendente' && isAdmin && <Button size="sm" variant="ghost" icon={<Ban className="size-3.5" />} onClick={async () => {
+                          {i.status === 'pendente' && isAdmin && <IconButton label={`Anular ${i.number}`} className="size-8" onClick={async () => {
                             const r = await ask({ title: `Anular ${i.number}?`, confirmLabel: 'Anular fatura', danger: true, input: { label: 'Motivo da anulação', placeholder: 'Ex.: plano pausado' } });
                             if (!r.ok) return;
                             const reason = r.value;
                             try { await run('billing.cancel', { id: i.id, reason }); toast(`${i.number} anulada.`); } catch (e) { toast((e as Error).message, 'error'); }
-                          }}>Anular</Button>}
+                          }}><Ban className="size-3.5" /></IconButton>}
                         </div>
                       </td>
                     </tr>
