@@ -200,6 +200,16 @@ do produto está em `PRODUCT.md`.
   `shared/services.ts`, usada no servidor e na interface). No Modo Demo não há palavras-passe.
 - **Chat de equipa:** canais Geral, Receção e Professores (atualiza a cada 4 s com a API ativa).
 
+## Planos de subscrição
+
+Cada estúdio tem um plano (`subscription`): **Essencial** (29 €), **Estúdio** (59 €) ou **Multi-espaço** (99 €). O que fica em cada plano decide-se só em `shared/plans.ts`:
+
+- **Essencial**: agenda, presenças, clientes, professores, modalidades, uma visão geral simples e equipa até 3 pessoas.
+- **Estúdio**: tudo do Essencial mais vagas e lista de espera, acompanhamento, faturação, despesas, campanhas, tarefas, chat, link de marcações, calendário no telemóvel, lembretes e parabéns, metas e anéis, equipa sem limite.
+- **Multi-espaço**: tudo, mais vários estúdios, «Todos os estúdios», relatório mensal e pagamentos Multibanco confirmados pela ifthenpay.
+
+O servidor recusa (402) as operações fora do plano, desliga os envios automáticos, o link de marcações e o calendário. Na app, as páginas fora do plano ficam no menu com um cadeado e abrem o ecrã de mudar de plano. O administrador muda de plano na ficha do estúdio (`studio.setPlan`). Estúdios sem plano gravado ficam com o Multi-espaço, para nada deixar de funcionar.
+
 ## Arquitetura
 
 ```

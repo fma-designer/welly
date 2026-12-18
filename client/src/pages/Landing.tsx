@@ -28,11 +28,11 @@ export const PLANS: Array<{ name: string; price: number; pitch: string; features
   },
   {
     name: 'Estúdio', price: 59, pitch: 'Para quem quer ver o mês e crescer com metas.', featured: true,
-    features: ['Tudo do Essencial', 'Equipa sem limite', 'Metas do mês e anéis de saúde do negócio', 'Faturação, descontos e recibos internos', 'Vagas, lista de espera e saídas marcadas', 'Campanhas de email', 'Despesas e lucro real'],
+    features: ['Tudo do Essencial', 'Equipa sem limite', 'Metas do mês e anéis de saúde do negócio', 'Faturação com MB WAY e Multibanco', 'Vagas, lista de espera e acompanhamento', 'Link de marcações e lembretes automáticos', 'Campanhas, tarefas e chat da equipa', 'Despesas e lucro real'],
   },
   {
     name: 'Multi-espaço', price: 99, pitch: 'Para quem gere mais do que um espaço.',
-    features: ['Tudo do Estúdio', 'Vários espaços na mesma conta', 'Papéis por espaço (admin ou equipa)', 'Ficha da empresa e dados SEPA', 'Apoio prioritário'],
+    features: ['Tudo do Estúdio', 'Vários espaços na mesma conta', 'Todos os estúdios lado a lado', 'Relatório mensal por email', 'Pagamentos Multibanco confirmados sozinhos', 'Apoio prioritário'],
   },
 ];
 

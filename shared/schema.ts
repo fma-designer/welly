@@ -9,7 +9,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     website: 'text', address: 'text', postalCode: 'text', city: 'text', country: 'text', vatRegime: 'text',
     defaultVatRate: 'real', vatExemptionCode: 'text', accountHolder: 'text', iban: 'text', bic: 'text', bankName: 'text',
     sepaCreditorId: 'text', accountingProvider: 'text', accountingCompanyId: 'text', accountingDocumentSeries: 'text',
-    paymentProvider: 'text', mbEntity: 'text', mbSubEntity: 'text', mbwayPhone: 'text', packValidityDays: 'int', planPrices: 'json', remindClasses: 'bool', remindPayments: 'bool', remindBirthdays: 'bool', birthdayGift: 'text', monthlyReport: 'bool', lastReportMonth: 'text', updatedAt: 'text', updatedBy: 'text',
+    paymentProvider: 'text', mbEntity: 'text', mbSubEntity: 'text', mbwayPhone: 'text', packValidityDays: 'int', planPrices: 'json', remindClasses: 'bool', remindPayments: 'bool', remindBirthdays: 'bool', birthdayGift: 'text', monthlyReport: 'bool', subscription: 'text', lastReportMonth: 'text', updatedAt: 'text', updatedBy: 'text',
   },
   staff: { id: 'text', name: 'text', email: 'text', role: 'text', title: 'text', color: 'text', memberships: 'json', mustChangePassword: 'bool', passwordHash: 'text' },
   clients: {

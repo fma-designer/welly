@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { PublicStaff } from '@shared/types';
-import { auth, loadEngine, RequestError, session, type Mode } from './api';
+import { auth, call, loadEngine, RequestError, session, type Mode } from './api';
+import { DEFAULT_PLAN, hasFeature, type Feature, type PlanId } from '@shared/plans';
 
 /** Última conta com sessão no servidor, para a app instalada abrir sem rede. */
 const LAST_USER_KEY = 'welly-last-user';
 import { asMember, resolveStudioId } from '@shared/access';
 import { DEMO_KEY } from './demoKey';
-import { invalidate } from './hooks';
+import { invalidate, useDataVersion } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
@@ -32,6 +33,9 @@ interface AppState {
   changePassword: (current: string, next: string) => Promise<void>;
   version: Version;
   setVersion: (v: Version) => void;
+  /** Plano de subscrição do estúdio ativo e se inclui uma funcionalidade. */
+  plan: PlanId;
+  can: (f: Feature) => boolean;
 }
 
 /** Usa o estúdio lembrado neste browser se a pessoa lhe tiver acesso; senão o primeiro dela. */
@@ -198,6 +202,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
+  // Plano do estúdio ativo: volta a ler quando muda o estúdio ou os dados (por exemplo, depois de mudar de plano).
+  const [plan, setPlan] = useState<PlanId>(DEFAULT_PLAN);
+  const dataVersion = useDataVersion();
+  useEffect(() => {
+    if (!user || !studioId) return;
+    let live = true;
+    call('studio.list').then((list) => {
+      const p = list.find((x) => x.id === studioId)?.plan;
+      if (live && p) setPlan(p);
+    }).catch(() => { /* sem rede: fica com o último */ });
+    return () => { live = false; };
+  }, [user, studioId, dataVersion]);
+  const can = useCallback((f: Feature) => hasFeature(plan, f), [plan]);
+
   // A pessoa tal como age no estúdio ativo: papel e função dependem do estúdio.
   let active: PublicStaff | null = user;
   if (user && studioId) { try { active = asMember(user, studioId); } catch { active = user; } }
@@ -206,7 +224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ready, user: active, mode, isAdmin: active?.role === 'admin', theme,
     setTheme, version, setVersion,
     signInServer, signInDemo, switchDemoUser: signInDemo, resetDemo, signOut,
-    studioId, switchStudio, replaceUser, changePassword,
+    studioId, switchStudio, replaceUser, changePassword, plan, can,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

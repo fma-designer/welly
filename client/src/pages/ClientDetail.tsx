@@ -42,7 +42,7 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
 
 export function ClientDetail() {
   const { id = '' } = useParams();
-  const { isAdmin } = useApp();
+  const { isAdmin, can } = useApp();
   const nav = useNavigate();
   const toast = useToast();
   const { data, error, loading, reload } = useOp('clients.get', { id });
@@ -90,7 +90,7 @@ export function ClientDetail() {
         </div>
         {!anonymized && (
           <div className="flex flex-wrap gap-2">
-            <div className="flex items-center gap-1.5" role="group" aria-label="Contactar">
+            {can('acompanhamento') && <div className="flex items-center gap-1.5" role="group" aria-label="Contactar">
               {(['whatsapp', 'sms', 'email'] as const).map((ch) => {
                 const Icon = CHANNEL_ICON[ch];
                 const ok = ch === 'email' ? !!c.email : !!c.phone;
@@ -101,8 +101,8 @@ export function ClientDetail() {
                   </button>
                 );
               })}
-            </div>
-            {c.status !== 'inativo' && <Button icon={<CalendarClock className="size-4" />} onClick={() => setLinkOpen(true)}>Link de marcações</Button>}
+            </div>}
+            {c.status !== 'inativo' && can('portal') && <Button icon={<CalendarClock className="size-4" />} onClick={() => setLinkOpen(true)}>Link de marcações</Button>}
             <Button icon={<Download className="size-4" />} onClick={exportData}>Exportar dados</Button>
             {isAdmin && <Button variant="danger" icon={<UserX className="size-4" />} onClick={() => setConfirmAnon(true)}>Anonimizar</Button>}
             <Button variant="primary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar ficha</Button>
@@ -179,7 +179,7 @@ export function ClientDetail() {
             )}
           </Section>
 
-          <Section title="Acompanhamento" action={!anonymized && <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setContacting('telefone')}>Registar contacto</Button>}>
+          {can('acompanhamento') && <Section title="Acompanhamento" action={!anonymized && <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setContacting('telefone')}>Registar contacto</Button>}>
             {(() => {
               const next = data.contacts[0]?.nextDate;
               return next ? <p className="mb-3 rounded-xl bg-raised/70 px-3 py-2 text-sm">Próximo acompanhamento: <span className="font-medium">{dateFull(next)}</span></p> : null;
@@ -202,9 +202,9 @@ export function ClientDetail() {
                 })}
               </ul>
             ) : <p className="text-sm text-muted">Ainda sem contactos registados. Usa os botões de WhatsApp, SMS ou email no topo da ficha.</p>}
-          </Section>
+          </Section>}
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className={can('faturacao') ? 'grid grid-cols-1 gap-6 md:grid-cols-2' : 'grid grid-cols-1 gap-6'}>
             <Section title="Presenças recentes" action={<span className="num text-xs text-muted">{c.visits} visitas</span>}>
               {data.history.length ? (
                 <ul className="max-h-[320px] divide-y divide-line/50 overflow-y-auto pr-1">
@@ -219,7 +219,7 @@ export function ClientDetail() {
               ) : <p className="text-sm text-muted">Ainda sem presenças registadas.</p>}
             </Section>
 
-            <Section title="Faturação">
+            {can('faturacao') && <Section title="Faturação">
               {data.invoices.length ? (
                 <ul className="divide-y divide-line/50">
                   {data.invoices.slice(0, 8).map((i) => (
@@ -231,10 +231,10 @@ export function ClientDetail() {
                   ))}
                 </ul>
               ) : <p className="text-sm text-muted">Sem faturas emitidas.</p>}
-            </Section>
+            </Section>}
           </div>
 
-          {data.tasks.length > 0 && (
+          {data.tasks.length > 0 && can('tarefas') && (
             <Section title="Tarefas abertas">
               <ul className="space-y-2 text-sm">
                 {data.tasks.map((t) => <li key={t.id} className="flex items-center gap-2"><Badge tone={t.priority === 'alta' ? 'danger' : 'neutral'}>{t.priority}</Badge>{t.title}</li>)}

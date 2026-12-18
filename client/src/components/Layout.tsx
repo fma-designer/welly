@@ -12,6 +12,8 @@ import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui
 import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { PasswordForm } from './PasswordForm';
+import { LockedPage, LockMark } from './Plans';
+import { ROUTE_FEATURE } from '@shared/plans';
 
 export const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
   {
@@ -191,7 +193,7 @@ function NewStudioModal({ onClose }: { onClose: () => void }) {
 }
 
 export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => void; compact?: boolean }) {
-  const { studioId, switchStudio, isAdmin } = useApp();
+  const { studioId, switchStudio, isAdmin, can } = useApp();
   const studios = useOp('studio.list');
   const toast = useToast();
   const nav = useNavigate();
@@ -253,8 +255,8 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
             <Building2 className="size-4 text-muted" aria-hidden />Ficha deste estúdio
           </button>
           {isAdmin && (
-            <button role="menuitem" onClick={() => { setOpen(false); setCreating(true); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-accent hover:bg-raised">
-              <Plus className="size-4" aria-hidden />Novo estúdio
+            <button role="menuitem" onClick={() => { setOpen(false); if (can('multiEstudio')) setCreating(true); else { nav('/estudios'); onNavigate?.(); } }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-accent hover:bg-raised">
+              <Plus className="size-4" aria-hidden />Novo estúdio{!can('multiEstudio') && <LockMark />}
             </button>
           )}
         </div>
@@ -264,8 +266,15 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
   );
 }
 
+/** Se a página está fora do plano do estúdio (para o cadeado no menu). */
+function useLocked() {
+  const { can } = useApp();
+  return (to: string) => { const f = ROUTE_FEATURE[to]; return !!f && !can(f); };
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { isAdmin } = useApp();
+  const locked = useLocked();
   return (
     <nav aria-label="Navegação principal" className="flex h-full flex-col gap-5 px-3 py-5">
       <div className="space-y-4">
@@ -292,6 +301,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   >
                     {item.icon}
                     {item.label}
+                    {locked(item.to) && <LockMark />}
                   </NavLink>
                 </li>
               ))}
@@ -404,6 +414,7 @@ export function ThemeToggle() {
  */
 function MobileMenu({ onClose }: { onClose: () => void }) {
   const { isAdmin } = useApp();
+  const locked = useLocked();
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -440,6 +451,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
                       )}>
                       {item.icon}
                       {item.label}
+                      {locked(item.to) && <LockMark className="size-4" />}
                     </NavLink>
                   </li>
                 ))}
@@ -454,9 +466,12 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 }
 
 export function Layout() {
-  const { mode, user } = useApp();
+  const { mode, user, can } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const loc = useLocation();
+  // Página fora do plano: em vez dela aparece o ecrã de mudar de plano.
+  const routeFeature = ROUTE_FEATURE[loc.pathname.replace(/\/$/, '') || '/'];
+  const lockedFeature = routeFeature && !can(routeFeature) ? routeFeature : null;
   useEffect(() => setMobileOpen(false), [loc.pathname]);
 
   return (
@@ -487,7 +502,7 @@ export function Layout() {
           <ThemeToggle />
         </header>
         <main className="mx-auto w-full max-w-none px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">
-          <Outlet />
+          {lockedFeature ? <LockedPage feature={lockedFeature} /> : <Outlet />}
         </main>
         <BottomNav />
       </div>

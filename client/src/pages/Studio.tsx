@@ -1,5 +1,6 @@
 import { RemindersPanel } from '@/components/RemindersPanel';
 import { ReportPanel } from '@/components/ReportPanel';
+import { PlanPanel } from '@/components/Plans';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Building2, CalendarRange, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone, Ticket } from 'lucide-react';
 import { MONTHLY_PLANS } from '@/components/ClientForm';
@@ -32,8 +33,8 @@ const PAYMENTS: Array<[PaymentProvider, string]> = [['nenhum', 'Nenhum por agora
 
 /** Os lembretes guardam-se no painel próprio: ficam fora do rascunho para não o darem como alterado. */
 const toDraft = (s: StudioT): Draft => {
-  const { id: _i, updatedAt: _u, updatedBy: _b, remindClasses: _c, remindPayments: _p, remindBirthdays: _a, birthdayGift: _g, monthlyReport: _r, lastReportMonth: _l, ...rest } = s;
-  void _i; void _u; void _b; void _c; void _p; void _a; void _g; void _r; void _l;
+  const { id: _i, updatedAt: _u, updatedBy: _b, remindClasses: _c, remindPayments: _p, remindBirthdays: _a, birthdayGift: _g, monthlyReport: _r, lastReportMonth: _l, subscription: _s, ...rest } = s;
+  void _i; void _u; void _b; void _c; void _p; void _a; void _g; void _r; void _l; void _s;
   return rest;
 };
 
@@ -107,7 +108,7 @@ function Readiness({ icon, title, items, provider, onJump }: { icon: ReactNode; 
 }
 
 export function Studio() {
-  const { isAdmin } = useApp();
+  const { isAdmin, can } = useApp();
   const toast = useToast();
   const { data, error, loading, reload } = useOp('studio.get');
   const { run, pending } = useMutation();
@@ -307,8 +308,9 @@ export function Studio() {
             <Badge>{payLabel ? `${payLabel}: por ligar` : 'SEPA: sem prestador'}</Badge>
           </div>
         </Section>
-        <RemindersPanel />
-        {isAdmin && <ReportPanel />}
+        <PlanPanel />
+        {can('lembretes') && <RemindersPanel />}
+        {isAdmin && can('relatorio') && <ReportPanel />}
       </div>
 
       {isAdmin && (dirty || serverError) && (

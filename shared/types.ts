@@ -76,6 +76,8 @@ export interface Studio {
   birthdayGift?: string;
   /** Relatório mensal por email aos administradores, e o último mês enviado (para não repetir). */
   monthlyReport?: boolean;
+  /** Plano de subscrição (essencial, estudio ou multi). Vazio = multi (estúdios anteriores aos planos). */
+  subscription?: string | null;
   lastReportMonth?: string | null;
   updatedAt: string | null;
   updatedBy: string | null;

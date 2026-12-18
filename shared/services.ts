@@ -14,6 +14,7 @@ import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './mul
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
 import { ApiError, asMember, resolveStudioId } from './access';
+import { ESSENTIAL_TEAM_MAX, PLANS as SUB_PLANS, featureOfOp, hasFeature, isPlan, lockedMessage, planOf, type Feature, type PlanId } from './plans';
 export { ApiError, asMember, resolveStudioId };
 
 export const uid = (prefix: string) =>
@@ -107,6 +108,10 @@ const team = {
     const role: Role = input.role === 'admin' ? 'admin' : 'member';
     const title = (input.title ?? '').trim().slice(0, 60) || (role === 'admin' ? 'Administração' : 'Equipa');
     const membership: Membership = { studioId: ctx.studioId, role, title };
+    const st = currentStudio(db, ctx);
+    if (!hasFeature(st.subscription, 'equipaIlimitada') && db.all('staff').filter((x) => membershipIn(x, ctx.studioId)).length >= ESSENTIAL_TEAM_MAX) {
+      throw new ApiError(402, `O plano Essencial tem até ${ESSENTIAL_TEAM_MAX} pessoas na equipa. Para juntar mais, muda para o plano Estúdio.`);
+    }
     const existing = db.all('staff').find((s) => s.email.toLowerCase() === email);
     if (existing) {
       if (membershipIn(existing, ctx.studioId)) throw new ApiError(409, `${existing.name.split(' ')[0]} já faz parte desta equipa.`);
@@ -286,7 +291,7 @@ const studio = {
     return db.all('studios')
       .flatMap((s) => {
         const m = ctx.user.memberships.find((x) => x.studioId === s.id);
-        return m ? [{ id: s.id, name: s.name, city: s.city, role: m.role }] : [];
+        return m ? [{ id: s.id, name: s.name, city: s.city, role: m.role, plan: planOf(s.subscription) }] : [];
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   },
@@ -302,16 +307,30 @@ const studio = {
       email: '', phone: '', website: '', address: '', postalCode: '', city: (input.city ?? '').trim(), country: 'PT',
       vatRegime: 'normal', defaultVatRate: 23, vatExemptionCode: '', accountHolder: '', iban: '', bic: '', bankName: '',
       sepaCreditorId: '', accountingProvider: 'nenhum', accountingCompanyId: '', accountingDocumentSeries: '', paymentProvider: 'nenhum',
+      // O estúdio novo fica no mesmo plano de quem o cria (só o Multi-espaço chega aqui).
+      subscription: planOf(currentStudio(db, ctx).subscription),
       updatedAt: iso(ctx), updatedBy: ctx.user.name,
     };
     db.insert('studios', s);
     const me = must(db.get('staff', ctx.user.id), 'Utilizador');
     const updated = db.update('staff', me.id, { memberships: [...(me.memberships ?? []), { studioId: s.id, role: 'admin', title: 'Administração' }] });
-    return { studio: { id: s.id, name: s.name, city: s.city, role: 'admin' as Role }, user: publicStaff(updated) };
+    return { studio: { id: s.id, name: s.name, city: s.city, role: 'admin' as Role, plan: planOf(s.subscription) }, user: publicStaff(updated) };
   },
   get(db: Db, ctx: Ctx) {
     const s = currentStudio(db, ctx);
-    return { studio: s, readiness: studioReadiness(s) };
+    return { studio: s, readiness: studioReadiness(s), plan: planOf(s.subscription) };
+  },
+  /**
+   * Muda o plano de subscrição do estúdio. Sem cobrança ligada ainda: o administrador escolhe e fica.
+   */
+  setPlan(db: Db, ctx: Ctx, input: { plan: PlanId }) {
+    requireAdmin(ctx, 'a mudança de plano');
+    if (!isPlan(input.plan)) throw new ApiError(400, 'Plano inválido.');
+    const s = currentStudio(db, ctx);
+    // Descer para o Essencial com mais pessoas do que o limite não tira acessos: só deixa de dar para juntar mais.
+    db.update('studios', s.id, { subscription: input.plan });
+    log(db, ctx, 'automacao', `${ctx.user.name} mudou o plano do estúdio para ${SUB_PLANS[input.plan].name}.`);
+    return { plan: input.plan };
   },
   update(db: Db, ctx: Ctx, input: StudioInput) {
     requireAdmin(ctx, 'alterações à ficha do estúdio');
@@ -2345,6 +2364,7 @@ function portalClient(db: Db, token: string): { client: Client; sdb: Db; studio:
     throw new ApiError(404, 'Este link de marcações já não é válido. Pede um novo ao estúdio.');
   }
   const studio = must(db.get('studios', client.studioId), 'Estúdio');
+  if (!hasFeature(studio.subscription, 'portal')) throw new ApiError(404, 'Este link de marcações já não está ativo. Fala com o estúdio.');
   return { client, sdb: scopedDb(db, client.studioId), studio };
 }
 
@@ -2531,7 +2551,7 @@ export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; refere
   if (!/^\d{5}$/.test(entity) || !/^\d{9}$/.test(reference) || !(amount > 0)) throw new ApiError(400, 'Aviso de pagamento incompleto.');
   const refOf = (st: Studio, inv: Invoice) => paymentInfo(st, inv).multibanco?.reference.replace(/\D/g, '');
   const hits: { st: Studio; inv: Invoice }[] = [];
-  for (const st of db.all('studios').filter((x) => x.mbEntity === entity)) {
+  for (const st of db.all('studios').filter((x) => x.mbEntity === entity && hasFeature(x.subscription, 'pagamentosAuto'))) {
     const sdb = scopedDb(db, st.id);
     for (const inv of sdb.all('invoices')) {
       if (inv.status !== 'anulado' && round2(inv.total) === amount && refOf(st, inv) === reference) hits.push({ st, inv });
@@ -2660,6 +2680,7 @@ export function teacherCalendar(db: Db, token: string, now: Date): string {
   if (!teacher || !teacher.studioId) throw new ApiError(404, 'Este calendário já não existe.');
   const sdb = scopedDb(db, teacher.studioId);
   const studio = must(db.get('studios', teacher.studioId), 'Estúdio');
+  if (!hasFeature(studio.subscription, 'calendario')) throw new ApiError(404, 'Este calendário já não está ativo.');
   const from = addDays(todayISO(now), -ICS_PAST), to = addDays(todayISO(now), ICS_AHEAD);
   const mods = new Map(sdb.all('modalities').map((m) => [m.id, m.name]));
   const events: IcsEvent[] = decorate(sdb, projectSessions(sdb, from, to))
@@ -3071,6 +3092,7 @@ export const services = {
   'studio.list': studio.list,
   'studio.create': studio.create,
   'studio.update': studio.update,
+  'studio.setPlan': studio.setPlan,
   'dashboard.overview': dashboard.overview,
   'studios.overview': studios.overview,
   'goals.month': goals.month,
@@ -3171,9 +3193,20 @@ export const READ_OPS = new Set<OpName>([
   'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'report.preview', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
 
+/** Recusa (402) uma funcionalidade que o plano do estúdio não inclui. */
+export function requireFeature(db: Db, studioId: string, f: Feature) {
+  const st = db.get('studios', studioId);
+  if (!hasFeature(st?.subscription, f)) throw new ApiError(402, lockedMessage(f));
+}
+/** Se o plano do estúdio inclui a funcionalidade (para os envios automáticos e as rotas públicas). */
+export const studioHas = (db: Db, studioId: string, f: Feature) => hasFeature(db.get('studios', studioId)?.subscription, f);
+
 export function runOp(db: Db, ctx: Ctx, op: string, input: unknown): unknown {
   const fn = (services as Record<string, Fn>)[op];
   if (!fn) throw new ApiError(404, `Operação desconhecida: ${op}`);
+  // O plano do estúdio decide que operações estão disponíveis.
+  const feature = featureOfOp(op);
+  if (feature) requireFeature(db, ctx.studioId, feature);
   if (CROSS_STUDIO.has(op)) return fn(db, ctx, input ?? {});
   // Cada operação só vê os dados do estúdio ativo, e a pessoa age com o papel que tem nesse estúdio.
   return fn(scopedDb(db, ctx.studioId), { ...ctx, user: asMember(ctx.user, ctx.studioId) }, input ?? {});

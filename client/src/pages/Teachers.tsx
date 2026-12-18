@@ -86,7 +86,7 @@ function TeacherForm({ teacher, onClose }: { teacher?: Teacher; onClose: () => v
 }
 
 export function Teachers() {
-  const { isAdmin } = useApp();
+  const { isAdmin, can } = useApp();
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
   const { data, error, loading, reload } = useOp('teachers.list', { month });
   const L = useLookups();
@@ -170,7 +170,7 @@ export function Teachers() {
                       <td className="num whitespace-nowrap px-4 py-3 text-right text-muted">{t.payHidden ? '—' : eur(t.payroll.amountProjected)}</td>
                       <td className="px-2 py-3"><div className="flex justify-end gap-1">
                         <IconButton label={`Mês de ${t.name}, aula a aula`} onClick={() => setDetail(t.id)}><ClipboardList className="size-4" /></IconButton>
-                        <IconButton label={`Calendário de ${t.name} no telemóvel`} onClick={() => setCalendar(t)}><CalendarPlus className="size-4" /></IconButton>
+                        {can('calendario') && <IconButton label={`Calendário de ${t.name} no telemóvel`} onClick={() => setCalendar(t)}><CalendarPlus className="size-4" /></IconButton>}
                         {isAdmin && <IconButton label={`Editar ${t.name}`} onClick={() => setEditing(t)}><Pencil className="size-4" /></IconButton>}
                       </div></td>
                     </tr>

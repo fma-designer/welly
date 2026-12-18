@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
 import { emailQueue, emailSender, mailEnabled } from './mail';
-import { ApiError, clientCalendar, ifthenpayPaid, teacherCalendar, mbwayClosed, mbwayOwn, mbwayPaid, mbwayPrepare, mbwayRecord, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { ApiError, studioHas, clientCalendar, ifthenpayPaid, teacherCalendar, mbwayClosed, mbwayOwn, mbwayPaid, mbwayPrepare, mbwayRecord, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -236,8 +236,9 @@ if (sendEmails) {
       try {
         const system = { id: 'sistema', name: 'Welly', email: '', role: 'admin', title: 'Automação', color: '#000000', memberships: [{ studioId: st.id, role: 'admin', title: 'Automação' }] } as PublicStaff;
         const ctx = { user: system, now: new Date(), studioId: st.id, sendEmails, publicUrl };
-        if (st.remindClasses || st.remindPayments || st.remindBirthdays) runOp(db, ctx, 'reminders.run', {});
-        if (st.monthlyReport) runOp(db, ctx, 'report.run', {});
+        // Só o que o plano do estúdio inclui (descer de plano desliga os envios sem mexer nas opções).
+        if ((st.remindClasses || st.remindPayments || st.remindBirthdays) && studioHas(db, st.id, 'lembretes')) runOp(db, ctx, 'reminders.run', {});
+        if (st.monthlyReport && studioHas(db, st.id, 'relatorio')) runOp(db, ctx, 'report.run', {});
       } catch (e) { console.error(`[welly] Lembretes do estúdio ${st.id}:`, e); }
     }
   };
