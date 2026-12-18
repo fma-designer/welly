@@ -127,16 +127,19 @@ export function Dashboard() {
   const next = running ?? live.find((s) => s.startTime > hm);
 
   // Cada alerta termina com a ação que o resolve.
+  // Ícones em círculos da paleta (lilás forte, lilás suave e neutro), em vez de vermelho, âmbar e cinzento:
+  // o mais urgente vem no tom mais forte.
   const attention = [
-    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle className={cx('size-4', c.streak >= 3 ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name} tem ${c.streak} faltas seguidas`, tone: c.streak >= 3 ? 'danger' as const : 'warn' as const, tag: 'Contactar' })),
-    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket className={cx('size-4', c.tone === 'danger' ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name}: ${c.label}`, tone: 'warn' as const, tag: 'Renovar' })),
-    ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign className="size-4 text-warn" aria-hidden />, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tone: 'warn' as const, tag: 'Cobrar' }] : []),
+    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle />, chip: c.streak >= 3 ? 'strong' as const : 'soft' as const, text: `${c.name} tem ${c.streak} faltas seguidas`, tag: 'Contactar' })),
+    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket />, chip: c.tone === 'danger' ? 'strong' as const : 'soft' as const, text: `${c.name}: ${c.label}`, tag: 'Renovar' })),
+    ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign />, chip: 'soft' as const, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tag: 'Cobrar' }] : []),
     ...data.topWaitlist.filter((w) => w.demand >= 2).map((w) => ({
-      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass className="size-4 text-muted" aria-hidden />,
+      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass />, chip: 'neutral' as const,
       text: `${w.demand} pessoas querem ${L.modName(w.modalityId)}${w.weekday ? ` à ${weekdayName(w.weekday)}` : ''}${w.dayPart ? ` (${w.dayPart})` : ''}${w.openSeats ? ` · ${plural(w.openSeats, 'vaga', 'vagas')}` : ' · turmas cheias'}`,
-      tone: 'neutral' as const, tag: w.openSeats ? 'Inscrever' : isAdmin ? 'Abrir turma' : 'Ver pedidos',
+      tag: w.openSeats ? 'Inscrever' : isAdmin ? 'Abrir turma' : 'Ver pedidos',
     })),
   ];
+  const CHIP = { strong: 'bg-accent text-accent-ink', soft: 'bg-accent-soft text-ink', neutral: 'bg-raised text-muted' } as const;
 
   const occRows = g.actual.byModality.map((m) => ({
     key: m.modalityId, label: L.modName(m.modalityId), color: L.modColor(m.modalityId), rate: m.rate,
@@ -281,7 +284,7 @@ export function Dashboard() {
               {attention.map((a) => (
                 <li key={a.key}>
                   <Link to={a.to} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-raised">
-                    {a.icon}
+                    <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[a.chip])} aria-hidden>{a.icon}</span>
                     <span className="min-w-0 flex-1 leading-snug">{a.text}</span>
                     <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-accent">{a.tag}<ArrowRight className="size-3.5" aria-hidden /></span>
                   </Link>
