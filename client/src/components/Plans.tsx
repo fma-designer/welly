@@ -73,7 +73,7 @@ export function PlanPanel() {
     <section ref={ref} className="panel scroll-mt-20 p-5 sm:p-6" aria-labelledby="plano-titulo" id="plano">
       <div className="mb-5 flex flex-wrap items-start gap-3">
         <span className="mt-0.5 shrink-0 text-ink [&>svg]:size-5" aria-hidden><Sparkles /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] sm:basis-0">
           <h2 id="plano-titulo" className="font-semibold text-ink">Plano</h2>
           <p className="mt-0.5 text-sm text-muted">Este estúdio está no plano {PLANS[plan].name}. Mudar de plano abre ou fecha as ferramentas logo, sem perder dados.</p>
         </div>

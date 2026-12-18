@@ -21,7 +21,7 @@ export function DiscountFields({ value: d, onChange, disabled, withUntil }: { va
   return (
     <div className="space-y-3">
       <div className={disabled ? 'pointer-events-none opacity-60' : ''}>
-        <Segmented label="Tipo de desconto" value={d.type || 'none'} onChange={(v) => set('type', v === 'none' ? '' : (v as DiscountType))}
+        <Segmented wrap label="Tipo de desconto" value={d.type || 'none'} onChange={(v) => set('type', v === 'none' ? '' : (v as DiscountType))}
           options={[{ value: 'none', label: 'Sem desconto' }, { value: 'percent', label: 'Percentagem' }, { value: 'amount', label: 'Valor fixo' }, { value: 'price', label: 'Preço especial' }]} />
       </div>
       {d.type && (

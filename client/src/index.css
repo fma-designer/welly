@@ -15,6 +15,8 @@
    Visual suave inspirado em apps de bem-estar: fundo lilás muito claro, cartões brancos muito redondos,
    blocos das metas nas cores das modalidades e um acento lilás-violeta para ações. */
 @layer base {
+  /* Um fieldset cresce até ao conteúdo mais largo por omissão: no telemóvel empurrava o formulário para fora do ecrã. */
+  fieldset { min-width: 0; }
   :root {
     /* Forma e letra também mudam com o tema */
     --font-sans: 'Figtree Variable';

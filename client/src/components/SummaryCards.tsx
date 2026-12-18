@@ -18,7 +18,7 @@ export interface SummaryItem {
  */
 export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]; label?: string }) {
   return (
-    <section aria-label={label} className={cx('mb-6 grid grid-cols-2 gap-3 sm:gap-4', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+    <section aria-label={label} className={cx('mb-6 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4', items.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
       {items.map((it) => {
         const body = (
           <>

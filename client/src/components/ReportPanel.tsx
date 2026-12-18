@@ -28,11 +28,11 @@ export function ReportPanel() {
     <section className="panel p-5 sm:p-6" aria-labelledby="relatorio">
       <div className="mb-5 flex flex-wrap items-start gap-3">
         <span className="mt-0.5 shrink-0 text-ink [&>svg]:size-5" aria-hidden><FileBarChart2 /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] sm:basis-0">
           <h2 id="relatorio" className="font-semibold text-ink">Relatório mensal</h2>
           <p className="mt-0.5 text-sm text-muted">Um email com os números do mês: dinheiro, clientes, aulas, metas e o que pede atenção.</p>
         </div>
-        <Badge tone={data.canSend ? 'ok' : 'warn'}><Mail className="size-3.5" aria-hidden />{data.canSend ? 'Envio por email ligado' : 'Envio por email por configurar'}</Badge>
+        <Badge tone={data.canSend ? 'ok' : 'warn'} className="ml-8 sm:ml-0"><Mail className="size-3.5" aria-hidden />{data.canSend ? 'Envio por email ligado' : 'Envio por email por configurar'}</Badge>
       </div>
 
       <Checkbox checked={data.monthlyReport} disabled={pending} onChange={toggle}
