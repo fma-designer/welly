@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { SummaryCards } from '@/components/SummaryCards';
 import { Armchair, Clock3, Repeat } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -158,6 +158,14 @@ function WeekView() {
   const L = useLookups();
   const [open, setOpen] = useState<AgendaSession | null>(null);
   const today = todayISO();
+  // No telemóvel vê-se um dia de cada vez: começa em hoje e mantém o dia da semana ao mudar de semana.
+  const [dayIdx, setDayIdx] = useState(() => Math.max(0, days.indexOf(today)));
+  const touch = useRef<number | null>(null);
+  function goDay(i: number) {
+    if (i < 0) { setWeekStart(addDays(weekStart, -7)); setDayIdx(6); }
+    else if (i > 6) { setWeekStart(addDays(weekStart, 7)); setDayIdx(0); }
+    else setDayIdx(i);
+  }
   const byDay = useMemo(() => {
     const m = new Map<string, AgendaSession[]>();
     for (const s of data ?? []) m.set(s.date, [...(m.get(s.date) ?? []), s]);
@@ -183,18 +191,40 @@ function WeekView() {
           <span className="num min-w-[170px] text-center text-sm font-medium">{dateShort(weekStart)} – {dateShort(addDays(weekStart, 6))}</span>
           <IconButton label="Semana seguinte" className="size-8" onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight className="size-4" /></IconButton>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => setWeekStart(startOfWeek(today))}>Hoje</Button>
+        <Button size="sm" variant="ghost" onClick={() => { setWeekStart(startOfWeek(today)); setDayIdx(eachDay(startOfWeek(today), addDays(startOfWeek(today), 6)).indexOf(today)); }}>Hoje</Button>
+      </div>
+      <div role="tablist" aria-label="Dia" className="mb-3 grid grid-cols-7 gap-1 md:hidden">
+        {days.map((day, i) => {
+          const n = (byDay.get(day) ?? []).filter((x) => !x.cancelled).length;
+          const on = i === dayIdx;
+          return (
+            <button key={day} role="tab" aria-selected={on} aria-label={`${dateLong(day)}: ${n} ${n === 1 ? 'aula' : 'aulas'}`} onClick={() => setDayIdx(i)}
+              className={cx('flex flex-col items-center rounded-xl py-1.5 transition-colors', on ? 'bg-accent text-accent-ink' : day === today ? 'text-accent' : 'text-muted hover:bg-raised')}>
+              <span className="text-[10px] font-medium uppercase tracking-wide">{WEEKDAYS_SHORT[i]}</span>
+              <span className={cx('num text-base font-semibold', !on && day !== today && 'text-ink')}>{Number(day.slice(8))}</span>
+              <span className={cx('mt-0.5 size-1 rounded-full', n ? (on ? 'bg-accent-ink/70' : 'bg-accent') : 'bg-transparent')} aria-hidden />
+            </button>
+          );
+        })}
       </div>
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-7"
+          onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            if (touch.current == null) return;
+            const dx = e.changedTouches[0].clientX - touch.current;
+            touch.current = null;
+            if (Math.abs(dx) > 60 && window.innerWidth < 768) goDay(dayIdx + (dx < 0 ? 1 : -1));
+          }}>
           {days.map((day, i) => {
             const list = byDay.get(day) ?? [];
             const isToday = day === today;
             return (
-              <section key={day} aria-label={dateLong(day)} className={cx('panel min-h-[120px] p-2', isToday && 'border-accent/60 ring-1 ring-accent/30')}>
+              <section key={day} aria-label={dateLong(day)} className={cx('panel min-h-[120px] p-2', i !== dayIdx && 'hidden md:block', isToday && 'border-accent/60 ring-1 ring-accent/30')}>
                 <div className="flex items-baseline justify-between px-1.5 pb-2 pt-1">
-                  <span className={cx('text-xs font-medium uppercase tracking-wide', isToday ? 'text-accent' : 'text-muted')}>{WEEKDAYS_SHORT[i]}</span>
-                  <span className={cx('num text-sm font-medium', isToday ? 'text-accent' : 'text-ink')}>{Number(day.slice(8))}</span>
+                  <span className={cx('hidden text-xs font-medium uppercase tracking-wide md:inline', isToday ? 'text-accent' : 'text-muted')}>{WEEKDAYS_SHORT[i]}</span>
+                  <span className={cx('text-sm font-medium first-letter:uppercase md:hidden', isToday ? 'text-accent' : 'text-ink')}>{dateLong(day)}</span>
+                  <span className={cx('num hidden text-sm font-medium md:inline', isToday ? 'text-accent' : 'text-ink')}>{Number(day.slice(8))}</span>
                 </div>
                 <ul className="space-y-1.5">
                   {list.map((s) => (
