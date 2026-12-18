@@ -192,7 +192,8 @@ function AttendanceDemo() {
 
 export function Landing() {
   // A versão Lilás usa esta mesma landing, só com as cores da Lavanda.
-  const lilas = useVersion() === 'lilas';
+  const v = useVersion();
+  const lilas = v === 'lilas' || v === 'puffy';
   const root = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState<number | null>(0);

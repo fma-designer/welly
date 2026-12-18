@@ -338,6 +338,7 @@ export const VERSIONS: Array<{ value: Version; label: string; hint: string; swat
   { value: 'lilas', label: 'Lilás', hint: 'Lima Viva em lavanda', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
   { value: 'viva', label: 'Lima Viva', hint: 'Verde-lima e tinta', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
   { value: 'lavanda', label: 'Lavanda', hint: 'Lavanda suave e mascote', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
+  { value: 'puffy', label: 'Puffy', hint: 'Lilás com ícones 3D', swatch: ['#FFFDF8', '#AB9FF2', '#E8A0BA'] },
 ];
 function VersionOptions({ onPick }: { onPick?: () => void }) {
   const { version, setVersion } = useApp();

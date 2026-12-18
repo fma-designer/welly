@@ -12,7 +12,7 @@ import { invalidate } from './hooks';
 export type Theme = 'lima' | 'lima-escuro';
 /** Versões de design: «viva» (Lima Viva, verde-lima e tinta), «lilas» (a Lima Viva com as cores da Lavanda)
  * e «lavanda» (lavanda e roxo-tinta, cartões suaves e uma mascote). */
-export type Version = 'viva' | 'lilas' | 'lavanda';
+export type Version = 'viva' | 'lilas' | 'lavanda' | 'puffy';
 interface AppState {
   ready: boolean;
   user: PublicStaff | null;
@@ -58,7 +58,7 @@ function readTheme(): Theme {
 
 /** ?v=viva, ?v=lilas ou ?v=lavanda no endereço tem prioridade (e fica guardado); senão a última escolha neste browser. */
 function readVersion(): Version {
-  const ok = (v: string | null): v is Version => v === 'viva' || v === 'lilas' || v === 'lavanda';
+  const ok = (v: string | null): v is Version => v === 'viva' || v === 'lilas' || v === 'lavanda' || v === 'puffy';
   try {
     const q = new URLSearchParams(window.location.search).get('v');
     if (ok(q)) { localStorage.setItem('welly-version-v2', q); return q; }
@@ -95,10 +95,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const dark = theme === 'lima-escuro';
     root.classList.add('theme-lima', 'theme-viva');
-    root.classList.toggle('theme-lilas', version === 'lilas');
+    // A Puffy é a Lilás com ícones 3D: herda as cores todas e acrescenta só o relevo dos ícones.
+    root.classList.toggle('theme-lilas', version === 'lilas' || version === 'puffy');
+    root.classList.toggle('theme-puffy', version === 'puffy');
     root.classList.toggle('theme-lavanda', version === 'lavanda');
     root.classList.toggle('dark', dark);
-    const color = version === 'lilas' || version === 'lavanda' ? (dark ? '#17141F' : '#FFFDF8') : (dark ? '#0B0C0D' : '#FFFFFF');
+    const color = version !== 'viva' ? (dark ? '#17141F' : '#FFFDF8') : (dark ? '#0B0C0D' : '#FFFFFF');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     try { localStorage.setItem('welly-theme-v3', theme); localStorage.setItem('welly-version-v2', version); } catch { /* ignore */ }
   }, [theme, version]);

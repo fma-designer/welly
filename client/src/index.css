@@ -289,6 +289,18 @@
   .dark.theme-lilas nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(60 49 91); }
   .theme-lilas ::selection { background: rgb(var(--lime) / 0.5); }
   .theme-lilas .check-lime { color: rgb(60 49 91); }
+  /* ── «Puffy» ─────────────────────────────────────────────────────────────────────────────────
+     A Lilás tal como está, com os ícones em 3D: traço mais grosso e o filtro #welly-puffy (PuffyDefs.tsx),
+     que os enche como tubos macios, com brilho em cima e uma sombra curta por baixo. */
+  .theme-puffy svg.lucide {
+    stroke: url(#welly-puffy-paint);
+    stroke-width: 2.6px;
+    filter: url(#welly-puffy);
+    overflow: visible;
+  }
+  /* Os ícones muito pequenos (setas, vistos, pontos) ficam planos: o relevo não se lê abaixo dos 14 px. */
+  .theme-puffy svg.lucide.size-3,
+  .theme-puffy svg.lucide.size-3\.5 { filter: none; stroke-width: 2.2px; }
   /* ── «Lavanda» ─────────────────────────────────────────────────────────────────────────────────
      Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
      Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
