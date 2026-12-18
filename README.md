@@ -1,7 +1,7 @@
 # Welly
 
 > **Origem:** este é o código-fonte da app publicada no artefacto [Welly](https://claude.ai/artifact/Syk6ivbMqVHNSJMnPxFtxk).
-> `npm run build:static` gera `dist-static/welly.html`, que é igual byte a byte ao conteúdo do artefacto (versão `1796040950-9a9e`).
+> `npm run build:static` gera `dist-static/index.html`, publicado no artefacto (com `welly.svg` ao lado) na versão `1797596385-ab30`.
 
 Gestão para estúdios e espaços de saúde e bem-estar: Pilates, yoga, fisioterapia, treino e terapias. A app é a ferramenta da equipa; a landing de venda está em `/site` (sem checkout público).
 
