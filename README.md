@@ -26,6 +26,7 @@ Na primeira execução é criada a base de dados `data/welly.db` com dados de de
 | `npm run typecheck` | Só o type-check |
 | `npm start` | Produção: a API serve também o frontend de `dist/` em http://localhost:3001 |
 | `npm run preview` | Serve `dist/` com o Vite (útil para testar o Modo Demo compilado) |
+| `npm test` | Corre os testes automáticos (marcações, packs, pagamentos, lembretes, base de dados) |
 | `npm run db:reset` | Repõe a base de dados com os dados de demonstração |
 
 Envio de emails das campanhas (opcional): `WELLY_SMTP_URL` (ex.: `smtps://utilizador:senha@smtp.exemplo.pt:465`)
