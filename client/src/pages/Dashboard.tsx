@@ -187,7 +187,7 @@ export function Dashboard() {
             <p className="truncate text-[17px] font-semibold text-ink">{user?.name ?? data.greetingName}</p>
           </div>
         </div>
-        <Link to="/tarefas" aria-label={`Tarefas: ${k.openTasks} por fazer`} className="puffy-zone relative flex size-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised">
+        <Link to="/tarefas" aria-label={`Tarefas: ${k.openTasks} por fazer`} className="relative flex size-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised">
           <Bell className="size-5" aria-hidden />
           {k.openTasks > 0 && <span className="num absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">{k.openTasks}</span>}
         </Link>

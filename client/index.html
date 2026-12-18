@@ -19,12 +19,11 @@
       var v = '__WELLY_DEFAULT_VERSION__';
       try {
         var q = new URLSearchParams(location.search).get('v'), s = localStorage.getItem('welly-version-v2');
-        var ok = function (x) { return x === 'viva' || x === 'lilas' || x === 'lavanda' || x === 'puffy'; };
+        var ok = function (x) { return x === 'viva' || x === 'lilas' || x === 'lavanda'; };
         v = ok(q) ? q : ok(s) ? s : v;
       } catch (e) {}
       document.documentElement.classList.add('theme-lima', 'theme-viva');
-      document.documentElement.classList.toggle('theme-lilas', v === 'lilas' || v === 'puffy');
-      document.documentElement.classList.toggle('theme-puffy', v === 'puffy');
+      document.documentElement.classList.toggle('theme-lilas', v === 'lilas');
       document.documentElement.classList.toggle('theme-lavanda', v === 'lavanda');
     </script>
   </head>

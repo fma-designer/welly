@@ -200,11 +200,6 @@ do produto está em `PRODUCT.md`.
   `shared/services.ts`, usada no servidor e na interface). No Modo Demo não há palavras-passe.
 - **Chat de equipa:** canais Geral, Receção e Professores (atualiza a cada 4 s com a API ativa).
 
-### Créditos
-
-Os ícones 3D da versão Puffy são de Pablo Stanley ([3d-icons.pablostanley.com](https://3d-icons.pablostanley.com/)), com licença
-CC0. `scripts/puffy-icons.py` converte os PNG em `client/src/assets/puffy/*.webp` e gera `client/src/puffy-icons.css`.
-
 ## Arquitetura
 
 ```
