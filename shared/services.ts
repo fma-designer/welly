@@ -9,6 +9,7 @@ import type {
 } from './types';
 import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
 import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, seatedOn, sessionKey } from './projection';
+import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
 export class ApiError extends Error {
@@ -223,7 +224,7 @@ type StudioInput = Partial<Omit<Studio, 'id' | 'updatedAt' | 'updatedBy'>>;
 const STUDIO_FIELDS: Array<keyof StudioInput> = [
   'name', 'legalName', 'legalForm', 'nif', 'cae', 'email', 'phone', 'website', 'address', 'postalCode', 'city', 'country',
   'vatRegime', 'defaultVatRate', 'vatExemptionCode', 'accountHolder', 'iban', 'bic', 'bankName', 'sepaCreditorId',
-  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider',
+  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone',
 ];
 
 function cleanStudio(input: StudioInput): StudioInput {
@@ -243,6 +244,31 @@ function cleanStudio(input: StudioInput): StudioInput {
   return out;
 }
 
+/** Como pagar uma fatura: referência Multibanco (se houver entidade), MB WAY e transferência. */
+export function paymentInfo(st: Studio, inv: Pick<Invoice, 'number' | 'total'>) {
+  let multibanco: { entity: string; reference: string; amount: number } | null = null;
+  if (st.mbEntity && st.mbSubEntity && inv.total > 0) {
+    try { multibanco = { entity: st.mbEntity, reference: formatMbReference(mbReference(st.mbEntity, st.mbSubEntity, inv.number, inv.total)), amount: inv.total }; } catch { multibanco = null; }
+  }
+  return {
+    multibanco,
+    mbway: st.mbwayPhone || null,
+    transfer: st.iban ? { iban: st.iban, holder: st.accountHolder } : null,
+  };
+}
+
+/** As mesmas instruções em texto, para emails e mensagens. */
+export function paymentText(st: Studio, inv: Pick<Invoice, 'number' | 'total'>): string {
+  const p = paymentInfo(st, inv);
+  const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+  const lines: string[] = [];
+  if (p.multibanco) lines.push(`- Multibanco: Entidade ${p.multibanco.entity} · Referência ${p.multibanco.reference} · Valor ${eurS(p.multibanco.amount)}`);
+  if (p.mbway) lines.push(`- MB WAY para o ${p.mbway}, com a referência ${inv.number}`);
+  if (p.transfer) lines.push(`- Transferência para o IBAN ${p.transfer.iban}${p.transfer.holder ? ` (${p.transfer.holder})` : ''}, com a referência ${inv.number}`);
+  lines.push('- Ou ao balcão, na próxima aula');
+  return lines.join('\n');
+}
+
 function checkStudio(s: Studio) {
   const fail = (m: string) => { throw new ApiError(400, m); };
   if (!s.name) fail('Falta preencher: nome do estúdio.');
@@ -252,6 +278,9 @@ function checkStudio(s: Studio) {
   if (s.email && !/^\S+@\S+\.\S+$/.test(s.email)) fail('O email não parece válido.');
   if (s.country === 'PT' && s.postalCode && !isValidPostalCodePT(s.postalCode)) fail('O código postal tem o formato 0000-000.');
   if (!['normal', 'isento_art53', 'isento_art9'].includes(s.vatRegime)) fail('Regime de IVA inválido.');
+  if (s.mbEntity && !isMbEntity(s.mbEntity)) fail('A entidade Multibanco tem 5 dígitos.');
+  if (s.mbSubEntity && !isMbSubEntity(s.mbSubEntity)) fail('A subentidade Multibanco tem 3 dígitos.');
+  if (!!s.mbEntity !== !!s.mbSubEntity) fail('Para gerar referências Multibanco preenche a entidade e a subentidade.');
   if (!(s.defaultVatRate >= 0 && s.defaultVatRate <= 25)) fail('Taxa de IVA inválida.');
   if (s.vatRegime !== 'normal' && !VAT_EXEMPTIONS[s.vatExemptionCode]) fail('Escolhe o motivo de isenção de IVA.');
   if (s.iban && !isValidIban(s.iban)) fail('O IBAN não é válido. Confirma os dígitos.');
@@ -1405,6 +1434,20 @@ const billing = {
     if (inv.status === 'pago') throw new ApiError(409, 'Uma fatura paga não pode ser anulada: emite uma nota de crédito.');
     return db.update('invoices', inv.id, { status: 'anulado', note: [inv.note, input.reason && `Anulada: ${input.reason}`].filter(Boolean).join(' · ') });
   },
+  /** Dados para o cliente pagar uma fatura em aberto (referência Multibanco, MB WAY, IBAN) e o texto para lhe enviar. */
+  paymentInfo(db: Db, ctx: Ctx, input: { id: string }) {
+    const inv = must(db.get('invoices', input.id), 'Fatura');
+    const c = db.get('clients', inv.clientId);
+    const st = currentStudio(db, ctx);
+    const amount = inv.total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+    const first = (c?.name ?? '').split(' ')[0];
+    return {
+      number: inv.number, total: inv.total, dueDate: inv.dueDate, status: inv.status,
+      client: { name: c?.name ?? '—', phone: c?.phone ?? '', email: c?.email ?? '' },
+      info: paymentInfo(st, inv),
+      message: `Olá ${first}! Seguem os dados para pagares a fatura ${inv.number} (${amount}), com vencimento a ${ptDate(inv.dueDate)}:\n${paymentText(st, inv)}\nObrigado!`,
+    };
+  },
   receipt(db: Db, ctx: Ctx, input: { id: string }) {
     const r = must(db.get('receipts', input.id), 'Recibo');
     const inv = must(db.get('invoices', r.invoiceId), 'Fatura');
@@ -2170,6 +2213,10 @@ export const portal = {
       pack: pack && { left: pack.left, size: pack.size },
       cancelHours: PORTAL_CANCEL_HOURS,
       days: PORTAL_DAYS,
+      // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).
+      invoices: sdb.all('invoices').filter((i) => i.clientId === client.id && i.status === 'pendente')
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .map((i) => ({ number: i.number, total: i.total, dueDate: i.dueDate, overdue: i.dueDate < todayISO(now), pay: paymentInfo(studio, i) })),
       mine: list.filter((x) => x.mine),
       open: list.filter((x) => !x.mine && x.free > 0),
     };
@@ -2270,11 +2317,10 @@ function plannedReminders(db: Db, ctx: Ctx): PlannedReminder[] {
     const prev = sent.filter((r) => r.kind === 'pagamento' && r.ref === inv.id).map((r) => r.sentAt.slice(0, 10)).sort();
     if (prev.length >= REMIND_PAYMENT_MAX || (prev.length && diffDays(prev[prev.length - 1], t) < REMIND_PAYMENT_EVERY)) continue;
     const amount = inv.total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
-    const iban = st.iban ? `\n- Transferência para o IBAN ${st.iban}${st.accountHolder ? ` (${st.accountHolder})` : ''}, com a referência ${inv.number}` : '';
     out.push({
       kind: 'pagamento', ref: inv.id, clientId: c.id, clientName: c.name, to: c.email,
       subject: `Lembrete de pagamento: ${inv.number}`,
-      text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n- Por MB WAY ou Multibanco, ao balcão${iban}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
+      text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n${paymentText(st, inv)}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
     });
   }
   return out;
@@ -2352,6 +2398,7 @@ export const services = {
   'clients.update': clients.update,
   'clients.bookingLink': clients.bookingLink,
   'reminders.preview': reminders.preview,
+  'billing.paymentInfo': billing.paymentInfo,
   'reminders.settings': reminders.settings,
   'reminders.run': reminders.run,
   'clients.anonymize': clients.anonymize,
@@ -2420,7 +2467,7 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
-  'studio.get', 'studio.list', 'reminders.preview', 'team.list', 'team.me', 'goals.month',
+  'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
   'billing.list', 'billing.summary', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',

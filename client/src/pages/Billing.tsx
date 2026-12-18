@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AlertTriangle, Clock3, Wallet } from 'lucide-react';
-import { Ban, Banknote, FileText, Plus, Printer, Receipt as ReceiptIcon, Trash2 } from 'lucide-react';
+import { Ban, Banknote, FileText, Plus, Printer, Receipt as ReceiptIcon, Send, Trash2 } from 'lucide-react';
 import type { InvoiceItem, PaymentMethod } from '@shared/types';
 import { addDays, todayISO } from '@shared/dates';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { dateFull, eur, monthLabel, time } from '@/lib/format';
+import { PaymentDetailsModal } from '@/components/PaymentDetails';
 import { Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { MonthPicker } from './Teachers';
@@ -170,6 +171,7 @@ export function Billing() {
   const receipts = useOp('billing.receipts', undefined, { enabled: tab === 'recibos' });
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<{ id: string; number: string; total: number; clientName: string } | null>(null);
+  const [payInfo, setPayInfo] = useState<string | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const s = summary.data;
 
@@ -211,6 +213,7 @@ export function Billing() {
                       <td className="px-4 py-3">{i.status === 'pago' ? <Badge tone="ok">Paga · {i.method}</Badge> : i.status === 'anulado' ? <Badge>Anulada</Badge> : i.overdue ? <Badge tone="danger">Em atraso</Badge> : <Badge tone="warn">Pendente</Badge>}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1.5">
+                          {i.status === 'pendente' && <IconButton label={`Dados de pagamento de ${i.number}`} className="size-8" onClick={() => setPayInfo(i.id)}><Send className="size-3.5" /></IconButton>}
                           {i.status === 'pendente' && <Button size="sm" variant="primary" icon={<Banknote className="size-3.5" />} onClick={() => setPaying(i)}>Pagamento</Button>}
                           {i.receiptId && <Button size="sm" icon={<FileText className="size-3.5" />} onClick={() => setReceiptId(i.receiptId)}>Recibo</Button>}
                           {i.status === 'pendente' && isAdmin && <IconButton label={`Anular ${i.number}`} className="size-8" onClick={async () => {
@@ -251,6 +254,7 @@ export function Billing() {
       )}
       {creating && <InvoiceForm onClose={() => setCreating(false)} />}
       {paying && <PayModal invoice={paying} onClose={() => setPaying(null)} onPaid={(rid) => { setPaying(null); setReceiptId(rid); }} />}
+      {payInfo && <PaymentDetailsModal invoiceId={payInfo} onClose={() => setPayInfo(null)} />}
       {receiptId && <ReceiptModal id={receiptId} onClose={() => setReceiptId(null)} />}
     </div>
   );

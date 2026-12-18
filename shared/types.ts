@@ -59,6 +59,11 @@ export interface Studio {
   accountingCompanyId: string;
   accountingDocumentSeries: string;
   paymentProvider: PaymentProvider;
+  /** Multibanco (ifthenpay): entidade de 5 dígitos e subentidade de 3, para gerar referências nas faturas. */
+  mbEntity?: string;
+  mbSubEntity?: string;
+  /** Número de telemóvel para onde os clientes enviam pagamentos MB WAY. */
+  mbwayPhone?: string;
   /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
   remindClasses?: boolean;
   remindPayments?: boolean;

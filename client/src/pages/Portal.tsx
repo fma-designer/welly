@@ -5,6 +5,8 @@ import { dateLong, plural } from '@/lib/format';
 import { Badge, Button, Dot, Empty, Spinner, cx } from '@/components/ui';
 import { useConfirm } from '@/components/confirm';
 import { useToast } from '@/components/toast';
+import { PaymentBlock } from '@/components/PaymentDetails';
+import { dateFull, eur } from '@/lib/format';
 
 type Item = PortalView['mine'][number];
 
@@ -90,6 +92,20 @@ export function Portal({ token }: { token: string }) {
           <Ticket className="size-5 shrink-0" aria-hidden />
           <p className="num">{data.pack.left === 0 ? `O teu pack de ${data.pack.size} aulas acabou. Fala connosco para renovar.` : `Tens ${plural(data.pack.left, 'aula', 'aulas')} por gastar no teu pack de ${data.pack.size}.`}</p>
         </div>
+      )}
+
+      {data.invoices.length > 0 && (
+        <section className="panel mb-5 p-4 sm:p-5" aria-labelledby="pay">
+          <h2 id="pay" className="text-[15px] font-semibold">Pagamentos em aberto</h2>
+          <ul className="mt-3 space-y-5">
+            {data.invoices.map((i) => (
+              <li key={i.number}>
+                <p className="num mb-2 text-sm"><span className="font-medium text-ink">{eur(i.total)}</span> · fatura {i.number} · <span className={i.overdue ? 'text-danger' : 'text-muted'}>{i.overdue ? 'venceu' : 'vence'} a {dateFull(i.dueDate)}</span></p>
+                <PaymentBlock pay={i.pay} total={i.total} reference={i.number} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="panel mb-5 overflow-hidden" aria-labelledby="mine">

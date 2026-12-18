@@ -94,6 +94,10 @@ export function buildStudio(): Studio {
     accountingCompanyId: '',
     accountingDocumentSeries: '',
     paymentProvider: 'nenhum',
+    // Entidade e subentidade do exemplo da documentação da ifthenpay: só para a demonstração.
+    mbEntity: '11604',
+    mbSubEntity: '999',
+    mbwayPhone: '912 345 678',
     updatedAt: null,
     updatedBy: null,
   };

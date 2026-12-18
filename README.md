@@ -30,7 +30,8 @@ Na primeira execução é criada a base de dados `data/welly.db` com dados de de
 
 Envio de emails das campanhas (opcional): `WELLY_SMTP_URL` (ex.: `smtps://utilizador:senha@smtp.exemplo.pt:465`)
 e `WELLY_MAIL_FROM` (endereço remetente, ex.: `ola@welly.pt`). Sem elas, as campanhas são enviadas à mão pelo
-email do estúdio.
+email do estúdio, e os lembretes automáticos ficam desligados. `WELLY_PUBLIC_URL` (ex.: `https://app.estudio.pt`)
+põe o link de marcações de cada cliente no lembrete da aula.
 
 ### Contas de exemplo (base de dados local)
 
@@ -130,6 +131,23 @@ do produto está em `PRODUCT.md`.
   para onde vai o dinheiro e o lucro dos últimos seis meses (`expenses.month`, `expenses.create`,
   `expenses.update`, `expenses.stop`, `expenses.remove`). Num mês em curso, recebido e professores contam até
   hoje e as despesas contam o mês inteiro.
+- **Packs de aulas:** o saldo conta a partir da fatura de pack mais recente («Pack 10 aulas»): presenças e
+  faltas sem aviso gastam aulas, as justificadas não. Aparece na ficha, na lista de clientes e na chamada; com 2
+  ou menos aulas entra em «Precisa de atenção» e no Acompanhamento («Pack a acabar», com modelo de mensagem), e
+  quando acaba é criada uma tarefa para renovar.
+- **Marcações pelos clientes:** na ficha, «Link de marcações» cria um link pessoal e secreto
+  (`/marcar/<segredo>`) para enviar por WhatsApp. Sem conta nem palavra-passe, o cliente vê as suas aulas dos
+  próximos 14 dias, desmarca até 2 horas antes (o lugar fica livre só nesse dia), marca aulas com vaga e vê os
+  pagamentos em aberto com a referência Multibanco. As marcações ficam na tabela `bookings` (`extra` ocupa um
+  lugar, `ausencia` liberta-o) e aparecem na chamada. O link pode ser trocado, e o antigo deixa de funcionar.
+  API pública: `GET /api/portal/:token`, `POST /api/portal/:token/book` e `/cancel`.
+- **Lembretes automáticos** (Ficha do estúdio): por email, a aula de amanhã (às 17h) e as faturas em atraso
+  (a partir das 10h, de 7 em 7 dias, até 3 vezes). O servidor corre-os de meia em meia hora quando há SMTP;
+  cada lembrete fica registado na tabela `reminders` para não repetir.
+- **Multibanco e MB WAY:** com a entidade e a subentidade da ifthenpay na ficha do estúdio, cada fatura em
+  aberto tem uma referência Multibanco gerada localmente (algoritmo offline da ifthenpay, `shared/multibanco.ts`).
+  Na Faturação, o botão de envio mostra a referência, o MB WAY e o IBAN, prontos a mandar por WhatsApp ou email;
+  os mesmos dados vão no lembrete de pagamento e no link de marcações. O pagamento continua a ser registado à mão.
 - **Tarefas:** quadro Por fazer / Em curso / Feito, filtros para as minhas e as criadas por automação.
 - **Ficha do estúdio:** dados da empresa (denominação social, NIF/NIPC, CAE, morada fiscal, regime e
   taxa de IVA), dados bancários (titular, IBAN, BIC) e identificador de credor SEPA, com validação dos
