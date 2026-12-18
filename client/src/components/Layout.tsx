@@ -319,20 +319,6 @@ export const VERSIONS: Array<{ value: Version; label: string; hint: string; swat
   { value: 'viva', label: 'Lima Viva', hint: 'Verde-lima e tinta', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
   { value: 'lavanda', label: 'Lavanda', hint: 'Lavanda suave e mascote', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
 ];
-/** Seletor compacto de versão, no cabeçalho. */
-export function VersionSwitch({ className }: { className?: string }) {
-  const { version, setVersion } = useApp();
-  return (
-    <div role="radiogroup" aria-label="Versão do design" className={cx('inline-flex items-center gap-0.5 rounded-full bg-raised p-0.5', className)}>
-      {VERSIONS.map((v) => (
-        <button key={v.value} role="radio" aria-checked={version === v.value} title={v.hint} onClick={() => setVersion(v.value)}
-          className={cx('flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors', version === v.value ? 'bg-ink text-bg' : 'text-muted hover:text-ink')}>
-          <span className="size-2 rounded-full" style={{ background: v.swatch[2] }} aria-hidden />{v.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 function VersionOptions({ onPick }: { onPick?: () => void }) {
   const { version, setVersion } = useApp();
   return (
@@ -478,7 +464,6 @@ export function Layout() {
           ) : (
             <Badge className="hidden py-1 md:inline-flex">Equipa</Badge>
           )}
-          <VersionSwitch className="hidden md:inline-flex" />
           <ThemeToggle />
         </header>
         <main className="mx-auto w-full max-w-none px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">

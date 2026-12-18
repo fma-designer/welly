@@ -202,7 +202,7 @@ function WeekView() {
                       <button onClick={() => setOpen(s)}
                         className={cx('w-full rounded-xl border border-line/60 bg-bg/50 p-2 text-left transition-[background-color,border-color] hover:border-accent/60 hover:bg-raised', s.cancelled && 'opacity-50')}>
                         <span className="num block text-[11px] text-muted">{s.startTime}–{s.endTime}</span>
-                        <span className="flex items-center gap-1.5"><Dot color={L.modColor(s.modalityId)} /><span className={cx('truncate text-[13px] font-medium leading-tight', s.cancelled && 'line-through')}>{L.modName(s.modalityId)}</span></span>
+                        <span className="flex items-start gap-1.5" title={L.modName(s.modalityId)}><span className="mt-[3px] shrink-0"><Dot color={L.modColor(s.modalityId)} /></span><span className={cx('line-clamp-2 break-words text-[13px] font-medium leading-tight', s.cancelled && 'line-through')}>{L.modName(s.modalityId)}</span></span>
                         <span className="mt-0.5 flex items-center justify-between gap-1">
                           <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted"><span className="truncate">{L.tchName(s.teacherId).split(' ')[0]}</span>{s.teacherId !== s.originalTeacherId && <Repeat2 className="size-3 shrink-0 text-warn" aria-label="Substituição" />}</span>
                           {!s.cancelled && <span className={cx('num text-[11px]', s.booked >= s.capacity ? 'text-warn' : 'text-muted')}>{s.booked}/{s.capacity}</span>}
