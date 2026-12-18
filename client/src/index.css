@@ -236,6 +236,8 @@
      A Lima Viva tal como está (letra, contornos, componentes e movimento), só com as cores da Lavanda:
      branco-casca, tinta roxo-escura e lavanda no lugar do verde-lima. */
   .theme-lima.theme-viva.theme-lilas {
+    --free: 134 212 172;
+    --free-ink: 22 84 58;
     --bg: 255 253 248;
     --surface: 255 255 255;
     --panel: 243 241 247;
@@ -256,6 +258,9 @@
     --avatar-bg: 60 49 91;
   }
   .dark.theme-lima.theme-viva.theme-lilas {
+    --free: 112 200 158;
+    --free-ink: 12 44 30;
+    --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;
     --panel: 33 29 45;
@@ -283,6 +288,8 @@
      Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
      Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
   .theme-lima.theme-viva.theme-lavanda {
+    --free: 134 212 172;
+    --free-ink: 22 84 58;
     --font-sans: 'Figtree Variable';
     --bg: 255 253 248;
     --surface: 255 255 255;
@@ -306,6 +313,9 @@
     --avatar-bg: 60 49 91;
   }
   .dark.theme-lima.theme-viva.theme-lavanda {
+    --free: 112 200 158;
+    --free-ink: 12 44 30;
+    --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;
     --panel: 33 29 45;

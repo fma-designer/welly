@@ -33,6 +33,9 @@ export default {
         'goal-occupancy': 'rgb(var(--goal-occupancy) / <alpha-value>)',
         'goal-active': 'rgb(var(--goal-active) / <alpha-value>)',
         lime: 'rgb(var(--lime, 208 255 113) / <alpha-value>)',
+        // Verde das vagas: na Lima Viva é o próprio lima; na Lilás e na Lavanda um verde-menta que combina com o lilás.
+        free: 'rgb(var(--free, var(--lime, 208 255 113)) / <alpha-value>)',
+        'free-ink': 'rgb(var(--free-ink, 14 15 17) / <alpha-value>)',
         chart: 'rgb(var(--chart) / <alpha-value>)',
         'tile-ink': 'rgb(var(--tile-ink) / <alpha-value>)',
         ok: 'rgb(var(--ok) / <alpha-value>)',

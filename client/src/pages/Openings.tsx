@@ -108,26 +108,26 @@ function ClientPicker({ clients, onPick, onCreate, autoFocus, inline }: { client
 
 /**
  * Lugares da turma numa barra segmentada: um segmento por lugar, ocupados a tinta e livres a lima, para se ver
- * de relance quantos sobram. Em turmas muito grandes (mais de 24 lugares) passa a uma barra contínua.
+ * de relance quantos sobram (livres a verde). Em turmas muito grandes (mais de 24 lugares) passa a uma barra contínua.
  */
 function Seats({ taken, capacity }: { taken: number; capacity: number }) {
   const free = Math.max(0, capacity - taken);
   return (
     <div>
       {capacity > 24 ? (
-        <div className="h-2 overflow-hidden rounded-full bg-lime" aria-hidden>
+        <div className="h-2 overflow-hidden rounded-full bg-free" aria-hidden>
           <div className="h-full rounded-full bg-ink" style={{ width: `${(taken / capacity) * 100}%` }} />
         </div>
       ) : (
         <div className="flex h-2 gap-[3px]" aria-hidden>
           {Array.from({ length: capacity }, (_, i) => (
-            <span key={i} className={cx('h-full flex-1 rounded-full', i < taken ? 'bg-ink' : 'bg-lime')} />
+            <span key={i} className={cx('h-full flex-1 rounded-full', i < taken ? 'bg-ink' : 'bg-free')} />
           ))}
         </div>
       )}
       <p className="num mt-2 flex items-baseline justify-between gap-2 text-xs text-muted">
         <span>{taken} de {capacity} ocupados</span>
-        <span className={cx('font-medium', free ? 'text-ink' : 'text-danger')}>{free === 0 ? 'Sem lugares' : free === 1 ? '1 livre' : `${free} livres`}</span>
+        <span className={cx('font-medium', free ? 'text-ok' : 'text-danger')}>{free === 0 ? 'Sem lugares' : free === 1 ? '1 livre' : `${free} livres`}</span>
       </p>
     </div>
   );
@@ -169,7 +169,7 @@ function SlotCard({ slot, clientName, busy, onAct, highlight }: { slot: Slot; cl
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Dot color={L.modColor(slot.modalityId)} /><span className="truncate">{mod?.name ?? '—'}</span></h3>
         </div>
         {full ? <Badge tone="danger">Completa</Badge>
-          : <Badge tone={slot.free <= 2 ? 'warn' : 'ok'}>{slot.free === 1 ? 'Última vaga' : `${slot.free} vagas`}</Badge>}
+          : <Badge tone="ok" className="!bg-free !text-free-ink">{slot.free === 1 ? 'Última vaga' : `${slot.free} vagas`}</Badge>}
       </div>
 
       <Seats taken={slot.taken} capacity={slot.capacity} />
@@ -362,7 +362,7 @@ export function Openings() {
             <section key={d.weekday} aria-labelledby={`dia-${d.weekday}`}>
               <div className="mb-3 flex items-baseline gap-3">
                 <h2 id={`dia-${d.weekday}`} className="font-semibold capitalize text-ink">{WEEKDAYS[d.weekday - 1]}</h2>
-                <span className="num text-xs text-muted">{plural(d.slots.reduce((n, s) => n + s.free, 0), 'lugar livre', 'lugares livres')}</span>
+                <span className={cx('num text-xs font-medium', d.slots.some((s) => s.free > 0) ? 'text-ok' : 'text-muted')}>{plural(d.slots.reduce((n, s) => n + s.free, 0), 'lugar livre', 'lugares livres')}</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {d.slots.map((s) => <SlotCard key={s.seriesId} slot={s} clientName={client?.name ?? null} busy={busy === s.seriesId} onAct={onAct} />)}
