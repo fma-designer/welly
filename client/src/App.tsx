@@ -28,6 +28,7 @@ import { Tasks } from '@/pages/Tasks';
 import { Chat } from '@/pages/Chat';
 import { Landing } from '@/pages/Landing';
 import { LandingLavanda } from '@/pages/LandingLavanda';
+import { Portal } from '@/pages/Portal';
 
 /** /demo: entra no Modo Demo com o perfil da diretora e abre a app (usado pela landing page). */
 function DemoEntry() {
@@ -42,6 +43,8 @@ function Routed() {
   const { pathname } = useLocation();
   // A landing page e a entrada na demo são públicas: não dependem de sessão.
   if (pathname.startsWith('/site')) return version === 'lavanda' ? <LandingLavanda /> : <Landing />;
+  // Link de marcações de um cliente: público, sem conta da equipa.
+  if (pathname.startsWith('/marcar/')) return <Portal token={decodeURIComponent(pathname.slice('/marcar/'.length))} />;
   if (!ready) return <Spinner label="A preparar o estúdio…" />;
   if (pathname.startsWith('/demo')) return <DemoEntry />;
   if (!user) return <Login />;

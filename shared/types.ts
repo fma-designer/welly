@@ -99,6 +99,8 @@ export interface Client {
   leavingOn: string | null;
   /** Motivo da saída (ex.: muda de cidade). */
   leavingReason: string;
+  /** Segredo do link pessoal de marcações (/marcar/<token>). `null` = sem link. */
+  bookingToken?: string | null;
 }
 
 export type DiscountType = 'percent' | 'amount';
@@ -222,6 +224,23 @@ export interface Attendance {
   status: AttendanceStatus;
   recordedAt: string;
   recordedBy: string;
+}
+
+/**
+ * Marcação feita pelo próprio cliente (ou pela equipa) para uma aula concreta:
+ * `extra` ocupa um lugar livre numa aula que não é a sua; `ausencia` avisa que não vem à sua aula e liberta o lugar.
+ */
+export interface Booking {
+  id: string;
+  studioId?: string;
+  sessionKey: string;
+  seriesId: string;
+  date: string;
+  clientId: string;
+  kind: 'extra' | 'ausencia';
+  createdAt: string;
+  /** `cliente` quando foi pelo link de marcações; senão o id de quem registou. */
+  createdBy: string;
 }
 
 export type WaitlistStatus = 'à espera' | 'contactado' | 'inscrito' | 'desistiu';
@@ -427,6 +446,7 @@ export interface Tables {
   messages: ChatMessage;
   activity: Activity;
   contacts: ClientContact;
+  bookings: Booking;
 }
 
 export type TableName = keyof Tables;

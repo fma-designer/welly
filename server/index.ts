@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
 import { emailQueue, mailEnabled } from './mail';
-import { ApiError, passwordProblem, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { ApiError, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -88,6 +88,27 @@ app.all('/api/rpc/:op', auth, (req: AuthedRequest, res) => {
     res.status(500).json({ error: 'Algo correu mal do nosso lado. Tenta outra vez.' });
   }
 });
+
+/**
+ * Link de marcações dos clientes: público, sem sessão. O segredo no endereço identifica o cliente;
+ * só dá para ver as suas aulas e vagas, marcar uma aula com lugar e desmarcar.
+ */
+function portalRoute(fn: (token: string, input: { key: string }) => unknown) {
+  return (req: Request, res: Response) => {
+    res.setHeader('cache-control', 'no-store');
+    res.setHeader('referrer-policy', 'no-referrer');
+    try {
+      res.json({ data: fn(String(req.params.token), { key: String(req.body?.key ?? '') }) });
+    } catch (e) {
+      if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+      console.error(e);
+      res.status(500).json({ error: 'Algo correu mal do nosso lado. Tenta outra vez.' });
+    }
+  };
+}
+app.get('/api/portal/:token', portalRoute((token) => portal.view(db, token, new Date())));
+app.post('/api/portal/:token/book', portalRoute((token, input) => portal.book(db, token, new Date(), input)));
+app.post('/api/portal/:token/cancel', portalRoute((token, input) => portal.cancel(db, token, new Date(), input)));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 

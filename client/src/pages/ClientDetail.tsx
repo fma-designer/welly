@@ -2,7 +2,7 @@ import { todayISO } from '@shared/dates';
 import { discountText } from '@/components/DiscountFields';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, HeartPulse, Lock, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, UserX, X } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Download, HeartPulse, Lock, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, UserX, X } from 'lucide-react';
 import type { AttendanceStatus, ContactChannel } from '@shared/types';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
@@ -13,6 +13,7 @@ import { useToast } from '@/components/toast';
 import { STATUS_TONE } from './Clients';
 import { STATIC } from '@/lib/env';
 import { PackMeter } from '@/components/Pack';
+import { BookingLinkModal } from '@/components/BookingLinkModal';
 import { CHANNEL_ICON, ContactModal } from '@/components/ContactModal';
 import { CHANNEL_NAME, REASON_LABEL } from '@/lib/followup';
 
@@ -50,6 +51,7 @@ export function ClientDetail() {
   const [confirmAnon, setConfirmAnon] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const [contacting, setContacting] = useState<ContactChannel | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (loading && !data) return <Spinner />;
@@ -100,6 +102,7 @@ export function ClientDetail() {
                 );
               })}
             </div>
+            {c.status !== 'inativo' && <Button icon={<CalendarClock className="size-4" />} onClick={() => setLinkOpen(true)}>Link de marcações</Button>}
             <Button icon={<Download className="size-4" />} onClick={exportData}>Exportar dados</Button>
             {isAdmin && <Button variant="danger" icon={<UserX className="size-4" />} onClick={() => setConfirmAnon(true)}>Anonimizar</Button>}
             <Button variant="primary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar ficha</Button>
@@ -251,6 +254,7 @@ export function ClientDetail() {
         </Modal>
       )}
       {editing && <ClientForm open client={c} onClose={() => setEditing(false)} />}
+      {linkOpen && <BookingLinkModal client={c} onClose={() => setLinkOpen(false)} />}
       {contacting && (
         <ContactModal client={c} channel={contacting} openTasks={data.tasks.filter((t) => t.source !== 'manual').length} onClose={() => setContacting(null)} />
       )}

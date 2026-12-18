@@ -4,7 +4,7 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PackBalance, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, Modality, PackBalance, Booking, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
 import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
@@ -573,6 +573,17 @@ const clients = {
     return viewClient(ctx, updated, statsByClient(db).get(c.id));
   },
 
+  /** Link pessoal de marcações: cria-o na primeira vez; `renew` troca o segredo e desativa o link antigo. */
+  bookingLink(db: Db, ctx: Ctx, input: { id: string; renew?: boolean }) {
+    const c = must(db.get('clients', input.id), 'Cliente');
+    if (c.anonymizedAt) throw new ApiError(409, 'Esta ficha foi anonimizada.');
+    if (c.bookingToken && !input.renew) return { token: c.bookingToken };
+    const token = newToken();
+    db.update('clients', c.id, { bookingToken: token });
+    if (input.renew) log(db, ctx, 'cliente', `${ctx.user.name} renovou o link de marcações de ${c.name}.`);
+    return { token };
+  },
+
   /** Direito ao apagamento (art. 17.º RGPD): remove dados pessoais, mantém registos contabilísticos. */
   anonymize(db: Db, ctx: Ctx, input: { id: string }) {
     requireAdmin(ctx, 'a anonimização de fichas');
@@ -582,13 +593,14 @@ const clients = {
       db.update('clients', c.id, {
         name: `Cliente anonimizado ${ref}`, email: '', phone: '', birthDate: null, address: '', notes: '',
         healthNotes: '', emergencyContact: '', nif: c.nif ? c.nif : '', status: 'inativo', tags: [],
-        consentData: false, consentHealth: false, consentMarketing: false, anonymizedAt: iso(ctx),
+        consentData: false, consentHealth: false, consentMarketing: false, anonymizedAt: iso(ctx), bookingToken: null,
       });
       for (const s of db.all('series')) {
         if (s.clientIds.includes(c.id)) db.update('series', s.id, { clientIds: s.clientIds.filter((x) => x !== c.id) });
       }
       for (const w of db.all('waitlist')) if (w.clientId === c.id) db.remove('waitlist', w.id);
       for (const x of db.all('contacts')) if (x.clientId === c.id) db.remove('contacts', x.id);
+      for (const b of db.all('bookings')) if (b.clientId === c.id) db.remove('bookings', b.id);
       log(db, ctx, 'cliente', `${ctx.user.name} anonimizou uma ficha de cliente (pedido RGPD).`);
       return { ok: true };
     });
@@ -770,11 +782,36 @@ function attendanceBySession(db: Db) {
   return map;
 }
 
+function bookingsBySession(db: Db) {
+  const map = new Map<string, Booking[]>();
+  for (const b of db.all('bookings')) {
+    const g = map.get(b.sessionKey) ?? [];
+    g.push(b);
+    map.set(b.sessionKey, g);
+  }
+  return map;
+}
+
+/**
+ * Quem ocupa lugar numa aula: os inscritos da série que não avisaram que faltam, as marcações avulsas
+ * e quem já tem presença registada (um aviso de ausência deixa de contar se a pessoa acabar por vir).
+ */
+function seatedIds(s: Session, rows: Attendance[], books: Booking[]): string[] {
+  const away = new Set(books.filter((b) => b.kind === 'ausencia').map((b) => b.clientId));
+  const recorded = rows.map((r) => r.clientId);
+  return [...new Set([
+    ...s.clientIds.filter((id) => !away.has(id) || recorded.includes(id)),
+    ...books.filter((b) => b.kind === 'extra').map((b) => b.clientId),
+    ...recorded,
+  ])];
+}
+
 function decorate(db: Db, sessions: Session[]) {
   const att = attendanceBySession(db);
+  const bk = bookingsBySession(db);
   return sessions.map((s) => {
     const rows = att.get(s.key) ?? [];
-    const roster = new Set([...s.clientIds, ...rows.map((r) => r.clientId)]);
+    const roster = new Set(seatedIds(s, rows, bk.get(s.key) ?? []));
     return {
       ...s,
       booked: roster.size,
@@ -984,7 +1021,10 @@ const agenda = {
 
 function rosterFor(db: Db, ctx: Ctx, session: Session) {
   const rows = db.all('attendance').filter((a) => a.sessionKey === session.key);
-  const ids = [...new Set([...session.clientIds, ...rows.map((r) => r.clientId)])];
+  const books = db.all('bookings').filter((b) => b.sessionKey === session.key);
+  const away = new Set(books.filter((b) => b.kind === 'ausencia').map((b) => b.clientId));
+  // Quem avisou que não vem continua na lista (com a falta justificada), para a equipa ver o aviso.
+  const ids = [...new Set([...seatedIds(session, rows, books), ...session.clientIds])];
   const stats = statsByClient(db);
   return ids
     .map((id) => db.get('clients', id))
@@ -994,7 +1034,8 @@ function rosterFor(db: Db, ctx: Ctx, session: Session) {
       name: c.name,
       status: c.status,
       enrolled: session.clientIds.includes(c.id),
-      attendance: rows.find((r) => r.clientId === c.id)?.status ?? null,
+      attendance: rows.find((r) => r.clientId === c.id)?.status ?? (away.has(c.id) ? 'justificada' as const : null),
+      notice: away.has(c.id) && !rows.some((r) => r.clientId === c.id) ? 'ausencia' as const : books.some((b) => b.kind === 'extra' && b.clientId === c.id) ? 'extra' as const : null,
       visits: stats.get(c.id)?.visits ?? 0,
       absenceStreak: stats.get(c.id)?.absenceStreak ?? 0,
       pack: stats.get(c.id)?.pack ?? null,
@@ -2059,6 +2100,117 @@ const followup = {
   },
 };
 
+/* ───────────────────────────── Marcações pelos clientes ───────────────────────────── */
+
+/** Dias à frente que o link de marcações mostra. */
+export const PORTAL_DAYS = 14;
+/** Horas antes da aula até às quais o cliente pode desmarcar pelo link. */
+export const PORTAL_CANCEL_HOURS = 2;
+
+function newToken(): string {
+  const bytes = new Uint8Array(18);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Encontra o cliente dono de um link de marcações, em qualquer estúdio. Recusa fichas anonimizadas ou inativas. */
+function portalClient(db: Db, token: string): { client: Client; sdb: Db; studio: Studio } {
+  const t = String(token ?? '');
+  const client = t.length >= 24 ? db.all('clients').find((c) => c.bookingToken === t) : undefined;
+  if (!client || client.anonymizedAt || client.status === 'inativo' || !client.studioId) {
+    throw new ApiError(404, 'Este link de marcações já não é válido. Pede um novo ao estúdio.');
+  }
+  const studio = must(db.get('studios', client.studioId), 'Estúdio');
+  return { client, sdb: scopedDb(db, client.studioId), studio };
+}
+
+/** Minutos que faltam até ao início de uma aula. */
+function minutesUntil(now: Date, date: string, time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  const start = new Date(`${date}T00:00:00`);
+  start.setHours(h, m, 0, 0);
+  return (start.getTime() - now.getTime()) / 60000;
+}
+
+function portalSessions(sdb: Db, clientId: string, now: Date) {
+  const from = todayISO(now);
+  const sessions = decorate(sdb, projectSessions(sdb, from, addDays(from, PORTAL_DAYS - 1)))
+    .filter((x) => !x.cancelled && minutesUntil(now, x.date, x.startTime) > 0);
+  const books = sdb.all('bookings').filter((b) => b.clientId === clientId);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m]));
+  const tchs = new Map(sdb.all('teachers').map((t) => [t.id, t]));
+  return sessions.map((x) => {
+    const own = x.clientIds.includes(clientId);
+    const away = books.some((b) => b.sessionKey === x.key && b.kind === 'ausencia');
+    const extra = books.some((b) => b.sessionKey === x.key && b.kind === 'extra');
+    const mine = (own && !away) || extra;
+    return {
+      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room,
+      modality: mods.get(x.modalityId)?.name ?? 'Aula', color: mods.get(x.modalityId)?.color ?? '#999999',
+      teacher: (tchs.get(x.teacherId)?.name ?? '').split(' ')[0],
+      free: Math.max(0, x.capacity - x.booked),
+      mine, own, away,
+      canCancel: mine && minutesUntil(now, x.date, x.startTime) >= PORTAL_CANCEL_HOURS * 60,
+    };
+  });
+}
+
+/**
+ * Página pública do cliente. Não passa pelo `runOp` (não há pessoa da equipa autenticada): o segredo do link
+ * identifica o cliente e cada função só lê e escreve no estúdio dele. Mostra o mínimo: primeiro nome, aulas e vagas.
+ */
+export const portal = {
+  view(db: Db, token: string, now: Date) {
+    const { client, sdb, studio } = portalClient(db, token);
+    const list = portalSessions(sdb, client.id, now);
+    const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
+    return {
+      studio: { name: studio.name, phone: studio.phone, email: studio.email },
+      client: { firstName: client.name.split(' ')[0], plan: client.plan },
+      pack: pack && { left: pack.left, size: pack.size },
+      cancelHours: PORTAL_CANCEL_HOURS,
+      days: PORTAL_DAYS,
+      mine: list.filter((x) => x.mine),
+      open: list.filter((x) => !x.mine && x.free > 0),
+    };
+  },
+  book(db: Db, token: string, now: Date, input: { key: string }) {
+    const { client, sdb } = portalClient(db, token);
+    const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
+    if (!x) throw new ApiError(404, 'Esta aula já não está disponível para marcar.');
+    if (x.mine) return portal.view(db, token, now);
+    if (x.free <= 0) throw new ApiError(409, 'Esta aula acabou de encher. Escolhe outra.');
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    sdb.transaction(() => {
+      const away = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'ausencia');
+      if (away) sdb.remove('bookings', away.id);
+      else {
+        const { seriesId, date } = parseSessionKey(x.key);
+        sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'extra', createdAt: iso(ctx), createdBy: 'cliente' });
+      }
+      log(sdb, ctx, 'agenda', `${client.name} marcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link.`);
+    });
+    return portal.view(db, token, now);
+  },
+  cancel(db: Db, token: string, now: Date, input: { key: string }) {
+    const { client, sdb } = portalClient(db, token);
+    const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
+    if (!x || !x.mine) throw new ApiError(404, 'Não tens esta aula marcada.');
+    if (!x.canCancel) throw new ApiError(409, `Já só podes desmarcar até ${PORTAL_CANCEL_HOURS} horas antes. Liga para o estúdio.`);
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    sdb.transaction(() => {
+      const extra = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'extra');
+      if (extra) sdb.remove('bookings', extra.id);
+      if (x.own) {
+        const { seriesId, date } = parseSessionKey(x.key);
+        sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'ausencia', createdAt: iso(ctx), createdBy: 'cliente' });
+      }
+      log(sdb, ctx, 'agenda', `${client.name} desmarcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link${x.own ? ': o lugar ficou livre' : ''}.`);
+    });
+    return portal.view(db, token, now);
+  },
+};
+
 /* ───────────────────────────── Registo de operações ───────────────────────────── */
 
 export const services = {
@@ -2080,6 +2232,7 @@ export const services = {
   'clients.get': clients.get,
   'clients.create': clients.create,
   'clients.update': clients.update,
+  'clients.bookingLink': clients.bookingLink,
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,

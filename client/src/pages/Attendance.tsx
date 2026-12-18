@@ -117,8 +117,10 @@ function Roster({ sessionKey }: { sessionKey: string }) {
                 <p className="mt-0.5 flex flex-wrap gap-1.5">
                   {r.status === 'experimental' && <Badge tone="accent">Experimental</Badge>}
                   {r.visits === 0 && <Badge tone="accent">1.ª visita</Badge>}
-                  {!r.enrolled && <Badge>Avulso</Badge>}
+                  {!r.enrolled && r.notice !== 'extra' && <Badge>Avulso</Badge>}
                   {r.pack && <PackBadge pack={r.pack} />}
+                  {r.notice === 'ausencia' && <Badge tone="warn">Avisou que não vem</Badge>}
+                  {r.notice === 'extra' && <Badge tone="accent">Marcou esta aula</Badge>}
                   {r.absenceStreak >= 2 && <Badge tone={r.absenceStreak >= 3 ? 'danger' : 'warn'}><AlertTriangle className="size-3" aria-hidden />{r.absenceStreak} faltas seguidas</Badge>}
                 </p>
               </div>

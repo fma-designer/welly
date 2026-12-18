@@ -16,7 +16,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     id: 'text', studioId: 'text', name: 'text', email: 'text', phone: 'text', birthDate: 'text', nif: 'text', address: 'text',
     plan: 'text', status: 'text', joinedAt: 'text', notes: 'text', healthNotes: 'text', emergencyContact: 'text',
     consentData: 'bool', consentHealth: 'bool', consentMarketing: 'bool', consentAt: 'text', anonymizedAt: 'text',
-    tags: 'json', discountType: 'text', discountValue: 'real', discountReason: 'text', discountUntil: 'text', leavingOn: 'text', leavingReason: 'text',
+    tags: 'json', discountType: 'text', discountValue: 'real', discountReason: 'text', discountUntil: 'text', leavingOn: 'text', leavingReason: 'text', bookingToken: 'text',
   },
   teachers: {
     id: 'text', studioId: 'text', name: 'text', email: 'text', phone: 'text', bio: 'text', color: 'text', payType: 'text',
@@ -66,6 +66,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     id: 'text', studioId: 'text', clientId: 'text', channel: 'text', reason: 'text', subject: 'text', body: 'text', note: 'text',
     nextDate: 'text', staffId: 'text', staffName: 'text', createdAt: 'text',
   },
+  bookings: { id: 'text', studioId: 'text', sessionKey: 'text', seriesId: 'text', date: 'text', clientId: 'text', kind: 'text', createdAt: 'text', createdBy: 'text' },
 };
 
 export const tableNames = Object.keys(schema) as TableName[];
