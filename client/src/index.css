@@ -178,7 +178,7 @@
     --accent-soft: 44 56 18;
   }
   .theme-viva h1 { font-weight: 500; letter-spacing: -0.035em; }
-  .theme-viva .panel { border-radius: 1.75rem; }
+  .theme-viva .panel { border-radius: 1.75rem; --panel-radius: 1.75rem; }
   .theme-viva ::selection { background: rgb(var(--lime) / 0.6); }
   .theme-viva :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
   /* Blocos do mês: hierarquia em vez de quatro blocos iguais. */
@@ -382,6 +382,12 @@
 @layer components {
   .num { font-variant-numeric: tabular-nums; }
   .panel { @apply rounded-3xl border border-line/60 bg-surface shadow-soft; }
+  /* Listas clicáveis encostadas ao topo ou ao fundo de um cartão: o realce do hover segue os cantos arredondados
+     (o cartão não corta o que sai dele, para não cortar sombras). */
+  .panel > ul:last-child > li:last-child > :is(a, button),
+  .panel > :last-child > ul:last-child > li:last-child > :is(a, button) { border-bottom-left-radius: var(--panel-radius); border-bottom-right-radius: var(--panel-radius); }
+  .panel > ul:first-child > li:first-child > :is(a, button) { border-top-left-radius: var(--panel-radius); border-top-right-radius: var(--panel-radius); }
+  .panel { --panel-radius: 1.5rem; }
   .field {
     @apply w-full rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/80
       transition-[border-color,box-shadow] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25
