@@ -1,7 +1,12 @@
-import { ApiError, portal, READ_OPS, resolveStudioId, runOp, type OpInput, type OpName, type OpOutput } from '@shared/services';
+import type { OpInput, OpName, OpOutput, portal } from '@shared/services';
+import { resolveStudioId } from '@shared/access';
 import { STATIC } from './env';
 import type { PublicStaff } from '@shared/types';
-import { demo } from './demo';
+
+type Engine = typeof import('./engine');
+let engine: Promise<Engine> | null = null;
+/** Carrega o motor da demo e dos serviços (uma vez). */
+export const loadEngine = () => (engine ??= import('./engine'));
 
 export type Mode = 'server' | 'demo';
 const TOKEN_KEY = 'welly-auth';
@@ -49,6 +54,7 @@ async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function call<K extends OpName>(op: K, input?: OpInput<K>): Promise<OpOutput<K>> {
+  const { demo, runOp, ApiError, READ_OPS } = await loadEngine();
   if (mode === 'demo') {
     if (!demoUser) throw new RequestError('Sessão demo inválida.', 401);
     try {
@@ -95,7 +101,9 @@ export type PortalView = ReturnType<typeof portal.view>;
  * neste browser, para se poder experimentar o link de um cliente de demonstração.
  */
 export async function portalCall(action: 'view' | 'book' | 'cancel', token: string, key = ''): Promise<PortalView> {
-  const local = () => {
+  // Os dados da demo só são carregados quando o servidor não responde pelo link.
+  const local = async () => {
+    const { demo, portal, ApiError } = await loadEngine();
     try {
       const db = demo.db();
       return clone(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key }));
@@ -111,12 +119,12 @@ export async function portalCall(action: 'view' | 'book' | 'cancel', token: stri
       ? await http<{ data: PortalView }>(path)
       : await http<{ data: PortalView }>(path, { method: 'POST', body: JSON.stringify({ key }) });
     // Só o frontend a correr (sem API): o pedido devolve a página e não os dados.
-    return res?.data ?? local();
+    return res?.data ?? await local();
   } catch (e) {
     // Sem servidor, ou link desconhecido no servidor: pode ser um link da demo.
     // (Com o Vite sem API, o proxy responde 500.)
     if (e instanceof RequestError && (e.status === 0 || e.status === 404 || e.status >= 500)) {
-      try { return local(); } catch (d) { if (e.status !== 404) throw d; }
+      try { return await local(); } catch (d) { if (e.status !== 404) throw d; }
     }
     throw e;
   }

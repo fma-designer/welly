@@ -8,7 +8,8 @@ import { TENANT_TABLES } from '@shared/db';
 import { publicStaff } from '@shared/services';
 import type { PublicStaff, Staff } from '@shared/types';
 
-export const DEMO_KEY = 'welly-demo-v6';
+import { DEMO_KEY } from './demoKey';
+export { DEMO_KEY };
 
 interface DemoBlob {
   version: 11;

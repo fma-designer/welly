@@ -12,11 +12,8 @@ import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, sea
 import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
+import { ApiError, asMember, resolveStudioId } from './access';
+export { ApiError, asMember, resolveStudioId };
 
 export const uid = (prefix: string) =>
   `${prefix}_${(globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 12)}`;
@@ -174,22 +171,6 @@ const team = {
 /** Estúdio ativo do pedido. */
 export function currentStudio(db: Db, ctx: Ctx): Studio {
   return must(db.get('studios', ctx.studioId), 'Estúdio');
-}
-
-/** Escolhe o estúdio ativo: o pedido, se a pessoa tiver acesso, senão o primeiro a que pertence. */
-export function resolveStudioId(user: Pick<PublicStaff, 'memberships'>, requested?: string | null): string {
-  const ids = (user.memberships ?? []).map((m) => m.studioId);
-  if (requested && ids.includes(requested)) return requested;
-  if (requested && !ids.includes(requested)) throw new ApiError(403, 'Não tens acesso a esse estúdio.');
-  if (!ids.length) throw new ApiError(403, 'A tua conta não está associada a nenhum estúdio.');
-  return ids[0];
-}
-
-/** A pessoa tal como age num estúdio: papel e função vêm do acesso a esse estúdio. */
-export function asMember<T extends PublicStaff>(user: T, studioId: string): T {
-  const m = (user.memberships ?? []).find((x) => x.studioId === studioId);
-  if (!m) throw new ApiError(403, 'Não tens acesso a esse estúdio.');
-  return { ...user, role: m.role, title: m.title };
 }
 
 export const VAT_EXEMPTIONS: Record<string, string> = {

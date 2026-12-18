@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { PublicStaff } from '@shared/types';
-import { auth, session, type Mode } from './api';
-import { asMember, resolveStudioId } from '@shared/services';
-import { demo } from './demo';
+import { auth, loadEngine, session, type Mode } from './api';
+import { asMember, resolveStudioId } from '@shared/access';
+import { DEMO_KEY } from './demoKey';
 import { invalidate } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
@@ -18,9 +18,9 @@ interface AppState {
   theme: Theme;
   setTheme: (t: Theme) => void;
   signInServer: (email: string, password: string) => Promise<void>;
-  signInDemo: (userId: string) => void;
-  switchDemoUser: (userId: string) => void;
-  resetDemo: () => void;
+  signInDemo: (userId: string) => Promise<void>;
+  switchDemoUser: (userId: string) => Promise<void>;
+  resetDemo: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Estúdio ativo e troca de estúdio (para quem tem acesso a mais do que um). */
   studioId: string | null;
@@ -103,12 +103,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
   useEffect(() => {
     (async () => {
-      // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
-      try {
-        const wanted = new URLSearchParams(window.location.search).get('demo') ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
-        if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
-      } catch { /* ignore */ }
-      const demoUser = demo.currentUser();
+      // O motor da demo só é carregado quando há (ou vai haver) uma sessão demo neste browser.
+      const asked = new URLSearchParams(window.location.search).get('demo');
+      let stored = false;
+      try { stored = !!localStorage.getItem(DEMO_KEY); } catch { /* sem armazenamento */ }
+      let demoUser: PublicStaff | null = null;
+      if (asked || stored || import.meta.env.VITE_START_DEMO === '1') {
+        const { demo } = await loadEngine();
+        // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
+        try {
+          const wanted = asked ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
+          if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
+        } catch { /* ignore */ }
+        demoUser = demo.currentUser();
+      }
       if (demoUser) {
         session.useDemo(demoUser);
         setMode('demo');
@@ -138,7 +146,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     invalidate();
   }, [adopt]);
 
-  const signInDemo = useCallback((userId: string) => {
+  const signInDemo = useCallback(async (userId: string) => {
+    const { demo } = await loadEngine();
     demo.signIn(userId);
     const u = demo.currentUser() ?? demo.staff().find((s) => s.id === userId)!;
     session.useDemo(u);
@@ -147,7 +156,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     invalidate();
   }, [adopt]);
 
-  const resetDemo = useCallback(() => {
+  const resetDemo = useCallback(async () => {
+    const { demo } = await loadEngine();
     demo.reset();
     const u = demo.currentUser();
     if (u) { session.useDemo(u); adopt(u); }
@@ -155,7 +165,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [adopt]);
 
   const signOut = useCallback(async () => {
-    if (session.mode === 'demo') demo.signOut();
+    if (session.mode === 'demo') (await loadEngine()).demo.signOut();
     else await auth.logout();
     session.clear();
     adopt(null);
