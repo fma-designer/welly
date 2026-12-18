@@ -169,7 +169,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
   return (
     // O deslizamento horizontal corta tudo o que sai da caixa: a folga em baixo (desfeita com margem negativa)
     // deixa caber a sombra da opção escolhida.
-    <div role="radiogroup" aria-label={label} className="-mx-1 -mb-4 -mt-1 inline-flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto px-1 pb-4 pt-1">
+    <div role="radiogroup" aria-label={label} className="-mx-2.5 -mb-4 -mt-1 inline-flex max-w-[calc(100%+1.25rem)] gap-1.5 overflow-x-auto px-2.5 pb-4 pt-1">
       {options.map((o) => (
         <button
           key={o.value}

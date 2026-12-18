@@ -160,7 +160,7 @@ function SlotCard({ slot, clientName, busy, onAct, highlight }: { slot: Slot; cl
   const full = slot.free === 0;
   return (
     <article
-      className={cx('panel relative flex flex-col gap-3 overflow-hidden p-4', highlight && 'ring-1 ring-accent/50')}
+      className={cx('panel relative flex min-w-0 flex-col gap-3 p-4', highlight && 'ring-1 ring-accent/50')}
       aria-label={`${mod?.name ?? 'Aula'}, ${WEEKDAYS[slot.weekday - 1]} às ${slot.startTime}`}
     >
       <div className="flex items-start justify-between gap-3">

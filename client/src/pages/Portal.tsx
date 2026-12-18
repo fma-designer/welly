@@ -108,7 +108,7 @@ export function Portal({ token }: { token: string }) {
         </section>
       )}
 
-      <section className="panel mb-5 overflow-hidden" aria-labelledby="mine">
+      <section className="panel mb-5" aria-labelledby="mine">
         <h2 id="mine" className="px-4 pb-2 pt-4 text-[15px] font-semibold sm:px-5">As tuas aulas</h2>
         {data.mine.length ? byDay(data.mine).map((d) => (
           <div key={d.date}>
@@ -124,7 +124,7 @@ export function Portal({ token }: { token: string }) {
         )) : <p className="border-t border-line/60 px-4 py-4 text-sm text-muted sm:px-5">Não tens aulas marcadas nos próximos dias.</p>}
       </section>
 
-      <section className="panel overflow-hidden" aria-labelledby="open">
+      <section className="panel" aria-labelledby="open">
         <h2 id="open" className="px-4 pb-1 pt-4 text-[15px] font-semibold sm:px-5">Marcar uma aula</h2>
         <p className="px-4 pb-2 text-xs text-muted sm:px-5">Aulas com lugar livre. Uma aula marcada aqui é só para esse dia.</p>
         {data.open.length ? byDay(data.open).map((d) => (
