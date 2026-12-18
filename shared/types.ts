@@ -64,6 +64,8 @@ export interface Studio {
   mbSubEntity?: string;
   /** Número de telemóvel para onde os clientes enviam pagamentos MB WAY. */
   mbwayPhone?: string;
+  /** Dias para gastar um pack de aulas, a contar da fatura. 0 ou vazio = sem validade. */
+  packValidityDays?: number;
   /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
   remindClasses?: boolean;
   remindPayments?: boolean;
@@ -135,6 +137,8 @@ export interface PackBalance {
   since: string;
   invoiceNumber: string;
   paid: boolean;
+  /** Último dia em que as aulas do pack podem ser usadas. `null` = sem validade. */
+  expiresOn: string | null;
 }
 
 export type PayType = 'fixed' | 'per_session';

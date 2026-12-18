@@ -141,7 +141,7 @@ export function Dashboard() {
   // Cada alerta termina com a ação que o resolve.
   const attention = [
     ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle className={cx('size-4', c.streak >= 3 ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name} tem ${c.streak} faltas seguidas`, tone: c.streak >= 3 ? 'danger' as const : 'warn' as const, tag: 'Contactar' })),
-    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket className={cx('size-4', c.left === 0 ? 'text-danger' : 'text-warn')} aria-hidden />, text: c.left === 0 ? `O pack de ${c.name} acabou${c.over ? ` · mais ${plural(c.over, 'aula', 'aulas')} sem pack` : ''}` : `${c.name}: ${c.left === 1 ? 'resta 1 aula' : `restam ${c.left} aulas`} no pack`, tone: 'warn' as const, tag: 'Renovar' })),
+    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket className={cx('size-4', c.tone === 'danger' ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name}: ${c.label}`, tone: 'warn' as const, tag: 'Renovar' })),
     ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign className="size-4 text-warn" aria-hidden />, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tone: 'warn' as const, tag: 'Cobrar' }] : []),
     ...data.topWaitlist.filter((w) => w.demand >= 2).map((w) => ({
       key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass className="size-4 text-muted" aria-hidden />,

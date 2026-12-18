@@ -1,6 +1,6 @@
 import { RemindersPanel } from '@/components/RemindersPanel';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone } from 'lucide-react';
+import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone, Ticket } from 'lucide-react';
 import type { AccountingProvider, PaymentProvider, Studio as StudioT, VatRegime } from '@shared/types';
 import {
   formatIban, isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT,
@@ -44,6 +44,7 @@ function validate(d: Draft): Partial<Record<Key, string>> {
   if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Email inválido.';
   if (d.country === 'PT' && d.postalCode && !isValidPostalCodePT(d.postalCode)) e.postalCode = 'Formato 0000-000.';
   if (d.iban && !isValidIban(d.iban)) e.iban = 'IBAN inválido. Confirma os dígitos.';
+  if (d.packValidityDays != null && String(d.packValidityDays) !== '' && !/^\d{1,4}$/.test(String(d.packValidityDays))) e.packValidityDays = 'Indica um número de dias.';
   if (d.mbEntity && !/^\d{5}$/.test(d.mbEntity)) e.mbEntity = 'A entidade tem 5 dígitos.';
   if (d.mbSubEntity && !/^\d{3}$/.test(d.mbSubEntity)) e.mbSubEntity = 'A subentidade tem 3 dígitos.';
   if (!!d.mbEntity !== !!d.mbSubEntity) e[d.mbEntity ? 'mbSubEntity' : 'mbEntity'] = 'Preenche a entidade e a subentidade.';
@@ -250,6 +251,12 @@ export function Studio() {
           <F k="sepaCreditorId" label="Identificador de credor SEPA (ICS)" error={err('sepaCreditorId')}
             hint={d.sepaCreditorId && isValidCreditorId(d.sepaCreditorId) ? <span className="text-ok">ICS válido</span> : 'Pede-o ao teu banco. Formato PT00ZZZ000000.'}>
             <input {...input('sepaCreditorId', { placeholder: 'PT00ZZZ000000', className: cx('field num uppercase', err('sepaCreditorId') && 'border-danger/70') })} />
+          </F>
+        </Section>
+
+        <Section icon={<Ticket />} title="Packs de aulas" description="Quanto tempo tem um cliente para gastar um pack, a contar da data da fatura. Duas semanas antes de caducar, o Welly avisa se ainda houver aulas por gastar.">
+          <F k="packValidityDays" label="Validade (dias)" error={err('packValidityDays')} hint="0 ou vazio: os packs não caducam.">
+            <input {...input('packValidityDays', { inputMode: 'numeric', placeholder: '60', className: cx('field num', err('packValidityDays') && 'border-danger/70') })} />
           </F>
         </Section>
 

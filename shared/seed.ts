@@ -98,6 +98,7 @@ export function buildStudio(): Studio {
     mbEntity: '11604',
     mbSubEntity: '999',
     mbwayPhone: '912 345 678',
+    packValidityDays: 60,
     updatedAt: null,
     updatedBy: null,
   };

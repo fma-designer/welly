@@ -224,7 +224,7 @@ type StudioInput = Partial<Omit<Studio, 'id' | 'updatedAt' | 'updatedBy'>>;
 const STUDIO_FIELDS: Array<keyof StudioInput> = [
   'name', 'legalName', 'legalForm', 'nif', 'cae', 'email', 'phone', 'website', 'address', 'postalCode', 'city', 'country',
   'vatRegime', 'defaultVatRate', 'vatExemptionCode', 'accountHolder', 'iban', 'bic', 'bankName', 'sepaCreditorId',
-  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone',
+  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone', 'packValidityDays',
 ];
 
 function cleanStudio(input: StudioInput): StudioInput {
@@ -241,6 +241,7 @@ function cleanStudio(input: StudioInput): StudioInput {
   if (out.sepaCreditorId !== undefined) out.sepaCreditorId = out.sepaCreditorId.replace(/\s+/g, '').toUpperCase();
   if (out.country !== undefined) out.country = out.country.toUpperCase() || 'PT';
   if (out.defaultVatRate !== undefined) out.defaultVatRate = Number(out.defaultVatRate);
+  if (out.packValidityDays !== undefined) out.packValidityDays = Math.max(0, Math.round(Number(String(out.packValidityDays).replace(',', '.')) || 0));
   return out;
 }
 
@@ -345,11 +346,36 @@ interface ClientStats {
 }
 
 
-/** «resta 1 aula de 10», «pack de 10 aulas gasto». */
-export function packLabel(p: PackBalance): string {
+/** Dias antes de caducar a partir dos quais um pack com aulas por gastar pede atenção. */
+export const PACK_EXPIRY_WARN = 14;
+
+/**
+ * Estado de um pack num dia: se pede atenção (a acabar, gasto, a caducar ou caducado), o texto curto e o tom.
+ * Partilhado pelo servidor e pela interface, para dizerem sempre o mesmo.
+ */
+export function packState(p: PackBalance, today: string) {
   const over = p.used - p.size;
-  if (over > 0) return `pack de ${p.size} aulas gasto, mais ${over === 1 ? '1 aula' : `${over} aulas`} sem pack`;
-  return p.left === 0 ? `pack de ${p.size} aulas gasto` : `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}`;
+  const expired = !!p.expiresOn && p.expiresOn < today;
+  const daysLeft = p.expiresOn ? diffDays(today, p.expiresOn) : null;
+  const aulas = (n: number) => (n === 1 ? '1 aula' : `${n} aulas`);
+  if (expired) {
+    return { attention: p.left > 0, tone: 'danger' as const, short: 'Pack caducado',
+      label: p.left > 0 ? `pack caducou a ${ptDate(p.expiresOn!)} com ${aulas(p.left)} por gastar` : `pack de ${p.size} aulas gasto` };
+  }
+  if (over > 0) return { attention: true, tone: 'danger' as const, short: 'Pack gasto', label: `pack de ${p.size} aulas gasto, mais ${aulas(over)} sem pack` };
+  if (p.left === 0) return { attention: true, tone: 'danger' as const, short: 'Pack gasto', label: `pack de ${p.size} aulas gasto` };
+  if (daysLeft !== null && daysLeft <= PACK_EXPIRY_WARN) {
+    return { attention: true, tone: 'warn' as const, short: `Caduca a ${ptDate(p.expiresOn!)}`,
+      label: `${aulas(p.left)} por gastar até ${ptDate(p.expiresOn!)}` };
+  }
+  const low = p.left <= PACK_LOW;
+  return { attention: low, tone: low ? 'warn' as const : 'neutral' as const, short: `Pack: ${p.left === 1 ? 'resta 1' : `restam ${p.left}`}`,
+    label: `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}` };
+}
+
+/** «resta 1 aula de 10», «pack de 10 aulas gasto», «pack caducou a 12/01 com 3 aulas por gastar». */
+export function packLabel(p: PackBalance, today: string): string {
+  return packState(p, today).label;
 }
 
 /** A partir de quantas aulas por gastar o pack aparece como «a acabar». */
@@ -377,10 +403,15 @@ function packBalances(db: Db, groups: Map<string, Attendance[]>): Map<string, Pa
     const cur = latest.get(inv.clientId);
     if (!cur || inv.issueDate > cur.inv.issueDate || (inv.issueDate === cur.inv.issueDate && inv.number > cur.inv.number)) latest.set(inv.clientId, { inv, size });
   }
+  // A validade é a do estúdio dono da fatura (a vista do estúdio vê todos os estúdios na tabela studios).
+  const validityOf = new Map(db.all('studios').map((st) => [st.id, Number(st.packValidityDays ?? 0)]));
   const out = new Map<string, PackBalance>();
   for (const [clientId, { inv, size }] of latest) {
-    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && a.status !== 'justificada').length;
-    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago' });
+    const validity = validityOf.get(inv.studioId ?? '') ?? 0;
+    const expiresOn = validity > 0 ? addDays(inv.issueDate, validity - 1) : null;
+    // Depois de caducar, as aulas já não contam contra o pack.
+    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && (!expiresOn || a.date <= expiresOn) && a.status !== 'justificada').length;
+    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago', expiresOn });
   }
   return out;
 }
@@ -1963,8 +1994,8 @@ const dashboard = {
       .map((c) => ({ id: c.id, name: c.name, streak: stats.get(c.id)!.absenceStreak }))
       .sort((a, b) => b.streak - a.streak);
     const packsLow = allClients
-      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && stats.get(c.id)!.pack!.left <= PACK_LOW)
-      .map((c) => { const p = stats.get(c.id)!.pack!; return { id: c.id, name: c.name, left: p.left, size: p.size, over: Math.max(0, p.used - p.size) }; })
+      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && packState(stats.get(c.id)!.pack!, t).attention)
+      .map((c) => { const p = stats.get(c.id)!.pack!; const ps = packState(p, t); return { id: c.id, name: c.name, left: p.left, size: p.size, label: ps.label, tone: ps.tone }; })
       .sort((a, b) => a.left - b.left);
     return {
       today: t,
@@ -2053,7 +2084,7 @@ const followup = {
         add('pagamento', `${total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })} desde ${ptDate(oldest)}`);
       }
       if (c.status !== 'inativo' && (st?.absenceStreak ?? 0) >= 2) add('faltas', `${st!.absenceStreak} faltas sem aviso`);
-      if (c.status !== 'inativo' && st?.pack && st.pack.left <= PACK_LOW) add('pack', packLabel(st.pack));
+      if (c.status !== 'inativo' && st?.pack && packState(st.pack, t).attention) add('pack', packLabel(st.pack, t));
       if (c.status === 'experimental') add('experimental', st?.lastVisit ? `veio a ${ptDate(st.lastVisit)}` : 'ainda sem aula registada');
       if (c.status === 'ativo') {
         const away = st?.lastVisit ? diffDays(st.lastVisit, t) : null;
@@ -2210,7 +2241,7 @@ export const portal = {
     return {
       studio: { name: studio.name, phone: studio.phone, email: studio.email },
       client: { firstName: client.name.split(' ')[0], plan: client.plan },
-      pack: pack && { left: pack.left, size: pack.size },
+      pack: pack && { left: pack.left, size: pack.size, expiresOn: pack.expiresOn, expired: !!pack.expiresOn && pack.expiresOn < todayISO(now) },
       cancelHours: PORTAL_CANCEL_HOURS,
       days: PORTAL_DAYS,
       // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).

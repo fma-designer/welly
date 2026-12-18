@@ -88,9 +88,11 @@ export function Portal({ token }: { token: string }) {
       </header>
 
       {data.pack && (
-        <div className={cx('mb-5 flex items-center gap-3 rounded-2xl p-4 text-sm', data.pack.left <= 2 ? 'bg-warn/15 text-ink' : 'bg-accent-soft text-ink')}>
+        <div className={cx('mb-5 flex items-center gap-3 rounded-2xl p-4 text-sm', data.pack.left <= 2 || data.pack.expired ? 'bg-warn/15 text-ink' : 'bg-accent-soft text-ink')}>
           <Ticket className="size-5 shrink-0" aria-hidden />
-          <p className="num">{data.pack.left === 0 ? `O teu pack de ${data.pack.size} aulas acabou. Fala connosco para renovar.` : `Tens ${plural(data.pack.left, 'aula', 'aulas')} por gastar no teu pack de ${data.pack.size}.`}</p>
+          <p className="num">{data.pack.expired ? `O teu pack de ${data.pack.size} aulas caducou. Fala connosco para renovar.`
+            : data.pack.left === 0 ? `O teu pack de ${data.pack.size} aulas acabou. Fala connosco para renovar.`
+            : `Tens ${plural(data.pack.left, 'aula', 'aulas')} por gastar no teu pack de ${data.pack.size}${data.pack.expiresOn ? `, até ${dateFull(data.pack.expiresOn)}` : ''}.`}</p>
         </div>
       )}
 
