@@ -167,7 +167,9 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: ReactNode }>; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1.5 overflow-x-auto p-0.5">
+    // O deslizamento horizontal corta tudo o que sai da caixa: a folga em baixo (desfeita com margem negativa)
+    // deixa caber a sombra da opção escolhida.
+    <div role="radiogroup" aria-label={label} className="-mx-1 -mb-4 -mt-1 inline-flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto px-1 pb-4 pt-1">
       {options.map((o) => (
         <button
           key={o.value}
