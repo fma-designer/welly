@@ -1,7 +1,7 @@
 // Referências Multibanco geradas localmente pelo algoritmo «offline» da ifthenpay
 // (https://ifthenpay.com/docs/en/guides/multibanco/). Precisa de um contrato com a ifthenpay, que dá a
 // entidade (5 dígitos) e a subentidade (3 dígitos). O pagamento chega à conta do estúdio e é conciliado
-// pela referência; enquanto não houver ligação automática, a equipa marca a fatura como paga à mão.
+// pela referência: com o aviso da ifthenpay ligado (WELLY_IFTHENPAY_KEY), a fatura fica paga sozinha; senão a equipa marca-a à mão.
 
 const WEIGHTS = [51, 73, 17, 89, 38, 62, 45, 53, 15, 50, 5, 49, 34, 81, 76, 27, 90, 9, 30, 3];
 

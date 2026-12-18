@@ -25,18 +25,21 @@ function fromRow<T>(table: TableName, row: Record<string, unknown>): T {
   return out as T;
 }
 
+/** Nome de coluna entre aspas: algumas (como «to») são palavras reservadas do SQL. */
+const q = (col: string) => `"${col}"`;
+
 /** Implementação SQLite (better-sqlite3) da interface Db partilhada. Cada entidade tem uma tabela com colunas reais. */
 export class SqliteDb implements Db {
   constructor(public sql: Database.Database) {
     sql.pragma('journal_mode = WAL');
     sql.pragma('foreign_keys = ON');
     for (const t of tableNames) {
-      const cols = Object.entries(schema[t]).map(([f, type]) => `${snake(f)} ${SQL_TYPE[type]}${f === 'id' ? ' PRIMARY KEY' : ''}`);
+      const cols = Object.entries(schema[t]).map(([f, type]) => `${q(snake(f))} ${SQL_TYPE[type]}${f === 'id' ? ' PRIMARY KEY' : ''}`);
       sql.exec(`CREATE TABLE IF NOT EXISTS ${t} (${cols.join(', ')})`);
       // Migração simples: colunas novas no esquema são acrescentadas a bases de dados já existentes.
       const existing = new Set((sql.prepare(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name));
       for (const [f, type] of Object.entries(schema[t])) {
-        if (!existing.has(snake(f))) sql.exec(`ALTER TABLE ${t} ADD COLUMN ${snake(f)} ${SQL_TYPE[type]}`);
+        if (!existing.has(snake(f))) sql.exec(`ALTER TABLE ${t} ADD COLUMN ${q(snake(f))} ${SQL_TYPE[type]}`);
       }
     }
     sql.exec(`
@@ -62,14 +65,14 @@ export class SqliteDb implements Db {
   insert<T extends TableName>(table: T, row: Tables[T]): Tables[T] {
     const data = toRow(table, row as unknown as Record<string, unknown>);
     const cols = Object.keys(data);
-    this.sql.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(data);
+    this.sql.prepare(`INSERT INTO ${table} (${cols.map(q).join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(data);
     return row;
   }
   update<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>): Tables[T] {
     const data = toRow(table, patch as Record<string, unknown>);
     delete data.id;
     const cols = Object.keys(data);
-    if (cols.length) this.sql.prepare(`UPDATE ${table} SET ${cols.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @__id`).run({ ...data, __id: id });
+    if (cols.length) this.sql.prepare(`UPDATE ${table} SET ${cols.map((c) => `${q(c)} = @${c}`).join(', ')} WHERE id = @__id`).run({ ...data, __id: id });
     const updated = this.get(table, id);
     if (!updated) throw new Error(`Registo não encontrado: ${table}/${id}`);
     return updated;

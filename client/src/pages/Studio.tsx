@@ -260,7 +260,7 @@ export function Studio() {
           </F>
         </Section>
 
-        <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá.">
+        <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá. Com o aviso de pagamento da ifthenpay ligado, a fatura fica paga e o recibo sai sozinho quando o cliente paga.">
           <F k="mbEntity" label="Entidade Multibanco" error={err('mbEntity')} hint="5 dígitos.">
             <input {...input('mbEntity', { inputMode: 'numeric', maxLength: 5, placeholder: '00000', className: cx('field num', err('mbEntity') && 'border-danger/70') })} />
           </F>

@@ -2,10 +2,10 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
 import { emailQueue, emailSender, mailEnabled } from './mail';
-import { ApiError, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { ApiError, ifthenpayPaid, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -14,6 +14,8 @@ const queueEmails = emailQueue(db);
 const sendEmails = emailSender();
 /** Endereço público da app, para o link de marcações nos lembretes (ex.: https://app.estudio.pt). */
 const publicUrl = process.env.WELLY_PUBLIC_URL || undefined;
+/** Chave anti-phishing combinada com a ifthenpay para os avisos de pagamento (callback). */
+const ifthenpayKey = process.env.WELLY_IFTHENPAY_KEY || '';
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
@@ -114,6 +116,29 @@ function portalRoute(fn: (token: string, input: { key: string }) => unknown) {
 app.get('/api/portal/:token', portalRoute((token) => portal.view(db, token, new Date())));
 app.post('/api/portal/:token/book', portalRoute((token, input) => portal.book(db, token, new Date(), input)));
 app.post('/api/portal/:token/cancel', portalRoute((token, input) => portal.cancel(db, token, new Date(), input, { sendEmails, publicUrl })));
+
+/**
+ * Aviso de pagamento da ifthenpay (callback Multibanco). Configurar na ifthenpay o endereço
+ * `<WELLY_PUBLIC_URL>/api/ifthenpay/callback?key=[ANTI_PHISHING_KEY]&entity=[ENTITY]&reference=[REFERENCE]&amount=[AMOUNT]&payment_datetime=[PAYMENT_DATETIME]`
+ * com a mesma chave em WELLY_IFTHENPAY_KEY. Responde 200 quando a fatura fica paga (ou já estava);
+ * qualquer outra resposta faz a ifthenpay tentar de novo mais tarde.
+ */
+app.get('/api/ifthenpay/callback', (req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  const q = (k: string) => (typeof req.query[k] === 'string' ? (req.query[k] as string) : '');
+  if (!ifthenpayKey) return res.status(404).json({ error: 'Pagamentos automáticos desligados.' });
+  const key = Buffer.from(q('key')), want = Buffer.from(ifthenpayKey);
+  if (key.length !== want.length || !timingSafeEqual(key, want)) return res.status(403).json({ error: 'Chave inválida.' });
+  try {
+    const r = ifthenpayPaid(db, new Date(), { entity: q('entity'), reference: q('reference'), amount: q('amount'), paidAt: q('payment_datetime') });
+    if (r.status === 'desconhecida') return res.status(404).json({ data: r });
+    res.json({ data: r });
+  } catch (e) {
+    if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+    console.error(e);
+    res.status(500).json({ error: 'Algo correu mal do nosso lado.' });
+  }
+});
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 

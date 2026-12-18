@@ -33,6 +33,12 @@ e `WELLY_MAIL_FROM` (endereço remetente, ex.: `ola@welly.pt`). Sem elas, as cam
 email do estúdio, e os lembretes automáticos ficam desligados. `WELLY_PUBLIC_URL` (ex.: `https://app.estudio.pt`)
 põe o link de marcações de cada cliente no lembrete da aula.
 
+Pagamentos Multibanco confirmados sozinhos (opcional): define `WELLY_IFTHENPAY_KEY` com a chave anti-phishing
+combinada com a ifthenpay e pede-lhes para ativarem o callback para
+`<WELLY_PUBLIC_URL>/api/ifthenpay/callback?key=[ANTI_PHISHING_KEY]&entity=[ENTITY]&reference=[REFERENCE]&amount=[AMOUNT]&payment_datetime=[PAYMENT_DATETIME]`.
+Quando um cliente paga a referência de uma fatura, ela fica paga e o recibo é emitido. Se a mesma referência
+servir a duas faturas em aberto, o Welly não escolhe: cria uma tarefa para a equipa confirmar.
+
 ### Contas de exemplo (base de dados local)
 
 Palavra-passe de todas: `welly2026`

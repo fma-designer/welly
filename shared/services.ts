@@ -24,6 +24,7 @@ export const uid = (prefix: string) =>
 const iso = (ctx: Ctx) => ctx.now.toISOString();
 const today = (ctx: Ctx) => todayISO(ctx.now);
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
 const ptDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 function requireAdmin(ctx: Ctx, what = 'esta ação') {
@@ -261,7 +262,6 @@ export function paymentInfo(st: Studio, inv: Pick<Invoice, 'number' | 'total'>) 
 /** As mesmas instruções em texto, para emails e mensagens. */
 export function paymentText(st: Studio, inv: Pick<Invoice, 'number' | 'total'>): string {
   const p = paymentInfo(st, inv);
-  const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
   const lines: string[] = [];
   if (p.multibanco) lines.push(`- Multibanco: Entidade ${p.multibanco.entity} · Referência ${p.multibanco.reference} · Valor ${eurS(p.multibanco.amount)}`);
   if (p.mbway) lines.push(`- MB WAY para o ${p.mbway}, com a referência ${inv.number}`);
@@ -1365,6 +1365,24 @@ function nextNumber(rows: { number: string }[], prefix: string, year: string) {
 
 const PAYMENT_METHODS: PaymentMethod[] = ['MB WAY', 'Multibanco', 'Numerário', 'Transferência', 'Cartão'];
 
+/** Regista o pagamento de uma fatura em aberto e emite o recibo interno numerado. */
+function issueReceipt(db: Db, ctx: Ctx, inv: Invoice, method: PaymentMethod, note = '') {
+  const r: Receipt = {
+    id: uid('rec'),
+    number: nextNumber(db.all('receipts'), 'RI', today(ctx).slice(0, 4)),
+    invoiceId: inv.id,
+    clientId: inv.clientId,
+    amount: inv.total,
+    method,
+    issuedAt: iso(ctx),
+    issuedBy: ctx.user.id,
+  };
+  db.insert('receipts', r);
+  db.update('invoices', inv.id, { status: 'pago', paidAt: iso(ctx), method, receiptId: r.id });
+  log(db, ctx, 'pagamento', `Recibo ${r.number} emitido (${inv.number})${note}.`);
+  return r;
+}
+
 const billing = {
   list(db: Db, ctx: Ctx, input: { status?: string; month?: string } = {}) {
     const names = new Map(db.all('clients').map((c) => [c.id, c.name]));
@@ -1443,20 +1461,7 @@ const billing = {
       const inv = must(db.get('invoices', input.id), 'Fatura');
       if (inv.status !== 'pendente') throw new ApiError(409, `A fatura ${inv.number} já está ${inv.status}.`);
       if (!PAYMENT_METHODS.includes(input.method)) throw new ApiError(400, 'Método de pagamento inválido.');
-      const r: Receipt = {
-        id: uid('rec'),
-        number: nextNumber(db.all('receipts'), 'RI', today(ctx).slice(0, 4)),
-        invoiceId: inv.id,
-        clientId: inv.clientId,
-        amount: inv.total,
-        method: input.method,
-        issuedAt: iso(ctx),
-        issuedBy: ctx.user.id,
-      };
-      db.insert('receipts', r);
-      db.update('invoices', inv.id, { status: 'pago', paidAt: iso(ctx), method: input.method, receiptId: r.id });
-      log(db, ctx, 'pagamento', `Recibo ${r.number} emitido (${inv.number}).`);
-      return r;
+      return issueReceipt(db, ctx, inv, input.method);
     });
   },
   cancel(db: Db, ctx: Ctx, input: { id: string; reason?: string }) {
@@ -1486,7 +1491,7 @@ const billing = {
     const by = db.get('staff', r.issuedBy);
     const st = currentStudio(db, ctx);
     return {
-      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? '—',
+      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? (r.issuedBy === IFTHENPAY_USER ? 'ifthenpay (automático)' : '—'),
       studio: { name: st.name, legalName: st.legalName, nif: st.nif, address: st.address, postalCode: st.postalCode, city: st.city },
     };
   },
@@ -2332,6 +2337,62 @@ function offerFreedSeat(db: Db, ctx: Ctx, key: string, freedBy: string) {
   });
   log(db, ctx, 'automacao', `Vaga em ${mod} (${when}) oferecida a ${c.name}, da lista de espera${emailed ? ' por email' : ''}.`);
   return c.id;
+}
+
+/* ───────────────────────────── Pagamentos automáticos (ifthenpay) ───────────────────────────── */
+
+/** Quem fica como emissor dos recibos passados pelo aviso da ifthenpay. */
+export const IFTHENPAY_USER = 'ifthenpay';
+
+export type IfthenpayResult =
+  | { status: 'pago'; invoice: string; receipt: string }
+  | { status: 'já paga'; invoice: string }
+  | { status: 'ambígua'; invoices: string[] }
+  | { status: 'desconhecida' };
+
+/**
+ * Aviso de pagamento da ifthenpay (callback): um cliente pagou uma referência Multibanco.
+ * Procura a fatura em aberto do estúdio com essa entidade, referência e valor, marca-a como paga e emite o recibo.
+ * A chave anti-phishing é verificada antes, no servidor. Repetir o mesmo aviso não paga duas vezes.
+ */
+export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; reference: string; amount: string | number; paidAt?: string }): IfthenpayResult {
+  const entity = String(input.entity ?? '').trim();
+  const reference = String(input.reference ?? '').replace(/\D/g, '');
+  const amount = round2(Number(String(input.amount ?? '').replace(',', '.')));
+  if (!/^\d{5}$/.test(entity) || !/^\d{9}$/.test(reference) || !(amount > 0)) throw new ApiError(400, 'Aviso de pagamento incompleto.');
+  const refOf = (st: Studio, inv: Invoice) => paymentInfo(st, inv).multibanco?.reference.replace(/\D/g, '');
+  const hits: { st: Studio; inv: Invoice }[] = [];
+  for (const st of db.all('studios').filter((x) => x.mbEntity === entity)) {
+    const sdb = scopedDb(db, st.id);
+    for (const inv of sdb.all('invoices')) {
+      if (inv.status !== 'anulado' && round2(inv.total) === amount && refOf(st, inv) === reference) hits.push({ st, inv });
+    }
+  }
+  const open = hits.filter((h) => h.inv.status === 'pendente');
+  if (!open.length) {
+    const paid = hits.find((h) => h.inv.status === 'pago');
+    return paid ? { status: 'já paga', invoice: paid.inv.number } : { status: 'desconhecida' };
+  }
+  if (open.length > 1) {
+    // A referência só usa os últimos 4 dígitos do número da fatura: com duas faturas iguais em aberto, decide a equipa.
+    for (const { st, inv } of open) {
+      const sdb = scopedDb(db, st.id);
+      const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: st.id };
+      const autoKey = `mb:${reference}:${inv.id}`;
+      if (sdb.all('tasks').some((t) => t.automationKey === autoKey)) continue;
+      createTask(sdb, ctx, {
+        title: `Confirmar pagamento Multibanco de ${eurS(amount)}`,
+        description: `A ifthenpay avisou um pagamento na referência ${formatMbReference(reference)} (${eurS(amount)}), que serve a mais do que uma fatura em aberto (${open.map((h) => h.inv.number).join(', ')}). Vê no extrato qual foi e marca-a como paga.`,
+        priority: 'alta', assigneeId: null, clientId: inv.clientId, dueDate: today(ctx), source: 'follow-up', automationKey: autoKey,
+      });
+    }
+    return { status: 'ambígua', invoices: open.map((h) => h.inv.number) };
+  }
+  const { st, inv } = open[0];
+  const sdb = scopedDb(db, st.id);
+  const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: st.id };
+  const r = sdb.transaction(() => issueReceipt(sdb, ctx, inv, 'Multibanco', ', pago por Multibanco e confirmado pela ifthenpay'));
+  return { status: 'pago', invoice: inv.number, receipt: r.number };
 }
 
 /* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
