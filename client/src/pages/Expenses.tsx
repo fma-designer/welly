@@ -8,7 +8,7 @@ import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { dateShort, eur, eur0, monthLabel } from '@/lib/format';
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Textarea, cx } from '@/components/ui';
-import { InOutColumns } from '@/components/charts';
+import { InOutLines } from '@/components/charts';
 import { useToast } from '@/components/toast';
 import { useConfirm } from '@/components/confirm';
 import { MonthPicker } from './Teachers';
@@ -222,12 +222,12 @@ export function Expenses() {
               meta={history.length > 1 ? `Entrou e saiu em cada mês, com o resultado por baixo. Total: ${signed0(history.reduce((n, h) => n + h.profit, 0))}.` : undefined}
               action={history.length > 1 ? (
                 <div className="flex shrink-0 items-center gap-3 text-xs text-muted">
-                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" aria-hidden />Entrou</span>
-                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink/25" aria-hidden />Saiu</span>
+                  <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-accent" aria-hidden />Entrou</span>
+                  <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-ink/55" aria-hidden />Saiu</span>
                 </div>
               ) : undefined}>
               {history.length > 1 ? (
-                <InOutColumns format={signed0}
+                <InOutLines format={signed0}
                   label={`Entrou e saiu por mês: ${history.map((h) => `${monthShort(h.month)} entrou ${eur0(h.revenue)}, saiu ${eur0(h.costs)}`).join('; ')}`}
                   data={history.map((h) => ({
                     key: h.month, label: monthShort(h.month), income: h.revenue, costs: h.costs, result: h.profit, current: h.month === month,

@@ -194,44 +194,55 @@ export function ProfitColumns({ data, label }: { data: Array<{ key: string; labe
   );
 }
 
-/* ───────────── Entrou e saiu, mês a mês (o resultado por baixo de cada mês) ───────────── */
+/* ───────────── Entrou e saiu, mês a mês (duas linhas, o resultado por baixo de cada mês) ───────────── */
 
 /**
- * Duas colunas por mês a crescer da mesma base: o que entrou (acento) e o que saiu (tinta clara).
- * O resultado do mês fica escrito por baixo, sem barras a cair do topo quando há prejuízo.
+ * Duas linhas na mesma escala: o que entrou (acento, com área suave por baixo) e o que saiu (tinta, tracejada).
+ * O resultado do mês fica escrito por baixo do nome; ao passar o rato aparece a guia com os dois valores.
  */
-export function InOutColumns({ data, label, format }: {
+export function InOutLines({ data, label, format }: {
   data: Array<{ key: string; label: string; income: number; costs: number; result: number; current?: boolean; tip: string }>;
   label: string;
   format: (n: number) => string;
 }) {
   const [box, W] = useWidth(420);
-  const H = 232, P = { l: 4, r: 4, t: 24, b: 50 };
+  const gid = useId().replace(/:/g, '');
+  const H = 236, P = { l: 4, r: 4, t: 26, b: 50 };
   const max = niceMax(Math.max(1, ...data.map((d) => Math.max(d.income, d.costs))));
   const band = (W - P.l - P.r) / data.length;
-  const bw = Math.max(8, Math.min(20, band * 0.26));
-  const gap = 3;
+  const x = (i: number) => P.l + band * i + band / 2;
   const y = (v: number) => P.t + (1 - v / max) * (H - P.t - P.b);
   const [hover, setHover] = useState<number | null>(null);
-  const grid = [0.5, 1].map((f) => max * f);
+  const inPts = data.map((d, i) => [x(i), y(d.income)] as [number, number]);
+  const outPts = data.map((d, i) => [x(i), y(d.costs)] as [number, number]);
+  const inPath = smoothPath(inPts);
+  const area = data.length > 1 ? `${inPath}L${x(data.length - 1)},${y(0)}L${x(0)},${y(0)}Z` : '';
   return (
     <div ref={box} className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={label}>
-        {grid.map((g) => <line key={g} x1={P.l} x2={W - P.r} y1={y(g)} y2={y(g)} stroke="rgb(var(--line))" strokeDasharray="2 4" />)}
+        <defs>
+          <linearGradient id={`in-${gid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="rgb(var(--accent))" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="rgb(var(--accent))" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0.5, 1].map((f) => <line key={f} x1={P.l} x2={W - P.r} y1={y(max * f)} y2={y(max * f)} stroke="rgb(var(--line))" strokeDasharray="2 4" />)}
         <line x1={P.l} x2={W - P.r} y1={y(0)} y2={y(0)} stroke="rgb(var(--line))" />
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P.t - 6} y2={y(0)} stroke="rgb(var(--ink) / 0.25)" />}
+        {area && <path d={area} fill={`url(#in-${gid})`} className="anim-fade" />}
+        <path d={smoothPath(outPts)} fill="none" stroke="rgb(var(--ink) / 0.55)" strokeWidth="2" strokeDasharray="5 5" strokeLinecap="round" />
+        <path d={inPath} fill="none" stroke="rgb(var(--accent))" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
         {data.map((d, i) => {
-          const cx0 = P.l + band * i + band / 2;
-          const dim = hover !== null && hover !== i ? 0.45 : 1;
-          const top = Math.min(y(d.income), y(d.costs));
+          const on = hover === i || (hover === null && d.current);
           return (
             <g key={d.key} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={d.tip} role="img" className="outline-none">
               <title>{d.tip}</title>
-              <rect x={cx0 - band / 2} y={P.t - 18} width={band} height={H - P.t + 18} rx={12} fill={hover === i ? 'rgb(var(--raised) / 0.7)' : 'transparent'} />
-              <path d={colPath(cx0 - gap / 2 - bw, y(d.income), bw, y(0) - y(d.income))} fill="rgb(var(--accent))" opacity={dim} />
-              <path d={colPath(cx0 + gap / 2, y(d.costs), bw, y(0) - y(d.costs))} fill="rgb(var(--ink) / 0.22)" opacity={dim} />
-              {hover === i && <text x={cx0} y={top - 8} textAnchor="middle" className="num fill-ink text-[11px] font-medium">{compact(d.income)} / {compact(d.costs)}</text>}
-              <text x={cx0} y={H - 28} textAnchor="middle" className={cx('text-[11px]', d.current ? 'fill-ink font-semibold' : 'fill-muted')}>{d.label}</text>
-              <text x={cx0} y={H - 10} textAnchor="middle" className={cx('num text-[11px] font-medium', d.result < 0 ? 'fill-loss-ink' : 'fill-ink')}>{format(d.result)}</text>
+              <rect x={x(i) - band / 2} y={P.t - 20} width={band} height={H - P.t + 20} fill="transparent" />
+              <circle cx={x(i)} cy={y(d.costs)} r={on ? 4.5 : 3} fill="rgb(var(--panel, var(--surface)))" stroke="rgb(var(--ink) / 0.7)" strokeWidth="2" />
+              <circle cx={x(i)} cy={y(d.income)} r={on ? 5.5 : 3.5} fill={on ? 'rgb(var(--accent))' : 'rgb(var(--panel, var(--surface)))'} stroke="rgb(var(--accent))" strokeWidth="2.5" />
+              {hover === i && <text x={x(i)} y={Math.min(y(d.income), y(d.costs)) - 12} textAnchor="middle" className="num fill-ink text-[11px] font-medium">{compact(d.income)} / {compact(d.costs)}</text>}
+              <text x={x(i)} y={H - 28} textAnchor="middle" className={cx('text-[11px]', d.current ? 'fill-ink font-semibold' : 'fill-muted')}>{d.label}</text>
+              <text x={x(i)} y={H - 10} textAnchor="middle" className={cx('num text-[11px] font-medium', d.result < 0 ? 'fill-loss-ink' : 'fill-ink')}>{format(d.result)}</text>
             </g>
           );
         })}
