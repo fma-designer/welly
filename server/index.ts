@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
 import { emailQueue, emailSender, mailEnabled } from './mail';
-import { ApiError, ifthenpayPaid, mbwayClosed, mbwayOwn, mbwayPaid, mbwayPrepare, mbwayRecord, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { ApiError, clientCalendar, ifthenpayPaid, teacherCalendar, mbwayClosed, mbwayOwn, mbwayPaid, mbwayPrepare, mbwayRecord, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -148,6 +148,24 @@ app.get('/api/ifthenpay/callback', (req, res) => {
     res.status(500).json({ error: 'Algo correu mal do nosso lado.' });
   }
 });
+
+/** Calendários para subscrever no telemóvel: as aulas do cliente (pelo link de marcações) e as de cada professor. */
+function icsRoute(fn: (token: string) => string) {
+  return (req: Request, res: Response) => {
+    res.setHeader('cache-control', 'no-store');
+    try {
+      const body = fn(String(req.params.token).replace(/\.ics$/, ''));
+      res.type('text/calendar; charset=utf-8').setHeader('content-disposition', 'inline; filename="welly.ics"');
+      res.send(body);
+    } catch (e) {
+      if (e instanceof ApiError) return res.status(e.status).type('text/plain').send(e.message);
+      console.error(e);
+      res.status(500).type('text/plain').send('Erro');
+    }
+  };
+}
+app.get('/api/portal/:token/aulas.ics', icsRoute((token) => clientCalendar(db, token, new Date())));
+app.get('/api/calendario/:token', icsRoute((token) => teacherCalendar(db, token, new Date())));
 
 /** Respostas de erro da ifthenpay ao pedido MB WAY, em linguagem do cliente. */
 const MBWAY_INIT_ERRORS: Record<string, string> = {

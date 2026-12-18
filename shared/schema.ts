@@ -20,7 +20,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
   },
   teachers: {
     id: 'text', studioId: 'text', name: 'text', email: 'text', phone: 'text', bio: 'text', color: 'text', payType: 'text',
-    fixedMonthly: 'real', perSessionRate: 'real', modalityIds: 'json', active: 'bool',
+    fixedMonthly: 'real', perSessionRate: 'real', modalityIds: 'json', active: 'bool', calendarToken: 'text',
   },
   modalities: {
     id: 'text', studioId: 'text', name: 'text', description: 'text', color: 'text', durationMin: 'int', capacity: 'int',

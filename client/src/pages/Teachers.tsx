@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SummaryCards } from '@/components/SummaryCards';
-import { CalendarCheck2, TrendingUp, Wallet } from 'lucide-react';
+import { CalendarCheck2, CalendarPlus, TrendingUp, Wallet } from 'lucide-react';
 import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, UserRound } from 'lucide-react';
 import type { PayType, Teacher } from '@shared/types';
 import { addDays, monthBounds, todayISO } from '@shared/dates';
@@ -8,6 +8,7 @@ import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
 import { eur, monthLabel } from '@/lib/format';
+import { CalendarLinkModal } from '@/components/CalendarLinkModal';
 import { Avatar, Badge, Button, Checkbox, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Spinner, Textarea } from '@/components/ui';
 import { useToast } from '@/components/toast';
 
@@ -88,6 +89,7 @@ export function Teachers() {
   const { data, error, loading, reload } = useOp('teachers.list', { month });
   const L = useLookups();
   const [editing, setEditing] = useState<Teacher | 'new' | null>(null);
+  const [calendar, setCalendar] = useState<Teacher | null>(null);
   const totalDue = (data ?? []).reduce((n, t) => n + t.payroll.amountDue, 0);
   const totalProjected = (data ?? []).reduce((n, t) => n + t.payroll.amountProjected, 0);
   const sessions = (data ?? []).reduce((n, t) => n + t.payroll.sessionsDone, 0);
@@ -118,7 +120,7 @@ export function Teachers() {
                   <th className="px-4 py-3 text-right font-medium">Dadas / previstas</th>
                   <th className="px-4 py-3 text-right font-medium">A pagar</th>
                   <th className="px-4 py-3 text-right font-medium">Previsão</th>
-                  {isAdmin && <th className="w-12 px-2 py-3"><span className="sr-only">Ações</span></th>}
+                  <th className="w-12 px-2 py-3"><span className="sr-only">Ações</span></th>
                 </tr></thead>
                 <tbody className="divide-y divide-line/50">
                   {data.map((t) => (
@@ -144,7 +146,10 @@ export function Teachers() {
                       <td className="num whitespace-nowrap px-4 py-3 text-right">{t.payroll.sessionsDone} / {t.payroll.sessionsPlanned}{t.payroll.cancelled > 0 && <span className="block text-xs text-muted">{t.payroll.cancelled} cancelada{t.payroll.cancelled > 1 ? 's' : ''}</span>}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right font-medium">{t.payHidden ? <Lock className="ml-auto size-4 text-muted" aria-label="Protegido" /> : eur(t.payroll.amountDue)}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right text-muted">{t.payHidden ? '—' : eur(t.payroll.amountProjected)}</td>
-                      {isAdmin && <td className="px-2 py-3"><IconButton label={`Editar ${t.name}`} onClick={() => setEditing(t)}><Pencil className="size-4" /></IconButton></td>}
+                      <td className="px-2 py-3"><div className="flex justify-end gap-1">
+                        <IconButton label={`Calendário de ${t.name} no telemóvel`} onClick={() => setCalendar(t)}><CalendarPlus className="size-4" /></IconButton>
+                        {isAdmin && <IconButton label={`Editar ${t.name}`} onClick={() => setEditing(t)}><Pencil className="size-4" /></IconButton>}
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -153,6 +158,7 @@ export function Teachers() {
           </div>
         </>
       )}
+      {calendar && <CalendarLinkModal teacher={calendar} onClose={() => setCalendar(null)} />}
       {editing && <TeacherForm teacher={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );

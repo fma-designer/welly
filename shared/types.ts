@@ -159,6 +159,8 @@ export interface Teacher {
   perSessionRate: number;
   modalityIds: string[];
   active: boolean;
+  /** Segredo do endereço do calendário do professor (para subscrever as aulas no telemóvel). */
+  calendarToken?: string | null;
 }
 
 export interface Modality {

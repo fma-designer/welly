@@ -9,6 +9,7 @@ import type {
 } from './types';
 import { addDays, addMinutes, diffDays, isoWeekday, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
 import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, seatedOn, sessionKey } from './projection';
+import { buildIcs, type IcsEvent } from './ics';
 import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
@@ -746,6 +747,15 @@ const teachers = {
       active: input.active ?? true,
     };
     return db.insert('teachers', t);
+  },
+  /** Endereço do calendário do professor (para subscrever no telemóvel). `renew` troca o segredo. */
+  calendarLink(db: Db, ctx: Ctx, input: { id: string; renew?: boolean }) {
+    const t = must(db.get('teachers', input.id), 'Professor');
+    if (t.calendarToken && !input.renew) return { token: t.calendarToken };
+    const token = newToken();
+    db.update('teachers', t.id, { calendarToken: token });
+    if (input.renew) log(db, ctx, 'agenda', `${ctx.user.name} renovou o link do calendário de ${t.name}.`);
+    return { token };
   },
   update(db: Db, ctx: Ctx, input: TeacherInput & { id: string }) {
     requireAdmin(ctx, 'a gestão de professores');
@@ -2514,6 +2524,52 @@ export function mbwayClosed(db: Db, requestId: string, status: 'recusado' | 'exp
   if (row && row.studioId && row.status === 'pendente') scopedDb(db, row.studioId).update('mbway', row.id, { status });
 }
 
+/* ───────────────────────────── Calendários para subscrever (iCalendar) ───────────────────────────── */
+
+/** Dias para trás e para a frente que entram no calendário subscrito. */
+const ICS_PAST = 14, ICS_AHEAD = 90;
+
+/** Aulas do cliente (as fixas e as marcadas pelo link, sem as desmarcadas), para o calendário do telemóvel. */
+export function clientCalendar(db: Db, token: string, now: Date): string {
+  const { client, sdb, studio } = portalClient(db, token);
+  const from = addDays(todayISO(now), -ICS_PAST), to = addDays(todayISO(now), ICS_AHEAD);
+  const books = sdb.all('bookings').filter((b) => b.clientId === client.id);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m.name]));
+  const tchs = new Map(sdb.all('teachers').map((t) => [t.id, t.name.split(' ')[0]]));
+  const events: IcsEvent[] = projectSessions(sdb, from, to)
+    .filter((s) => {
+      const away = books.some((b) => b.sessionKey === s.key && b.kind === 'ausencia');
+      const extra = books.some((b) => b.sessionKey === s.key && b.kind === 'extra');
+      return (s.clientIds.includes(client.id) && !away) || extra;
+    })
+    .map((s) => ({
+      uid: `${s.key}-${client.id}`, date: s.date, start: s.startTime, end: s.endTime, cancelled: s.cancelled,
+      title: `${mods.get(s.modalityId) ?? 'Aula'} · ${studio.name}`, location: [s.room, studio.address, studio.city].filter(Boolean).join(', '),
+      description: `Com ${tchs.get(s.teacherId) ?? 'a equipa'}. Para desmarcar usa o teu link de marcações.`,
+    }));
+  return buildIcs(`${studio.name} · as minhas aulas`, events, now);
+}
+
+/** Aulas de um professor (com as substituições do dia), para o calendário do telemóvel. */
+export function teacherCalendar(db: Db, token: string, now: Date): string {
+  const t = String(token ?? '');
+  const teacher = t.length >= 24 ? db.all('teachers').find((x) => x.calendarToken === t) : undefined;
+  if (!teacher || !teacher.studioId) throw new ApiError(404, 'Este calendário já não existe.');
+  const sdb = scopedDb(db, teacher.studioId);
+  const studio = must(db.get('studios', teacher.studioId), 'Estúdio');
+  const from = addDays(todayISO(now), -ICS_PAST), to = addDays(todayISO(now), ICS_AHEAD);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m.name]));
+  const events: IcsEvent[] = decorate(sdb, projectSessions(sdb, from, to))
+    .filter((s) => s.teacherId === teacher.id)
+    .map((s) => ({
+      uid: `${s.key}-${teacher.id}`, date: s.date, start: s.startTime, end: s.endTime, cancelled: s.cancelled,
+      title: `${mods.get(s.modalityId) ?? 'Aula'}${s.originalTeacherId !== teacher.id ? ' (substituição)' : ''}`,
+      location: [s.room, studio.name].filter(Boolean).join(', '),
+      description: `${s.booked} de ${s.capacity} lugares ocupados.`,
+    }));
+  return buildIcs(`${studio.name} · aulas de ${teacher.name.split(' ')[0]}`, events, now);
+}
+
 /* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
 
 /** Hora a partir da qual saem os lembretes das aulas de amanhã, e a dos pagamentos. */
@@ -2662,6 +2718,7 @@ export const services = {
   'teachers.list': teachers.list,
   'teachers.create': teachers.create,
   'teachers.update': teachers.update,
+  'teachers.calendarLink': teachers.calendarLink,
   'modalities.list': modalities.list,
   'modalities.create': modalities.create,
   'modalities.update': modalities.update,

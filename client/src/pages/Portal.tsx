@@ -6,6 +6,8 @@ import { Badge, Button, Dot, Empty, Segmented, Spinner, cx } from '@/components/
 import { useConfirm } from '@/components/confirm';
 import { useToast } from '@/components/toast';
 import { PaymentBlock } from '@/components/PaymentDetails';
+import { webcal } from '@/components/CalendarLinkModal';
+import { STATIC } from '@/lib/env';
 import { dateFull, eur } from '@/lib/format';
 
 type Item = PortalView['mine'][number];
@@ -185,7 +187,14 @@ export function Portal({ token }: { token: string }) {
       )}
 
       <section className="panel mb-5" aria-labelledby="mine">
-        <h2 id="mine" className="px-4 pb-2 pt-4 text-[15px] font-semibold sm:px-5">As tuas aulas</h2>
+        <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
+          <h2 id="mine" className="text-[15px] font-semibold">As tuas aulas</h2>
+          {!STATIC && (
+            <a href={webcal(`${window.location.origin}/api/portal/${encodeURIComponent(token)}/aulas.ics`)} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
+              <CalendarPlus className="size-3.5" aria-hidden />Pôr no calendário
+            </a>
+          )}
+        </div>
         {data.mine.length ? byDay(data.mine).map((d) => (
           <div key={d.date}>
             <p className="border-t border-line/60 px-4 pb-1 pt-3 text-xs font-medium text-muted first-letter:uppercase sm:px-5">{dateLong(d.date)}</p>
