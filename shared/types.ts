@@ -71,6 +71,9 @@ export interface Studio {
   /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
   remindClasses?: boolean;
   remindPayments?: boolean;
+  /** Email de parabéns no dia de anos, e a oferta que leva (só para quem aceitou comunicações). */
+  remindBirthdays?: boolean;
+  birthdayGift?: string;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -279,8 +282,8 @@ export interface MbwayRequest {
 export interface Reminder {
   id: string;
   studioId?: string;
-  kind: 'aula' | 'pagamento';
-  /** Aula (chave da sessão) ou fatura a que o lembrete se refere. */
+  kind: 'aula' | 'pagamento' | 'aniversario';
+  /** Aula (chave da sessão), fatura ou ano (aniversário) a que o lembrete se refere. */
   ref: string;
   clientId: string;
   to: string;

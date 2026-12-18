@@ -2578,6 +2578,17 @@ export const REMIND_PAYMENT_HOUR = 10;
 /** Dias entre lembretes da mesma fatura, e o máximo de lembretes por fatura. */
 const REMIND_PAYMENT_EVERY = 7;
 const REMIND_PAYMENT_MAX = 3;
+/** Hora dos parabéns (de manhã, para chegar no próprio dia). */
+export const REMIND_BIRTHDAY_HOUR = 9;
+/** Tamanho máximo do texto da oferta de anos. */
+const BIRTHDAY_GIFT_MAX = 140;
+
+/** O dia de anos este ano (quem faz anos a 29 de fevereiro, nos anos comuns, recebe a 28). */
+export function birthdayThisYear(birthDate: string, year: number): string {
+  const md = birthDate.slice(5, 10);
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return `${year}-${md === '02-29' && !leap ? '02-28' : md}`;
+}
 
 interface PlannedReminder {
   kind: Reminder['kind'];
@@ -2635,7 +2646,36 @@ function plannedReminders(db: Db, ctx: Ctx): PlannedReminder[] {
       text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n${paymentText(st, inv)}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
     });
   }
+
+  for (const c of clients.values()) {
+    if (!c.birthDate || c.status === 'inativo' || birthdayThisYear(c.birthDate, Number(t.slice(0, 4))) !== t) continue;
+    const year = t.slice(0, 4);
+    if (sent.some((r) => r.kind === 'aniversario' && r.ref === year && r.clientId === c.id)) continue;
+    out.push({ kind: 'aniversario', ref: year, clientId: c.id, clientName: c.name, to: c.email, ...birthdayEmail(st, c) });
+  }
   return out;
+}
+
+/** Email de parabéns. A oferta só vai para quem aceitou comunicações do estúdio. */
+function birthdayEmail(st: Studio, c: Client): { subject: string; text: string } {
+  const first = c.name.split(' ')[0];
+  const gift = st.birthdayGift?.trim() && c.consentMarketing
+    ? `\n\nPara festejar, temos um miminho para ti: ${st.birthdayGift.trim().replace(/\.$/, '')}. É só dizeres na receção.` : '';
+  return {
+    subject: `Parabéns, ${first}!`,
+    text: `Olá ${first}!\n\nHoje o dia é teu: toda a equipa do ${st.name} te deseja um feliz aniversário, com muita saúde e boas aulas.${gift}\n\nUm abraço,\n${st.name}${st.phone ? `\n${st.phone}` : ''}`,
+  };
+}
+
+/** Exemplo de parabéns para a pré-visualização: o próximo aniversário (com consentimento, para mostrar a oferta). */
+function birthdaySample(db: Db, ctx: Ctx): PlannedReminder | null {
+  const st = currentStudio(db, ctx);
+  const t = today(ctx);
+  const next = (c: Client) => { const b = birthdayThisYear(c.birthDate!, Number(t.slice(0, 4))); return b >= t ? b : birthdayThisYear(c.birthDate!, Number(t.slice(0, 4)) + 1); };
+  const c = db.all('clients')
+    .filter((x) => !x.anonymizedAt && x.email && x.birthDate && x.status !== 'inativo')
+    .sort((a, b) => Number(b.consentMarketing) - Number(a.consentMarketing) || next(a).localeCompare(next(b)))[0];
+  return c ? { kind: 'aniversario', ref: next(c).slice(0, 4), clientId: c.id, clientName: c.name, to: c.email, ...birthdayEmail(st, c) } : null;
 }
 
 const reminders = {
@@ -2648,21 +2688,33 @@ const reminders = {
     return {
       remindClasses: !!st.remindClasses,
       remindPayments: !!st.remindPayments,
+      remindBirthdays: !!st.remindBirthdays,
+      birthdayGift: st.birthdayGift ?? '',
+      birthdayHour: REMIND_BIRTHDAY_HOUR,
+      birthdaysThisWeek: db.all('clients')
+        .filter((c) => !c.anonymizedAt && c.email && c.birthDate && c.status !== 'inativo')
+        .filter((c) => { const t = today(ctx); const b = birthdayThisYear(c.birthDate!, Number(t.slice(0, 4))); return b >= t && b <= addDays(t, 6); }).length,
       canSend: !!ctx.sendEmails,
       classHour: REMIND_CLASS_HOUR,
       paymentHour: REMIND_PAYMENT_HOUR,
       planned: planned.map(({ text: _t, ...r }) => { void _t; return r; }),
-      sample: { aula: planned.find((r) => r.kind === 'aula') ?? null, pagamento: planned.find((r) => r.kind === 'pagamento') ?? null },
+      sample: {
+        aula: planned.find((r) => r.kind === 'aula') ?? null,
+        pagamento: planned.find((r) => r.kind === 'pagamento') ?? null,
+        aniversario: birthdaySample(db, ctx),
+      },
       recent: recent.slice(0, 10).map((r) => ({ ...r, clientName: names.get(r.clientId) ?? '—' })),
       sentThisWeek: recent.filter((r) => r.sentAt.slice(0, 10) >= addDays(today(ctx), -6)).length,
     };
   },
-  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean }) {
+  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean; remindBirthdays?: boolean; birthdayGift?: string }) {
     requireAdmin(ctx, 'alterações aos lembretes');
     const st = currentStudio(db, ctx);
     const patch: Partial<Studio> = {};
     if (typeof input.remindClasses === 'boolean') patch.remindClasses = input.remindClasses;
     if (typeof input.remindPayments === 'boolean') patch.remindPayments = input.remindPayments;
+    if (typeof input.remindBirthdays === 'boolean') patch.remindBirthdays = input.remindBirthdays;
+    if (typeof input.birthdayGift === 'string') patch.birthdayGift = input.birthdayGift.trim().slice(0, BIRTHDAY_GIFT_MAX);
     db.update('studios', st.id, patch);
     return reminders.preview(db, ctx);
   },
@@ -2675,14 +2727,17 @@ const reminders = {
     const st = currentStudio(db, ctx);
     const hour = ctx.now.getHours();
     const due = plannedReminders(db, ctx).filter((r) =>
-      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR : st.remindPayments && hour >= REMIND_PAYMENT_HOUR);
+      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR
+        : r.kind === 'pagamento' ? st.remindPayments && hour >= REMIND_PAYMENT_HOUR
+          : st.remindBirthdays && hour >= REMIND_BIRTHDAY_HOUR);
     if (!due.length) return { sent: 0 };
     db.transaction(() => {
       for (const r of due) db.insert('reminders', { id: uid('rmd'), kind: r.kind, ref: r.ref, clientId: r.clientId, to: r.to, sentAt: iso(ctx) });
     });
     ctx.sendEmails(due.map((r) => ({ to: r.to, subject: r.subject, text: r.text, replyTo: st.email || undefined, fromName: st.name })));
-    const n = { aula: due.filter((r) => r.kind === 'aula').length, pagamento: due.filter((r) => r.kind === 'pagamento').length };
-    log(db, ctx, 'automacao', `Lembretes enviados por email: ${[n.aula && `${n.aula} de aulas`, n.pagamento && `${n.pagamento} de pagamentos`].filter(Boolean).join(' e ')}.`);
+    const n = (k: Reminder['kind']) => due.filter((r) => r.kind === k).length;
+    const parts = [n('aula') && `${n('aula')} de aulas`, n('pagamento') && `${n('pagamento')} de pagamentos`, n('aniversario') && `${n('aniversario')} de parabéns`].filter(Boolean);
+    log(db, ctx, 'automacao', `Lembretes enviados por email: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : parts[0]}.`);
     return { sent: due.length };
   },
 };

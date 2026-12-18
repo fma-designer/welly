@@ -29,9 +29,10 @@ const VAT_RATES: Array<[number, string]> = [[23, '23 % · Continente'], [22, '22
 const ACCOUNTING: Array<[AccountingProvider, string]> = [['nenhum', 'Nenhum por agora'], ['moloni', 'Moloni'], ['invoicexpress', 'InvoiceXpress'], ['toconline', 'TOConline'], ['outro', 'Outro']];
 const PAYMENTS: Array<[PaymentProvider, string]> = [['nenhum', 'Nenhum por agora'], ['gocardless', 'GoCardless'], ['stripe', 'Stripe (SEPA Direct Debit)'], ['easypay', 'easypay'], ['ifthenpay', 'ifthenpay'], ['outro', 'Outro']];
 
+/** Os lembretes guardam-se no painel próprio: ficam fora do rascunho para não o darem como alterado. */
 const toDraft = (s: StudioT): Draft => {
-  const { id: _i, updatedAt: _u, updatedBy: _b, ...rest } = s;
-  void _i; void _u; void _b;
+  const { id: _i, updatedAt: _u, updatedBy: _b, remindClasses: _c, remindPayments: _p, remindBirthdays: _a, birthdayGift: _g, ...rest } = s;
+  void _i; void _u; void _b; void _c; void _p; void _a; void _g;
   return rest;
 };
 
