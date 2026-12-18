@@ -4,7 +4,7 @@ import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
   RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone,
 } from 'lucide-react';
-import { useApp, type Theme } from '@/lib/app';
+import { useApp, type Theme, type Version } from '@/lib/app';
 import { demo } from '@/lib/demo';
 import { useMutation, useOp } from '@/lib/hooks';
 import { Avatar, Badge, Button, Field, IconButton, Input, Modal, cx } from './ui';
@@ -12,7 +12,7 @@ import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { PasswordForm } from './PasswordForm';
 
-const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
+export const NAV: Array<{ group: string; items: Array<{ to: string; label: string; icon: ReactNode; adminOnly?: boolean }> }> = [
   {
     group: 'Estúdio',
     items: [
@@ -58,7 +58,8 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-function UserMenu() {
+/** `avatarOnly`: só a bola de iniciais, com o menu a abrir para baixo (barra de topo da versão 2). */
+export function UserMenu({ compact, avatarOnly }: { compact?: boolean; avatarOnly?: boolean } = {}) {
   const { user, mode, signOut, switchDemoUser, resetDemo } = useApp();
   const toast = useToast();
   const ask = useConfirm();
@@ -76,11 +77,16 @@ function UserMenu() {
   if (!user) return null;
   return (
     <div ref={ref} className="relative">
+      {avatarOnly ? (
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={`Conta de ${user.name}`} className="flex rounded-full transition-transform active:scale-95">
+          <Avatar name={user.name} color={user.color} />
+        </button>
+      ) : (
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-raised"
+        className={compact ? 'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-raised' : 'flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-raised'}
       >
         <Avatar name={user.name} color={user.color} />
         <span className="min-w-0 flex-1">
@@ -89,8 +95,10 @@ function UserMenu() {
         </span>
         <ChevronsUpDown className="size-4 text-muted" aria-hidden />
       </button>
+      )}
       {open && (
-        <div role="menu" className="anim-rise absolute bottom-full left-0 z-30 mb-2 w-full min-w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop">
+        <div role="menu" className={avatarOnly ? 'anim-rise absolute right-0 top-full z-40 mt-2 w-[260px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop' : 'anim-rise absolute bottom-full left-0 z-30 mb-2 w-full min-w-[240px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop'}>
+          {avatarOnly && <div className="px-3 pb-2 pt-2"><p className="text-sm font-semibold text-ink">{user.name}</p><p className="text-xs text-muted">{user.role === 'admin' ? 'Administração' : 'Equipa'} · {user.title}</p></div>}
           {mode === 'demo' && (
             <>
               <p className="px-3 pb-1 pt-2 text-xs text-muted">Experimenta outro perfil</p>
@@ -167,7 +175,7 @@ function NewStudioModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function StudioSwitcher({ onNavigate }: { onNavigate?: () => void }) {
+export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => void; compact?: boolean }) {
   const { studioId, switchStudio, isAdmin } = useApp();
   const studios = useOp('studio.list');
   const toast = useToast();
@@ -193,7 +201,7 @@ function StudioSwitcher({ onNavigate }: { onNavigate?: () => void }) {
         onClick={() => (canSwitch ? setOpen((o) => !o) : (nav('/estudio'), onNavigate?.()))}
         aria-expanded={canSwitch ? open : undefined}
         aria-haspopup={canSwitch ? 'menu' : undefined}
-        className="flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised"
+        className={compact ? 'flex h-10 w-full items-center gap-2.5 rounded-full border-[1.5px] border-line px-3.5 text-left transition-colors hover:border-ink/40' : 'flex w-full items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left shadow-soft transition-colors hover:bg-raised'}
       >
         <Building2 className="size-4 shrink-0 text-accent" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -301,9 +309,35 @@ function BottomNav() {
 }
 
 const THEMES: Array<{ value: Theme; label: string; swatch: string[] }> = [
-  { value: 'lima', label: 'Lima', swatch: ['#FFFFFF', '#0E0F11', '#D0FF71'] },
-  { value: 'lima-escuro', label: 'Lima escuro', swatch: ['#0A0B0C', '#F0F1EC', '#D0FF71'] },
+  { value: 'lima', label: 'Claro', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
+  { value: 'lima-escuro', label: 'Escuro', swatch: ['#0B0C0D', '#F2F3EE', '#C6F35E'] },
 ];
+
+/** As duas versões de design, lado a lado: a pessoa experimenta as duas e escolhe a preferida. */
+export const VERSIONS: Array<{ value: Version; label: string; hint: string; swatch: string[] }> = [
+  { value: 'lilas', label: 'Lilás', hint: 'Lima Viva em lavanda', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
+  { value: 'viva', label: 'Lima Viva', hint: 'Verde-lima e tinta', swatch: ['#FFFFFF', '#0E0F11', '#C6F35E'] },
+  { value: 'lavanda', label: 'Lavanda', hint: 'Lavanda suave e mascote', swatch: ['#FFFDF8', '#3C315B', '#AB9FF2'] },
+];
+function VersionOptions({ onPick }: { onPick?: () => void }) {
+  const { version, setVersion } = useApp();
+  return (
+    <>
+      <div className="my-1 h-px bg-line/70" />
+      <p className="px-3 pb-1 pt-2 text-xs text-muted">Versão do design</p>
+      {VERSIONS.map((v) => (
+        <button key={v.value} role="menuitemradio" aria-checked={version === v.value} onClick={() => { setVersion(v.value); onPick?.(); }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
+          <span className="flex shrink-0 overflow-hidden rounded-full border border-line" aria-hidden>
+            {v.swatch.map((c) => <span key={c} className="h-4 w-2.5" style={{ background: c }} />)}
+          </span>
+          <span className="flex-1"><span className="block text-ink">{v.label}</span><span className="block text-xs text-muted">{v.hint}</span></span>
+          {version === v.value && <Check className="size-4 text-accent" aria-hidden />}
+        </button>
+      ))}
+    </>
+  );
+}
 
 /** Escolha do tema: Lima (claro) ou Lima escuro. */
 export function ThemeToggle() {
@@ -336,8 +370,65 @@ export function ThemeToggle() {
               {theme === t.value && <Check className="size-4 text-accent" aria-hidden />}
             </button>
           ))}
+          <VersionOptions onPick={() => setOpen(false)} />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Menu do telemóvel em ecrã inteiro: o logótipo e o botão de fechar em cima, o estúdio, as secções em listas
+ * grandes e fáceis de tocar, e a conta no fundo. Fecha com o X, com Esc ou ao escolher uma página, e prende
+ * o scroll da página por trás enquanto está aberto.
+ */
+function MobileMenu({ onClose }: { onClose: () => void }) {
+  const { isAdmin } = useApp();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, [onClose]);
+  let n = 0;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Menu" className="anim-fade fixed inset-0 z-50 flex flex-col bg-bg lg:hidden">
+      <div className="flex h-16 shrink-0 items-center justify-between px-4">
+        <Logo />
+        <button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar menu"
+          className="flex size-11 items-center justify-center rounded-full bg-raised text-ink transition-transform active:scale-95">
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+      <nav aria-label="Menu" className="flex min-h-0 flex-1 flex-col">
+        <div className="px-4 pb-2"><StudioSwitcher onNavigate={onClose} /></div>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
+          {NAV.map((g) => (
+            <div key={g.group}>
+              <p className="px-1 pb-2 text-xs font-medium text-muted">{g.group}</p>
+              <ul className="space-y-1">
+                {g.items.filter((item) => !item.adminOnly || isAdmin).map((item) => (
+                  <li key={item.to} className="anim-rise" style={{ animationDelay: `${Math.min(n++, 12) * 18}ms` }}>
+                    <NavLink to={item.to} end={item.to === '/'} onClick={onClose}
+                      className={({ isActive }) => cx(
+                        'flex min-h-12 items-center gap-3.5 rounded-2xl px-4 text-[17px] transition-colors [&>svg]:size-5',
+                        isActive ? 'bg-ink text-bg [&>svg]:text-lime dark:[&>svg]:text-bg' : 'text-ink active:bg-raised',
+                      )}>
+                      {item.icon}
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="shrink-0 border-t border-line px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"><UserMenu /></div>
+      </nav>
     </div>
   );
 }
@@ -354,15 +445,7 @@ export function Layout() {
         <Sidebar />
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="anim-fade absolute inset-0 bg-[rgb(20_16_40/0.35)] backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden />
-          <aside className="anim-rise absolute inset-y-0 left-0 w-[284px] max-w-[85vw] rounded-r-3xl bg-bg shadow-pop">
-            <IconButton label="Fechar menu" className="absolute right-3 top-4" onClick={() => setMobileOpen(false)}><X className="size-5" /></IconButton>
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      )}
+      {mobileOpen && <MobileMenu onClose={() => setMobileOpen(false)} />}
 
       <div className="min-w-0">
         <header className="no-print sticky top-0 z-20 flex h-16 items-center gap-3 bg-bg/80 px-4 backdrop-blur-md sm:px-6 lg:px-10">
@@ -383,7 +466,7 @@ export function Layout() {
           )}
           <ThemeToggle />
         </header>
-        <main className="mx-auto w-full max-w-[1320px] px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">
+        <main className="mx-auto w-full max-w-none px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6">
           <Outlet />
         </main>
         <BottomNav />

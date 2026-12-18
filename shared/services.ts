@@ -4,11 +4,12 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
 import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
 import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, seatedOn, sessionKey } from './projection';
+import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
 export class ApiError extends Error {
@@ -223,7 +224,7 @@ type StudioInput = Partial<Omit<Studio, 'id' | 'updatedAt' | 'updatedBy'>>;
 const STUDIO_FIELDS: Array<keyof StudioInput> = [
   'name', 'legalName', 'legalForm', 'nif', 'cae', 'email', 'phone', 'website', 'address', 'postalCode', 'city', 'country',
   'vatRegime', 'defaultVatRate', 'vatExemptionCode', 'accountHolder', 'iban', 'bic', 'bankName', 'sepaCreditorId',
-  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider',
+  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone',
 ];
 
 function cleanStudio(input: StudioInput): StudioInput {
@@ -243,6 +244,31 @@ function cleanStudio(input: StudioInput): StudioInput {
   return out;
 }
 
+/** Como pagar uma fatura: referência Multibanco (se houver entidade), MB WAY e transferência. */
+export function paymentInfo(st: Studio, inv: Pick<Invoice, 'number' | 'total'>) {
+  let multibanco: { entity: string; reference: string; amount: number } | null = null;
+  if (st.mbEntity && st.mbSubEntity && inv.total > 0) {
+    try { multibanco = { entity: st.mbEntity, reference: formatMbReference(mbReference(st.mbEntity, st.mbSubEntity, inv.number, inv.total)), amount: inv.total }; } catch { multibanco = null; }
+  }
+  return {
+    multibanco,
+    mbway: st.mbwayPhone || null,
+    transfer: st.iban ? { iban: st.iban, holder: st.accountHolder } : null,
+  };
+}
+
+/** As mesmas instruções em texto, para emails e mensagens. */
+export function paymentText(st: Studio, inv: Pick<Invoice, 'number' | 'total'>): string {
+  const p = paymentInfo(st, inv);
+  const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+  const lines: string[] = [];
+  if (p.multibanco) lines.push(`- Multibanco: Entidade ${p.multibanco.entity} · Referência ${p.multibanco.reference} · Valor ${eurS(p.multibanco.amount)}`);
+  if (p.mbway) lines.push(`- MB WAY para o ${p.mbway}, com a referência ${inv.number}`);
+  if (p.transfer) lines.push(`- Transferência para o IBAN ${p.transfer.iban}${p.transfer.holder ? ` (${p.transfer.holder})` : ''}, com a referência ${inv.number}`);
+  lines.push('- Ou ao balcão, na próxima aula');
+  return lines.join('\n');
+}
+
 function checkStudio(s: Studio) {
   const fail = (m: string) => { throw new ApiError(400, m); };
   if (!s.name) fail('Falta preencher: nome do estúdio.');
@@ -252,6 +278,9 @@ function checkStudio(s: Studio) {
   if (s.email && !/^\S+@\S+\.\S+$/.test(s.email)) fail('O email não parece válido.');
   if (s.country === 'PT' && s.postalCode && !isValidPostalCodePT(s.postalCode)) fail('O código postal tem o formato 0000-000.');
   if (!['normal', 'isento_art53', 'isento_art9'].includes(s.vatRegime)) fail('Regime de IVA inválido.');
+  if (s.mbEntity && !isMbEntity(s.mbEntity)) fail('A entidade Multibanco tem 5 dígitos.');
+  if (s.mbSubEntity && !isMbSubEntity(s.mbSubEntity)) fail('A subentidade Multibanco tem 3 dígitos.');
+  if (!!s.mbEntity !== !!s.mbSubEntity) fail('Para gerar referências Multibanco preenche a entidade e a subentidade.');
   if (!(s.defaultVatRate >= 0 && s.defaultVatRate <= 25)) fail('Taxa de IVA inválida.');
   if (s.vatRegime !== 'normal' && !VAT_EXEMPTIONS[s.vatExemptionCode]) fail('Escolhe o motivo de isenção de IVA.');
   if (s.iban && !isValidIban(s.iban)) fail('O IBAN não é válido. Confirma os dígitos.');
@@ -312,6 +341,48 @@ interface ClientStats {
   lastVisit: string | null;
   visits: number;
   absenceStreak: number;
+  pack: PackBalance | null;
+}
+
+
+/** «resta 1 aula de 10», «pack de 10 aulas gasto». */
+export function packLabel(p: PackBalance): string {
+  const over = p.used - p.size;
+  if (over > 0) return `pack de ${p.size} aulas gasto, mais ${over === 1 ? '1 aula' : `${over} aulas`} sem pack`;
+  return p.left === 0 ? `pack de ${p.size} aulas gasto` : `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}`;
+}
+
+/** A partir de quantas aulas por gastar o pack aparece como «a acabar». */
+export const PACK_LOW = 2;
+const PACK_RE = /pack\s*(?:de\s*)?(\d+)\s*aulas?/i;
+
+/** Número de aulas de pack numa fatura (0 se não tiver nenhuma linha de pack). */
+export function packSize(inv: Pick<Invoice, 'items'>): number {
+  return inv.items.reduce((n, it) => {
+    const m = PACK_RE.exec(it.description);
+    return m ? n + Number(m[1]) * Math.max(1, it.quantity) : n;
+  }, 0);
+}
+
+/**
+ * Saldo de packs por cliente. Conta a partir da fatura de pack mais recente (não anulada): as aulas do pack
+ * menos as presenças e faltas sem aviso registadas desde o dia da fatura. Um pack novo substitui o anterior.
+ */
+function packBalances(db: Db, groups: Map<string, Attendance[]>): Map<string, PackBalance> {
+  const latest = new Map<string, { inv: Invoice; size: number }>();
+  for (const inv of db.all('invoices')) {
+    if (inv.status === 'anulado') continue;
+    const size = packSize(inv);
+    if (!size) continue;
+    const cur = latest.get(inv.clientId);
+    if (!cur || inv.issueDate > cur.inv.issueDate || (inv.issueDate === cur.inv.issueDate && inv.number > cur.inv.number)) latest.set(inv.clientId, { inv, size });
+  }
+  const out = new Map<string, PackBalance>();
+  for (const [clientId, { inv, size }] of latest) {
+    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && a.status !== 'justificada').length;
+    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago' });
+  }
+  return out;
 }
 
 function sortAttendance(rows: Attendance[]) {
@@ -336,6 +407,7 @@ function statsByClient(db: Db): Map<string, ClientStats> {
     g.push(a);
     groups.set(a.clientId, g);
   }
+  const packs = packBalances(db, groups);
   const out = new Map<string, ClientStats>();
   for (const [clientId, rows] of groups) {
     const present = rows.filter((r) => r.status === 'presente');
@@ -343,8 +415,11 @@ function statsByClient(db: Db): Map<string, ClientStats> {
       visits: present.length,
       lastVisit: present.reduce<string | null>((m, r) => (m === null || r.date > m ? r.date : m), null),
       absenceStreak: absenceStreak(rows),
+      pack: packs.get(clientId) ?? null,
     });
   }
+  // Quem comprou um pack e ainda não veio também tem saldo.
+  for (const [clientId, pack] of packs) if (!out.has(clientId)) out.set(clientId, { visits: 0, lastVisit: null, absenceStreak: 0, pack });
   return out;
 }
 
@@ -357,6 +432,7 @@ function viewClient(ctx: Ctx, c: Client, stats?: ClientStats): ClientView {
     lastVisit: stats?.lastVisit ?? null,
     visits: stats?.visits ?? 0,
     absenceStreak: stats?.absenceStreak ?? 0,
+    pack: stats?.pack ?? null,
   };
 }
 
@@ -526,6 +602,17 @@ const clients = {
     return viewClient(ctx, updated, statsByClient(db).get(c.id));
   },
 
+  /** Link pessoal de marcações: cria-o na primeira vez; `renew` troca o segredo e desativa o link antigo. */
+  bookingLink(db: Db, ctx: Ctx, input: { id: string; renew?: boolean }) {
+    const c = must(db.get('clients', input.id), 'Cliente');
+    if (c.anonymizedAt) throw new ApiError(409, 'Esta ficha foi anonimizada.');
+    if (c.bookingToken && !input.renew) return { token: c.bookingToken };
+    const token = newToken();
+    db.update('clients', c.id, { bookingToken: token });
+    if (input.renew) log(db, ctx, 'cliente', `${ctx.user.name} renovou o link de marcações de ${c.name}.`);
+    return { token };
+  },
+
   /** Direito ao apagamento (art. 17.º RGPD): remove dados pessoais, mantém registos contabilísticos. */
   anonymize(db: Db, ctx: Ctx, input: { id: string }) {
     requireAdmin(ctx, 'a anonimização de fichas');
@@ -535,13 +622,14 @@ const clients = {
       db.update('clients', c.id, {
         name: `Cliente anonimizado ${ref}`, email: '', phone: '', birthDate: null, address: '', notes: '',
         healthNotes: '', emergencyContact: '', nif: c.nif ? c.nif : '', status: 'inativo', tags: [],
-        consentData: false, consentHealth: false, consentMarketing: false, anonymizedAt: iso(ctx),
+        consentData: false, consentHealth: false, consentMarketing: false, anonymizedAt: iso(ctx), bookingToken: null,
       });
       for (const s of db.all('series')) {
         if (s.clientIds.includes(c.id)) db.update('series', s.id, { clientIds: s.clientIds.filter((x) => x !== c.id) });
       }
       for (const w of db.all('waitlist')) if (w.clientId === c.id) db.remove('waitlist', w.id);
       for (const x of db.all('contacts')) if (x.clientId === c.id) db.remove('contacts', x.id);
+      for (const b of db.all('bookings')) if (b.clientId === c.id) db.remove('bookings', b.id);
       log(db, ctx, 'cliente', `${ctx.user.name} anonimizou uma ficha de cliente (pedido RGPD).`);
       return { ok: true };
     });
@@ -723,11 +811,36 @@ function attendanceBySession(db: Db) {
   return map;
 }
 
+function bookingsBySession(db: Db) {
+  const map = new Map<string, Booking[]>();
+  for (const b of db.all('bookings')) {
+    const g = map.get(b.sessionKey) ?? [];
+    g.push(b);
+    map.set(b.sessionKey, g);
+  }
+  return map;
+}
+
+/**
+ * Quem ocupa lugar numa aula: os inscritos da série que não avisaram que faltam, as marcações avulsas
+ * e quem já tem presença registada (um aviso de ausência deixa de contar se a pessoa acabar por vir).
+ */
+function seatedIds(s: Session, rows: Attendance[], books: Booking[]): string[] {
+  const away = new Set(books.filter((b) => b.kind === 'ausencia').map((b) => b.clientId));
+  const recorded = rows.map((r) => r.clientId);
+  return [...new Set([
+    ...s.clientIds.filter((id) => !away.has(id) || recorded.includes(id)),
+    ...books.filter((b) => b.kind === 'extra').map((b) => b.clientId),
+    ...recorded,
+  ])];
+}
+
 function decorate(db: Db, sessions: Session[]) {
   const att = attendanceBySession(db);
+  const bk = bookingsBySession(db);
   return sessions.map((s) => {
     const rows = att.get(s.key) ?? [];
-    const roster = new Set([...s.clientIds, ...rows.map((r) => r.clientId)]);
+    const roster = new Set(seatedIds(s, rows, bk.get(s.key) ?? []));
     return {
       ...s,
       booked: roster.size,
@@ -937,7 +1050,10 @@ const agenda = {
 
 function rosterFor(db: Db, ctx: Ctx, session: Session) {
   const rows = db.all('attendance').filter((a) => a.sessionKey === session.key);
-  const ids = [...new Set([...session.clientIds, ...rows.map((r) => r.clientId)])];
+  const books = db.all('bookings').filter((b) => b.sessionKey === session.key);
+  const away = new Set(books.filter((b) => b.kind === 'ausencia').map((b) => b.clientId));
+  // Quem avisou que não vem continua na lista (com a falta justificada), para a equipa ver o aviso.
+  const ids = [...new Set([...seatedIds(session, rows, books), ...session.clientIds])];
   const stats = statsByClient(db);
   return ids
     .map((id) => db.get('clients', id))
@@ -947,9 +1063,11 @@ function rosterFor(db: Db, ctx: Ctx, session: Session) {
       name: c.name,
       status: c.status,
       enrolled: session.clientIds.includes(c.id),
-      attendance: rows.find((r) => r.clientId === c.id)?.status ?? null,
+      attendance: rows.find((r) => r.clientId === c.id)?.status ?? (away.has(c.id) ? 'justificada' as const : null),
+      notice: away.has(c.id) && !rows.some((r) => r.clientId === c.id) ? 'ausencia' as const : books.some((b) => b.kind === 'extra' && b.clientId === c.id) ? 'extra' as const : null,
       visits: stats.get(c.id)?.visits ?? 0,
       absenceStreak: stats.get(c.id)?.absenceStreak ?? 0,
+      pack: stats.get(c.id)?.pack ?? null,
       hasHealthNotes: ctx.user.role === 'admin' && !!c.healthNotes,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
@@ -996,6 +1114,30 @@ function runAutomations(db: Db, ctx: Ctx, client: Client, session: Session, stat
     if (alert) {
       db.update('tasks', alert.id, { status: 'feito', completedAt: iso(ctx) });
       fired.push(`${first} voltou: o alerta de faltas foi fechado.`);
+    }
+  }
+
+  // Pack de aulas: avisa quando está a acabar e cria uma tarefa para renovar quando acaba.
+  if (status !== 'justificada') {
+    const pack = statsByClient(db).get(client.id)?.pack;
+    if (pack && pack.left === 0) {
+      const key = `pack:${client.id}:${pack.invoiceNumber}`;
+      if (!db.all('tasks').some((t) => t.automationKey === key)) {
+        createTask(db, ctx, {
+          title: `Renovar pack: ${client.name}`,
+          description: `${first} gastou as ${pack.size} aulas do pack (${pack.invoiceNumber}). Propõe o próximo pack ou um plano mensal e emite a fatura.`,
+          priority: 'normal',
+          assigneeId: ctx.user.id,
+          clientId: client.id,
+          dueDate: today(ctx),
+          source: 'follow-up',
+          automationKey: key,
+        });
+        fired.push(`O pack de ${first} acabou: foi criada uma tarefa para renovar.`);
+        log(db, ctx, 'automacao', `Pack de ${client.name} esgotado.`);
+      }
+    } else if (pack && pack.left <= PACK_LOW) {
+      fired.push(`${first}: ${pack.left === 1 ? 'resta 1 aula' : `restam ${pack.left} aulas`} no pack.`);
     }
   }
 
@@ -1291,6 +1433,20 @@ const billing = {
     const inv = must(db.get('invoices', input.id), 'Fatura');
     if (inv.status === 'pago') throw new ApiError(409, 'Uma fatura paga não pode ser anulada: emite uma nota de crédito.');
     return db.update('invoices', inv.id, { status: 'anulado', note: [inv.note, input.reason && `Anulada: ${input.reason}`].filter(Boolean).join(' · ') });
+  },
+  /** Dados para o cliente pagar uma fatura em aberto (referência Multibanco, MB WAY, IBAN) e o texto para lhe enviar. */
+  paymentInfo(db: Db, ctx: Ctx, input: { id: string }) {
+    const inv = must(db.get('invoices', input.id), 'Fatura');
+    const c = db.get('clients', inv.clientId);
+    const st = currentStudio(db, ctx);
+    const amount = inv.total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+    const first = (c?.name ?? '').split(' ')[0];
+    return {
+      number: inv.number, total: inv.total, dueDate: inv.dueDate, status: inv.status,
+      client: { name: c?.name ?? '—', phone: c?.phone ?? '', email: c?.email ?? '' },
+      info: paymentInfo(st, inv),
+      message: `Olá ${first}! Seguem os dados para pagares a fatura ${inv.number} (${amount}), com vencimento a ${ptDate(inv.dueDate)}:\n${paymentText(st, inv)}\nObrigado!`,
+    };
   },
   receipt(db: Db, ctx: Ctx, input: { id: string }) {
     const r = must(db.get('receipts', input.id), 'Recibo');
@@ -1806,6 +1962,10 @@ const dashboard = {
       .filter((c) => c.status === 'ativo' && (stats.get(c.id)?.absenceStreak ?? 0) >= 2)
       .map((c) => ({ id: c.id, name: c.name, streak: stats.get(c.id)!.absenceStreak }))
       .sort((a, b) => b.streak - a.streak);
+    const packsLow = allClients
+      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && stats.get(c.id)!.pack!.left <= PACK_LOW)
+      .map((c) => { const p = stats.get(c.id)!.pack!; return { id: c.id, name: c.name, left: p.left, size: p.size, over: Math.max(0, p.used - p.size) }; })
+      .sort((a, b) => a.left - b.left);
     return {
       today: t,
       greetingName: ctx.user.name.split(' ')[0],
@@ -1825,6 +1985,7 @@ const dashboard = {
       todaySessions: todays,
       trend,
       atRisk,
+      packsLow,
       myTasks: tasks.list(db, ctx).filter((x) => x.status !== 'feito' && x.assigneeId === ctx.user.id).slice(0, 5),
       activity: db.all('activity').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8),
       topWaitlist: waitlist.list(db, ctx).slice(0, 3),
@@ -1841,8 +2002,9 @@ export const FOLLOW_UP_LABEL: Record<FollowUpReason, string> = {
   experimental: 'Aula experimental',
   ausente: 'Deixou de vir',
   aniversario: 'Aniversário',
+  pack: 'Pack a acabar',
 };
-const FOLLOW_UP_WEIGHT: Record<FollowUpReason, number> = { agendado: 5, pagamento: 4, faltas: 4, experimental: 3, ausente: 2, aniversario: 1 };
+const FOLLOW_UP_WEIGHT: Record<FollowUpReason, number> = { agendado: 5, pagamento: 4, faltas: 4, pack: 3, experimental: 3, ausente: 2, aniversario: 1 };
 const CHANNEL_LABEL: Record<ContactChannel, string> = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'email', telefone: 'chamada', presencial: 'conversa no estúdio' };
 /** Dias sem vir a partir dos quais um cliente ativo entra no acompanhamento. */
 const AWAY_DAYS = 21;
@@ -1891,6 +2053,7 @@ const followup = {
         add('pagamento', `${total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })} desde ${ptDate(oldest)}`);
       }
       if (c.status !== 'inativo' && (st?.absenceStreak ?? 0) >= 2) add('faltas', `${st!.absenceStreak} faltas sem aviso`);
+      if (c.status !== 'inativo' && st?.pack && st.pack.left <= PACK_LOW) add('pack', packLabel(st.pack));
       if (c.status === 'experimental') add('experimental', st?.lastVisit ? `veio a ${ptDate(st.lastVisit)}` : 'ainda sem aula registada');
       if (c.status === 'ativo') {
         const away = st?.lastVisit ? diffDays(st.lastVisit, t) : null;
@@ -1932,7 +2095,7 @@ const followup = {
       counts: {
         queue: queue.length,
         agendado: count('agendado'), pagamento: count('pagamento'), faltas: count('faltas'),
-        experimental: count('experimental'), ausente: count('ausente'), aniversario: count('aniversario'),
+        experimental: count('experimental'), ausente: count('ausente'), aniversario: count('aniversario'), pack: count('pack'),
         scheduled: scheduled.length,
         thisWeek: contacts.filter((c) => c.createdAt.slice(0, 10) >= weekAgo).length,
       },
@@ -1980,6 +2143,238 @@ const followup = {
   },
 };
 
+/* ───────────────────────────── Marcações pelos clientes ───────────────────────────── */
+
+/** Dias à frente que o link de marcações mostra. */
+export const PORTAL_DAYS = 14;
+/** Horas antes da aula até às quais o cliente pode desmarcar pelo link. */
+export const PORTAL_CANCEL_HOURS = 2;
+
+function newToken(): string {
+  const bytes = new Uint8Array(18);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Encontra o cliente dono de um link de marcações, em qualquer estúdio. Recusa fichas anonimizadas ou inativas. */
+function portalClient(db: Db, token: string): { client: Client; sdb: Db; studio: Studio } {
+  const t = String(token ?? '');
+  const client = t.length >= 24 ? db.all('clients').find((c) => c.bookingToken === t) : undefined;
+  if (!client || client.anonymizedAt || client.status === 'inativo' || !client.studioId) {
+    throw new ApiError(404, 'Este link de marcações já não é válido. Pede um novo ao estúdio.');
+  }
+  const studio = must(db.get('studios', client.studioId), 'Estúdio');
+  return { client, sdb: scopedDb(db, client.studioId), studio };
+}
+
+/** Minutos que faltam até ao início de uma aula. */
+function minutesUntil(now: Date, date: string, time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  const start = new Date(`${date}T00:00:00`);
+  start.setHours(h, m, 0, 0);
+  return (start.getTime() - now.getTime()) / 60000;
+}
+
+function portalSessions(sdb: Db, clientId: string, now: Date) {
+  const from = todayISO(now);
+  const sessions = decorate(sdb, projectSessions(sdb, from, addDays(from, PORTAL_DAYS - 1)))
+    .filter((x) => !x.cancelled && minutesUntil(now, x.date, x.startTime) > 0);
+  const books = sdb.all('bookings').filter((b) => b.clientId === clientId);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m]));
+  const tchs = new Map(sdb.all('teachers').map((t) => [t.id, t]));
+  return sessions.map((x) => {
+    const own = x.clientIds.includes(clientId);
+    const away = books.some((b) => b.sessionKey === x.key && b.kind === 'ausencia');
+    const extra = books.some((b) => b.sessionKey === x.key && b.kind === 'extra');
+    const mine = (own && !away) || extra;
+    return {
+      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room,
+      modality: mods.get(x.modalityId)?.name ?? 'Aula', color: mods.get(x.modalityId)?.color ?? '#999999',
+      teacher: (tchs.get(x.teacherId)?.name ?? '').split(' ')[0],
+      free: Math.max(0, x.capacity - x.booked),
+      mine, own, away,
+      canCancel: mine && minutesUntil(now, x.date, x.startTime) >= PORTAL_CANCEL_HOURS * 60,
+    };
+  });
+}
+
+/**
+ * Página pública do cliente. Não passa pelo `runOp` (não há pessoa da equipa autenticada): o segredo do link
+ * identifica o cliente e cada função só lê e escreve no estúdio dele. Mostra o mínimo: primeiro nome, aulas e vagas.
+ */
+export const portal = {
+  view(db: Db, token: string, now: Date) {
+    const { client, sdb, studio } = portalClient(db, token);
+    const list = portalSessions(sdb, client.id, now);
+    const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
+    return {
+      studio: { name: studio.name, phone: studio.phone, email: studio.email },
+      client: { firstName: client.name.split(' ')[0], plan: client.plan },
+      pack: pack && { left: pack.left, size: pack.size },
+      cancelHours: PORTAL_CANCEL_HOURS,
+      days: PORTAL_DAYS,
+      // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).
+      invoices: sdb.all('invoices').filter((i) => i.clientId === client.id && i.status === 'pendente')
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .map((i) => ({ number: i.number, total: i.total, dueDate: i.dueDate, overdue: i.dueDate < todayISO(now), pay: paymentInfo(studio, i) })),
+      mine: list.filter((x) => x.mine),
+      open: list.filter((x) => !x.mine && x.free > 0),
+    };
+  },
+  book(db: Db, token: string, now: Date, input: { key: string }) {
+    const { client, sdb } = portalClient(db, token);
+    const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
+    if (!x) throw new ApiError(404, 'Esta aula já não está disponível para marcar.');
+    if (x.mine) return portal.view(db, token, now);
+    if (x.free <= 0) throw new ApiError(409, 'Esta aula acabou de encher. Escolhe outra.');
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    sdb.transaction(() => {
+      const away = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'ausencia');
+      if (away) sdb.remove('bookings', away.id);
+      else {
+        const { seriesId, date } = parseSessionKey(x.key);
+        sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'extra', createdAt: iso(ctx), createdBy: 'cliente' });
+      }
+      log(sdb, ctx, 'agenda', `${client.name} marcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link.`);
+    });
+    return portal.view(db, token, now);
+  },
+  cancel(db: Db, token: string, now: Date, input: { key: string }) {
+    const { client, sdb } = portalClient(db, token);
+    const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
+    if (!x || !x.mine) throw new ApiError(404, 'Não tens esta aula marcada.');
+    if (!x.canCancel) throw new ApiError(409, `Já só podes desmarcar até ${PORTAL_CANCEL_HOURS} horas antes. Liga para o estúdio.`);
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    sdb.transaction(() => {
+      const extra = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'extra');
+      if (extra) sdb.remove('bookings', extra.id);
+      if (x.own) {
+        const { seriesId, date } = parseSessionKey(x.key);
+        sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'ausencia', createdAt: iso(ctx), createdBy: 'cliente' });
+      }
+      log(sdb, ctx, 'agenda', `${client.name} desmarcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link${x.own ? ': o lugar ficou livre' : ''}.`);
+    });
+    return portal.view(db, token, now);
+  },
+};
+
+/* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
+
+/** Hora a partir da qual saem os lembretes das aulas de amanhã, e a dos pagamentos. */
+export const REMIND_CLASS_HOUR = 17;
+export const REMIND_PAYMENT_HOUR = 10;
+/** Dias entre lembretes da mesma fatura, e o máximo de lembretes por fatura. */
+const REMIND_PAYMENT_EVERY = 7;
+const REMIND_PAYMENT_MAX = 3;
+
+interface PlannedReminder {
+  kind: Reminder['kind'];
+  ref: string;
+  clientId: string;
+  clientName: string;
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * Lembretes que estão por enviar agora: aulas de amanhã (a quem tem lugar e email na ficha) e faturas em atraso
+ * (no máximo um a cada 7 dias e 3 por fatura). Não depende das opções do estúdio: serve também a pré-visualização.
+ */
+function plannedReminders(db: Db, ctx: Ctx): PlannedReminder[] {
+  const st = currentStudio(db, ctx);
+  const t = today(ctx);
+  const sent = db.all('reminders');
+  const clients = new Map(db.all('clients').filter((c) => !c.anonymizedAt && c.email).map((c) => [c.id, c]));
+  const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+  const tchs = new Map(db.all('teachers').map((x) => [x.id, x.name]));
+  const sign = `\n\nAté já,\n${st.name}${st.phone ? `\n${st.phone}` : ''}`;
+  const out: PlannedReminder[] = [];
+
+  const tomorrow = addDays(t, 1);
+  const att = attendanceBySession(db);
+  const bk = bookingsBySession(db);
+  for (const x of projectSessions(db, tomorrow, tomorrow)) {
+    if (x.cancelled) continue;
+    for (const id of seatedIds(x, att.get(x.key) ?? [], bk.get(x.key) ?? [])) {
+      const c = clients.get(id);
+      if (!c || sent.some((r) => r.kind === 'aula' && r.ref === x.key && r.clientId === id)) continue;
+      const first = c.name.split(' ')[0];
+      const mod = mods.get(x.modalityId) ?? 'aula';
+      const link = c.bookingToken && ctx.publicUrl ? `\n\nNão podes vir? Desmarca aqui até ${PORTAL_CANCEL_HOURS} horas antes, para o lugar ficar livre: ${ctx.publicUrl.replace(/\/$/, '')}/marcar/${c.bookingToken}` : `\n\nNão podes vir? Avisa-nos com antecedência, para o lugar ficar livre.`;
+      out.push({
+        kind: 'aula', ref: x.key, clientId: id, clientName: c.name, to: c.email,
+        subject: `Amanhã: ${mod} às ${x.startTime}`,
+        text: `Olá ${first}!\n\nLembrete da tua aula de amanhã: ${mod}, às ${x.startTime}, com ${(tchs.get(x.teacherId) ?? '').split(' ')[0]} (${x.room}).${link}${sign}`,
+      });
+    }
+  }
+
+  for (const inv of db.all('invoices')) {
+    if (inv.status !== 'pendente' || inv.dueDate >= t) continue;
+    const c = clients.get(inv.clientId);
+    if (!c) continue;
+    const prev = sent.filter((r) => r.kind === 'pagamento' && r.ref === inv.id).map((r) => r.sentAt.slice(0, 10)).sort();
+    if (prev.length >= REMIND_PAYMENT_MAX || (prev.length && diffDays(prev[prev.length - 1], t) < REMIND_PAYMENT_EVERY)) continue;
+    const amount = inv.total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+    out.push({
+      kind: 'pagamento', ref: inv.id, clientId: c.id, clientName: c.name, to: c.email,
+      subject: `Lembrete de pagamento: ${inv.number}`,
+      text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n${paymentText(st, inv)}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
+    });
+  }
+  return out;
+}
+
+const reminders = {
+  /** O que sairia agora, as opções do estúdio e se o envio por email está ligado. */
+  preview(db: Db, ctx: Ctx) {
+    const st = currentStudio(db, ctx);
+    const planned = plannedReminders(db, ctx);
+    const recent = db.all('reminders').sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+    const names = new Map(db.all('clients').map((c) => [c.id, c.name]));
+    return {
+      remindClasses: !!st.remindClasses,
+      remindPayments: !!st.remindPayments,
+      canSend: !!ctx.sendEmails,
+      classHour: REMIND_CLASS_HOUR,
+      paymentHour: REMIND_PAYMENT_HOUR,
+      planned: planned.map(({ text: _t, ...r }) => { void _t; return r; }),
+      sample: { aula: planned.find((r) => r.kind === 'aula') ?? null, pagamento: planned.find((r) => r.kind === 'pagamento') ?? null },
+      recent: recent.slice(0, 10).map((r) => ({ ...r, clientName: names.get(r.clientId) ?? '—' })),
+      sentThisWeek: recent.filter((r) => r.sentAt.slice(0, 10) >= addDays(today(ctx), -6)).length,
+    };
+  },
+  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean }) {
+    requireAdmin(ctx, 'alterações aos lembretes');
+    const st = currentStudio(db, ctx);
+    const patch: Partial<Studio> = {};
+    if (typeof input.remindClasses === 'boolean') patch.remindClasses = input.remindClasses;
+    if (typeof input.remindPayments === 'boolean') patch.remindPayments = input.remindPayments;
+    db.update('studios', st.id, patch);
+    return reminders.preview(db, ctx);
+  },
+  /**
+   * Envia os lembretes devidos (chamado pelo servidor de meia em meia hora, para cada estúdio).
+   * Só envia com SMTP configurado e com a opção ligada, e só depois da hora de cada tipo.
+   */
+  run(db: Db, ctx: Ctx) {
+    if (!ctx.sendEmails) return { sent: 0 };
+    const st = currentStudio(db, ctx);
+    const hour = ctx.now.getHours();
+    const due = plannedReminders(db, ctx).filter((r) =>
+      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR : st.remindPayments && hour >= REMIND_PAYMENT_HOUR);
+    if (!due.length) return { sent: 0 };
+    db.transaction(() => {
+      for (const r of due) db.insert('reminders', { id: uid('rmd'), kind: r.kind, ref: r.ref, clientId: r.clientId, to: r.to, sentAt: iso(ctx) });
+    });
+    ctx.sendEmails(due.map((r) => ({ to: r.to, subject: r.subject, text: r.text, replyTo: st.email || undefined, fromName: st.name })));
+    const n = { aula: due.filter((r) => r.kind === 'aula').length, pagamento: due.filter((r) => r.kind === 'pagamento').length };
+    log(db, ctx, 'automacao', `Lembretes enviados por email: ${[n.aula && `${n.aula} de aulas`, n.pagamento && `${n.pagamento} de pagamentos`].filter(Boolean).join(' e ')}.`);
+    return { sent: due.length };
+  },
+};
+
 /* ───────────────────────────── Registo de operações ───────────────────────────── */
 
 export const services = {
@@ -2001,6 +2396,11 @@ export const services = {
   'clients.get': clients.get,
   'clients.create': clients.create,
   'clients.update': clients.update,
+  'clients.bookingLink': clients.bookingLink,
+  'reminders.preview': reminders.preview,
+  'billing.paymentInfo': billing.paymentInfo,
+  'reminders.settings': reminders.settings,
+  'reminders.run': reminders.run,
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,
@@ -2067,7 +2467,7 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
-  'studio.get', 'studio.list', 'team.list', 'team.me', 'goals.month',
+  'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
   'billing.list', 'billing.summary', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',

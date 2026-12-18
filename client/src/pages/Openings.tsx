@@ -22,9 +22,11 @@ const first = (name: string) => name.split(' ')[0];
 
 /* ───────────── Escolher cliente (pesquisa com teclado) ───────────── */
 
-function ClientPicker({ clients, onPick, onCreate, autoFocus }: { clients: ClientView[]; onPick: (c: ClientView) => void; onCreate: () => void; autoFocus?: boolean }) {
+/** `inline`: a lista fica sempre aberta e faz parte do conteúdo (dentro de um diálogo, nunca é cortada). */
+function ClientPicker({ clients, onPick, onCreate, autoFocus, inline }: { clients: ClientView[]; onPick: (c: ClientView) => void; onCreate: () => void; autoFocus?: boolean; inline?: boolean }) {
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = inline || openState;
   const [active, setActive] = useState(0);
   const listId = useId();
   const results = useMemo(() => {
@@ -60,14 +62,14 @@ function ClientPicker({ clients, onPick, onCreate, autoFocus }: { clients: Clien
             if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, results.length - 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
             if (e.key === 'Enter' && open && results[active]) { e.preventDefault(); pick(results[active]); }
-            if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); }
+            if (e.key === 'Escape' && open && !inline) { e.stopPropagation(); setOpen(false); }
           }}
         />
       </div>
       {open && (
-        <div className="anim-rise absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
+        <div className={cx('overflow-hidden rounded-2xl border border-line bg-surface', inline ? 'mt-3' : 'anim-rise absolute inset-x-0 top-full z-30 mt-1.5 shadow-pop')}>
           <p className="px-3.5 pb-1 pt-2.5 text-xs text-muted">{q.trim() ? plural(results.length, 'resultado', 'resultados') : 'Clientes mais recentes'}</p>
-          <ul id={listId} role="listbox" aria-label="Clientes" className="max-h-72 overflow-y-auto p-1.5 pt-0">
+          <ul id={listId} role="listbox" aria-label="Clientes" className={cx('overflow-y-auto p-1.5 pt-0', inline ? 'max-h-[min(22rem,calc(100dvh-20rem))]' : 'max-h-72')}>
             {results.map((c, i) => (
               <li key={c.id} role="option" aria-selected={i === active}>
                 <button
@@ -104,15 +106,29 @@ function ClientPicker({ clients, onPick, onCreate, autoFocus }: { clients: Clien
 
 /* ───────────── Cartão de turma ───────────── */
 
+/**
+ * Lugares da turma numa barra segmentada: um segmento por lugar, ocupados a tinta e livres a lima, para se ver
+ * de relance quantos sobram. Em turmas muito grandes (mais de 24 lugares) passa a uma barra contínua.
+ */
 function Seats({ taken, capacity }: { taken: number; capacity: number }) {
-  if (capacity > 24) {
-    return <div className="h-2 overflow-hidden rounded-full bg-raised"><div className="progress-fill h-full rounded-full bg-muted/50" style={{ width: `${(taken / capacity) * 100}%` }} /></div>;
-  }
+  const free = Math.max(0, capacity - taken);
   return (
-    <div className="flex flex-wrap gap-1" aria-hidden>
-      {Array.from({ length: capacity }, (_, i) => (
-        <span key={i} className={cx('size-3 rounded-full', i < taken ? 'bg-muted/45' : 'border border-ok/70 bg-ok-soft')} />
-      ))}
+    <div>
+      {capacity > 24 ? (
+        <div className="h-2 overflow-hidden rounded-full bg-lime" aria-hidden>
+          <div className="h-full rounded-full bg-ink" style={{ width: `${(taken / capacity) * 100}%` }} />
+        </div>
+      ) : (
+        <div className="flex h-2 gap-[3px]" aria-hidden>
+          {Array.from({ length: capacity }, (_, i) => (
+            <span key={i} className={cx('h-full flex-1 rounded-full', i < taken ? 'bg-ink' : 'bg-lime')} />
+          ))}
+        </div>
+      )}
+      <p className="num mt-2 flex items-baseline justify-between gap-2 text-xs text-muted">
+        <span>{taken} de {capacity} ocupados</span>
+        <span className={cx('font-medium', free ? 'text-ink' : 'text-danger')}>{free === 0 ? 'Sem lugares' : free === 1 ? '1 livre' : `${free} livres`}</span>
+      </p>
     </div>
   );
 }
@@ -125,7 +141,7 @@ function Freeing({ slot }: { slot: Slot }) {
     ? `${slot.soon.seats === 1 ? '1 lugar livre' : `${slot.soon.seats} lugares livres`} a partir de ${dateShort(slot.soon.from)}`
     : 'O lugar que vai ficar livre já está reservado';
   return (
-    <div className={cx('rounded-xl px-3 py-2 text-xs text-ink', slot.soon ? 'bg-accent-soft' : 'bg-raised')}>
+    <div className="border-t border-line pt-3 text-xs text-ink">
       <p className="flex items-center gap-1.5 font-medium">
         <CalendarClock className="size-3.5 shrink-0" aria-hidden />
         <span className="num">{head}</span>
@@ -144,7 +160,7 @@ function SlotCard({ slot, clientName, busy, onAct, highlight }: { slot: Slot; cl
   const full = slot.free === 0;
   return (
     <article
-      className={cx('panel relative flex flex-col gap-3 overflow-hidden p-4', highlight && 'ring-1 ring-accent/50')}
+      className={cx('panel relative flex min-w-0 flex-col gap-3 p-4', highlight && 'ring-1 ring-accent/50')}
       aria-label={`${mod?.name ?? 'Aula'}, ${WEEKDAYS[slot.weekday - 1]} às ${slot.startTime}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -156,10 +172,7 @@ function SlotCard({ slot, clientName, busy, onAct, highlight }: { slot: Slot; cl
           : <Badge tone={slot.free <= 2 ? 'warn' : 'ok'}>{slot.free === 1 ? 'Última vaga' : `${slot.free} vagas`}</Badge>}
       </div>
 
-      <div>
-        <Seats taken={slot.taken} capacity={slot.capacity} />
-        <p className="num mt-1.5 text-xs text-muted">{slot.taken} de {slot.capacity} lugares ocupados</p>
-      </div>
+      <Seats taken={slot.taken} capacity={slot.capacity} />
 
       {(slot.freeing.length > 0 || slot.starting.length > 0) && <Freeing slot={slot} />}
 
@@ -265,7 +278,7 @@ export function Openings() {
     <div>
       <PageHeader
         title="Vagas disponíveis"
-        description="Escolhe a pessoa, filtra pelo que ela procura e inscreve-a na turma certa. Os lugares contam para todas as aulas futuras da série."
+        description="Encontra a turma certa e inscreve a pessoa."
       />
 
       {data && (
@@ -372,8 +385,8 @@ export function Openings() {
         <Modal open onClose={() => setPending(null)}
           title={pending.action === 'wait' ? 'Quem fica na lista de espera?' : pending.action === 'later' && pending.slot.soon ? `Quem começa a ${dateShort(pending.slot.soon.from)}?` : 'Quem queres inscrever?'}
           description={`${L.modName(pending.slot.modalityId)} · ${WEEKDAYS[pending.slot.weekday - 1]} às ${pending.slot.startTime}`}>
-          <div className="min-h-[300px]">
-            <ClientPicker autoFocus clients={clientList}
+          <div>
+            <ClientPicker autoFocus inline clients={clientList}
               onCreate={() => setCreating(true)}
               onPick={(c) => { const p = pending; setPending(null); selectClient(c.id); void act(p.slot, p.action, c); }} />
           </div>

@@ -14,7 +14,7 @@ type Item = OpOutput<'followup.list'>['queue'][number];
 type Filter = 'todos' | FollowUpReason;
 
 const REASON_TONE: Record<FollowUpReason, 'danger' | 'warn' | 'accent' | 'neutral' | 'ok'> = {
-  agendado: 'accent', pagamento: 'danger', faltas: 'danger', experimental: 'ok', ausente: 'warn', aniversario: 'neutral',
+  agendado: 'accent', pagamento: 'danger', faltas: 'danger', experimental: 'ok', ausente: 'warn', aniversario: 'neutral', pack: 'warn',
 };
 
 /** Botões diretos para cada canal. Abrem o diálogo já no canal escolhido. */
@@ -72,13 +72,14 @@ export function FollowUp() {
     { value: 'experimental' as Filter, label: 'Experimentais', n: counts.experimental },
     { value: 'ausente' as Filter, label: 'Deixaram de vir', n: counts.ausente },
     { value: 'pagamento' as Filter, label: 'Pagamentos', n: counts.pagamento },
+    { value: 'pack' as Filter, label: 'Packs', n: counts.pack },
     { value: 'aniversario' as Filter, label: 'Aniversários', n: counts.aniversario },
   ]).filter((f) => f.value === 'todos' || f.n > 0);
 
   return (
     <div>
       <PageHeader title="Acompanhamento"
-        description="Quem precisa de uma palavra tua: experimentais por converter, faltas seguidas, quem deixou de vir e pagamentos em atraso. Envia por WhatsApp, SMS ou email com a mensagem já escrita." />
+        description="Quem precisa de uma palavra tua esta semana." />
 
       <SummaryCards label="Resumo do acompanhamento" items={[
         { label: 'Para contactar', value: counts.queue, hint: counts.agendado ? `${plural(counts.agendado, 'marcado', 'marcados')} para hoje` : 'por ordem de prioridade', icon: <HeartHandshake />, tone: 'highlight' },

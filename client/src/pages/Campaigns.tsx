@@ -226,7 +226,7 @@ export function Campaigns() {
   const s: OpOutput<'campaigns.list'>['stats'] | undefined = data?.stats;
   return (
     <div>
-      <PageHeader title="Campanhas" description="Envia a mesma mensagem a vários clientes de uma vez: promoções, turmas novas ou avisos do estúdio."
+      <PageHeader title="Campanhas" description="Uma mensagem para vários clientes de uma vez."
         actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setComposing(true)}>Nova campanha</Button>} />
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : data && s ? (
         <>

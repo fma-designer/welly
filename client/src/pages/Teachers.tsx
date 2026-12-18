@@ -94,7 +94,7 @@ export function Teachers() {
 
   return (
     <div>
-      <PageHeader title="Professores" description="Quem dá as aulas e quanto recebe. Por sessão conta só aulas dadas; substituições contam para quem substituiu."
+      <PageHeader title="Professores" description="Quem dá as aulas e quanto recebe."
         actions={<><MonthPicker month={month} onChange={setMonth} />{isAdmin && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Novo professor</Button>}</>} />
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : (
         <>

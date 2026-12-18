@@ -10,6 +10,7 @@ import { useOp } from '@/lib/hooks';
 import { dateShort } from '@/lib/format';
 import { Avatar, Badge, Button, Empty, ErrorBox, Input, PageHeader, Segmented, Spinner } from '@/components/ui';
 import { ClientForm, STATUS_LABEL } from '@/components/ClientForm';
+import { PackBadge } from '@/components/Pack';
 
 export const STATUS_TONE: Record<ClientStatus, 'ok' | 'accent' | 'warn' | 'neutral'> = { ativo: 'ok', experimental: 'accent', pausado: 'warn', inativo: 'neutral' };
 
@@ -25,7 +26,7 @@ export function Clients() {
     <div>
       <PageHeader
         title="Clientes"
-        description="Fichas, consentimentos RGPD e histórico de cada pessoa que treina contigo."
+        description="Fichas, consentimentos e histórico de cada pessoa."
         actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nova ficha</Button>}
       />
       {all && (() => {
@@ -82,7 +83,7 @@ export function Clients() {
                         </a>
                       </td>
                       <td className="num whitespace-nowrap px-4 py-3 text-muted">{c.phone || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{c.plan}{c.discountType && <span className="num ml-2 text-xs text-muted" title={c.discountReason}>{discountText(c.discountType, c.discountValue)}</span>}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{c.plan}{c.pack && <PackBadge pack={c.pack} className="ml-2" />}{c.discountType && <span className="num ml-2 text-xs text-muted" title={c.discountReason}>{discountText(c.discountType, c.discountValue)}</span>}</td>
                       <td className="whitespace-nowrap px-4 py-3"><Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>{c.leavingOn && <span className="num ml-2 text-xs text-warn" title={c.leavingReason}>{c.leavingOn >= todayISO() ? 'sai' : 'saiu'} a {dateShort(c.leavingOn)}</span>}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-muted">{c.lastVisit ? dateShort(c.lastVisit) : 'Ainda não veio'}</td>
                       <td className="num px-4 py-3 text-right">{c.visits}</td>

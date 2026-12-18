@@ -62,7 +62,7 @@ export function Tasks() {
 
   return (
     <div>
-      <PageHeader title="Tarefas" description="O que a equipa tem em mãos. As tarefas com o ícone de automação foram criadas pelo registo de presenças."
+      <PageHeader title="Tarefas" description="O que a equipa tem em mãos esta semana."
         actions={<><Segmented label="Filtro" value={filter} onChange={setFilter} options={[{ value: 'todas', label: 'Todas' }, { value: 'minhas', label: 'Minhas' }, { value: 'automacoes', label: 'Automações' }]} /><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nova tarefa</Button></>} />
       {data && (() => {
         const late = data.filter((t) => t.status !== 'feito' && t.dueDate && t.dueDate < today).length;

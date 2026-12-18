@@ -33,14 +33,13 @@ export function SessionRow({ s, onClick, trailing }: { s: AgendaSession; onClick
       <Dot color={L.modColor(s.modalityId)} />
       <div className="min-w-0 flex-1">
         <p className={cx('truncate text-sm font-medium text-ink', s.cancelled && 'line-through')}>{L.modName(s.modalityId)}</p>
-        <p className="truncate text-xs text-muted">
-          {L.tchName(s.teacherId)} · {s.room}
+        <p className="flex min-w-0 items-center gap-1 text-xs text-muted">
+          {substituted && !s.cancelled && <Repeat2 className="size-3 shrink-0 text-warn" aria-label="Substituição" />}
+          <span className="truncate">{L.tchName(s.teacherId)}{substituted && !s.cancelled ? ' (substituição)' : ''} · {s.room}</span>
         </p>
       </div>
       {s.cancelled ? (
         <Badge tone="danger"><Ban className="size-3" aria-hidden />Cancelada</Badge>
-      ) : substituted ? (
-        <Badge tone="warn" className="hidden sm:inline-flex"><Repeat2 className="size-3" aria-hidden />Substituição</Badge>
       ) : null}
       {!s.cancelled && <Occupancy booked={s.booked} capacity={s.capacity} />}
       {trailing}

@@ -1,4 +1,4 @@
-// Modo Demo: base de dados completa em localStorage (chave welly-demo-v5), sem qualquer pedido de rede.
+// Modo Demo: base de dados completa em localStorage (chave welly-demo-v6), sem qualquer pedido de rede.
 // Corre exatamente a mesma camada de serviços do servidor, sobre uma MemoryDb.
 
 import { MemoryDb, type Snapshot } from '@shared/db';
@@ -8,10 +8,10 @@ import { TENANT_TABLES } from '@shared/db';
 import { publicStaff } from '@shared/services';
 import type { PublicStaff, Staff } from '@shared/types';
 
-export const DEMO_KEY = 'welly-demo-v5';
+export const DEMO_KEY = 'welly-demo-v6';
 
 interface DemoBlob {
-  version: 5;
+  version: 11;
   createdAt: string;
   userId: string | null;
   data: Snapshot;
@@ -22,7 +22,7 @@ function read(): DemoBlob | null {
     const raw = localStorage.getItem(DEMO_KEY);
     if (!raw) return null;
     const blob = JSON.parse(raw) as DemoBlob;
-    return blob.version === 5 && blob.data ? blob : null;
+    return blob.version === 11 && blob.data ? blob : null;
   } catch {
     return null;
   }
@@ -41,7 +41,7 @@ let db: MemoryDb | null = null;
 
 function ensure(): { blob: DemoBlob; db: MemoryDb } {
   if (!blob || !db) {
-    blob = blob ?? read() ?? { version: 5, createdAt: new Date().toISOString(), userId: null, data: buildSeed(new Date()) };
+    blob = blob ?? read() ?? { version: 11, createdAt: new Date().toISOString(), userId: null, data: buildSeed(new Date()) };
     const b = blob;
     // Demos guardadas antes de existirem tabelas novas (ex.: ficha do estúdio): completa-as sem perder dados.
     const missing = tableNames.filter((t) => !Array.isArray(b.data[t]));
@@ -96,7 +96,7 @@ export const demo = {
   /** Repõe os dados de demonstração mantendo o utilizador atual. */
   reset() {
     const userId = read()?.userId ?? null;
-    blob = { version: 5, createdAt: new Date().toISOString(), userId, data: buildSeed(new Date()) };
+    blob = { version: 11, createdAt: new Date().toISOString(), userId, data: buildSeed(new Date()) };
     db = null;
     write(blob);
   },

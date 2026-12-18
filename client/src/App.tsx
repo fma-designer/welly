@@ -5,6 +5,7 @@ import { ConfirmProvider } from '@/components/confirm';
 import { AppProvider, useApp } from '@/lib/app';
 import { ToastProvider } from '@/components/toast';
 import { Layout } from '@/components/Layout';
+import { Motion } from '@/components/Motion';
 import { Spinner } from '@/components/ui';
 import { Login } from '@/pages/Login';
 import { Dashboard } from '@/pages/Dashboard';
@@ -26,6 +27,8 @@ import { Campaigns } from '@/pages/Campaigns';
 import { Tasks } from '@/pages/Tasks';
 import { Chat } from '@/pages/Chat';
 import { Landing } from '@/pages/Landing';
+import { LandingLavanda } from '@/pages/LandingLavanda';
+import { Portal } from '@/pages/Portal';
 
 /** /demo: entra no Modo Demo com o perfil da diretora e abre a app (usado pela landing page). */
 function DemoEntry() {
@@ -36,17 +39,21 @@ function DemoEntry() {
 }
 
 function Routed() {
-  const { ready, user, mode } = useApp();
+  const { ready, user, mode, version } = useApp();
   const { pathname } = useLocation();
   // A landing page e a entrada na demo são públicas: não dependem de sessão.
-  if (pathname.startsWith('/site')) return <Landing />;
+  if (pathname.startsWith('/site')) return version === 'lavanda' ? <LandingLavanda /> : <Landing />;
+  // Link de marcações de um cliente: público, sem conta da equipa.
+  if (pathname.startsWith('/marcar/')) return <Portal token={decodeURIComponent(pathname.slice('/marcar/'.length))} />;
   if (!ready) return <Spinner label="A preparar o estúdio…" />;
   if (pathname.startsWith('/demo')) return <DemoEntry />;
   if (!user) return <Login />;
   if (mode === 'server' && user.mustChangePassword) return <SetPassword />;
   return (
+    <>
+    <Motion />
     <Routes>
-      <Route element={<Layout />}>
+            <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="clientes" element={<Clients />} />
         <Route path="clientes/:id" element={<ClientDetail />} />
@@ -67,12 +74,13 @@ function Routed() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </>
   );
 }
 
 // Na versão online não há servidor para reescrever rotas: a navegação fica em memória e abre na landing page
 // (a não ser que o link peça a demo com ?demo=…).
-const staticStart = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo') ? '/' : '/site';
+const staticStart = typeof window !== 'undefined' && (new URLSearchParams(window.location.search).has('demo') || import.meta.env.VITE_START_DEMO === '1') ? '/' : '/site';
 function Router({ children }: { children: React.ReactNode }) {
   return STATIC ? <MemoryRouter initialEntries={[staticStart]}>{children}</MemoryRouter> : <BrowserRouter>{children}</BrowserRouter>;
 }

@@ -1,6 +1,6 @@
-import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, X } from 'lucide-react';
+import { ArrowUpRight, Loader2, X } from 'lucide-react';
 import { initials } from '@/lib/format';
 
 export const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -13,15 +13,18 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'bg-danger-soft text-danger hover:brightness-110',
 };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode }>(
-  function Button({ variant = 'secondary', size = 'md', loading, icon, className, children, disabled, ...rest }, ref) {
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode; arrow?: boolean }>(
+  function Button({ variant = 'secondary', size = 'md', loading, icon, arrow, className, children, disabled, ...rest }, ref) {
+    // Como na landing: as ações principais sem ícone levam a seta num círculo, que roda ao passar o rato.
+    const withArrow = arrow ?? (variant === 'primary' && size === 'md' && !icon);
     return (
       <button
         ref={ref}
         disabled={disabled || loading}
         className={cx(
           'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,color,transform,filter] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
-          size === 'sm' ? 'h-8 px-3.5 text-[13px]' : 'h-11 px-5 text-sm',
+          size === 'sm' ? 'h-8 px-3.5 text-[13px]' : withArrow ? 'h-11 pl-5 pr-1.5 text-sm' : 'h-11 px-5 text-sm',
+          withArrow && 'group',
           VARIANTS[variant],
           className,
         )}
@@ -29,10 +32,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
       >
         {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
         {children}
+        {withArrow && <ArrowBadge />}
       </button>
     );
   },
 );
+
+/** A seta das pílulas da landing: círculo escuro com a seta na cor de destaque, que roda 45° quando o botão está sob o rato. */
+export function ArrowBadge({ className }: { className?: string }) {
+  return (
+    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--accent-ink))] text-[rgb(var(--accent))] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-45', className)} aria-hidden>
+      <ArrowUpRight className="size-4" />
+    </span>
+  );
+}
 
 export function IconButton({ label, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
@@ -65,7 +78,7 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
   return <textarea className={cx('field min-h-[84px] resize-y leading-relaxed', className)} {...p} />;
 }
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx('field cursor-pointer pr-8', className)} {...p}>{children}</select>;
+  return <select className={cx('field cursor-pointer', className)} {...p}>{children}</select>;
 }
 
 export function Checkbox({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
@@ -82,22 +95,27 @@ export function Checkbox({ checked, onChange, label, description, disabled }: { 
 }
 
 type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger';
+/**
+ * Etiquetas de estado na paleta da Lima Viva: o verde-lima para o que está bem (ativo, paga), a tinta para o que
+ * é novo (experimental), um neutro quente com um ponto âmbar para o que espera por alguém (pendente), e o vermelho
+ * só para problemas. O texto é sempre tinta ou lima, por isso o contraste fica bom nos dois modos.
+ */
 const TONES: Record<Tone, string> = {
   neutral: 'bg-raised text-muted',
-  accent: 'bg-accent/15 text-accent',
-  ok: 'bg-ok-soft text-ok',
-  warn: 'bg-warn-soft text-warn',
+  accent: 'bg-[#0E0F11] text-lime dark:bg-raised dark:ring-1 dark:ring-inset dark:ring-lime/45',
+  ok: 'bg-lime text-[#0E0F11]',
+  warn: 'bg-raised text-ink before:size-1.5 before:shrink-0 before:rounded-full before:bg-[#E08A1E] before:content-[\'\']',
   danger: 'bg-danger-soft text-danger',
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
+  return <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', TONES[tone], className)}>{children}</span>;
 }
 
 /** Iniciais num círculo: fundo preto e letras verde-lima em toda a app (clientes, equipa, presenças, utilizadores). */
 export function Avatar({ name, size = 'md' }: { name: string; color?: string; size?: 'sm' | 'md' | 'lg'; tone?: 'ink' }) {
   const s = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-12 text-base' : 'size-9 text-xs';
   return (
-    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-medium', s)} style={{ background: '#0E0F11', color: '#D0FF71' }} aria-hidden>
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-medium', s)} style={{ background: 'rgb(var(--avatar-bg, 14 15 17))', color: 'rgb(var(--lime))' }} aria-hidden>
       {initials(name)}
     </span>
   );
@@ -140,7 +158,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
+        {description && <p className="mt-1 truncate text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -149,7 +167,9 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: ReactNode }>; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1.5 overflow-x-auto p-0.5">
+    // O deslizamento horizontal corta tudo o que sai da caixa: a folga em baixo (desfeita com margem negativa)
+    // deixa caber a sombra da opção escolhida.
+    <div role="radiogroup" aria-label={label} className="-mx-2.5 -mb-4 -mt-1 inline-flex max-w-[calc(100%+1.25rem)] gap-1.5 overflow-x-auto px-2.5 pb-4 pt-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -171,6 +191,23 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** Diálogo modal acessível: foco preso, Esc fecha, devolve o foco ao fechar. */
 export function Modal({ open, onClose, title, description, children, footer, wide }: { open: boolean; onClose: () => void; title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  // Fios no cabeçalho e no rodapé só quando há conteúdo escondido por cima ou por baixo.
+  const [edge, setEdge] = useState({ top: false, bottom: false });
+  const measure = () => {
+    const el = body.current;
+    if (!el) return;
+    const top = el.scrollTop > 1, bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 1;
+    setEdge((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+  };
+  useEffect(() => {
+    if (!open || !body.current) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(body.current);
+    Array.from(body.current.children).forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -194,23 +231,24 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className="anim-fade absolute inset-0 bg-[rgb(20_16_40/0.35)] backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div className="anim-fade absolute inset-0 bg-[rgb(14_15_17/0.42)] backdrop-blur-[3px]" onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cx('anim-rise relative flex max-h-[92vh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-pop sm:rounded-3xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        className={cx('modal-panel anim-rise relative flex max-h-[calc(100dvh-0.75rem)] w-full flex-col rounded-t-[28px] bg-surface shadow-pop sm:max-h-[min(880px,calc(100dvh-3rem))] sm:rounded-[28px]', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
-          <div>
-            <h2 className="text-lg font-semibold text-ink">{title}</h2>
-            {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+        <span className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
+        <div className={cx('flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-4 transition-shadow sm:pt-6', edge.top && 'shadow-[0_1px_0_rgb(var(--line))]')}>
+          <div className="min-w-0">
+            <h2 className="text-[21px] font-medium leading-tight tracking-[-0.02em] text-ink">{title}</h2>
+            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
-          <IconButton label="Fechar" onClick={onClose} className="-mr-2 -mt-1"><X className="size-4" /></IconButton>
+          <IconButton label="Fechar" onClick={onClose} className="-mr-2 -mt-1 shrink-0 bg-raised text-ink"><X className="size-4" /></IconButton>
         </div>
-        {children ? <div className="overflow-y-auto px-6 py-4">{children}</div> : <div className="pb-3" />}
-        {footer && <div className="flex flex-wrap justify-end gap-2 px-6 pb-6 pt-3">{footer}</div>}
+        {children ? <div ref={body} onScroll={measure} className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-5 pt-1">{children}</div> : <div className="pb-3" />}
+        {footer && <div className={cx('flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 transition-shadow', edge.bottom && 'shadow-[0_-1px_0_rgb(var(--line))]')}>{footer}</div>}
       </div>
     </div>,
     document.body,

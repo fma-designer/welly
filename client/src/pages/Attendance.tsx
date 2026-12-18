@@ -13,9 +13,10 @@ import { dateLong } from '@/lib/format';
 import { Avatar, Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, cx } from '@/components/ui';
 import { SessionRow } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
+import { PackBadge } from '@/components/Pack';
 
 const OPTIONS: Array<{ value: AttendanceStatus; label: string; icon: React.ReactNode; on: string }> = [
-  { value: 'presente', label: 'Presente', icon: <Check className="size-3.5" />, on: 'bg-ok-soft text-ok border-[rgb(var(--ok)/0.45)]' },
+  { value: 'presente', label: 'Presente', icon: <Check className="size-3.5" />, on: 'bg-lime text-[#0E0F11] border-transparent' },
   { value: 'falta', label: 'Falta', icon: <X className="size-3.5" />, on: 'bg-danger-soft text-danger border-[rgb(var(--danger)/0.45)]' },
   { value: 'justificada', label: 'Justificada', icon: <Clock className="size-3.5" />, on: 'bg-raised text-ink border-muted/50' },
 ];
@@ -116,19 +117,22 @@ function Roster({ sessionKey }: { sessionKey: string }) {
                 <p className="mt-0.5 flex flex-wrap gap-1.5">
                   {r.status === 'experimental' && <Badge tone="accent">Experimental</Badge>}
                   {r.visits === 0 && <Badge tone="accent">1.ª visita</Badge>}
-                  {!r.enrolled && <Badge>Avulso</Badge>}
+                  {!r.enrolled && r.notice !== 'extra' && <Badge>Avulso</Badge>}
+                  {r.pack && <PackBadge pack={r.pack} />}
+                  {r.notice === 'ausencia' && <Badge tone="warn">Avisou que não vem</Badge>}
+                  {r.notice === 'extra' && <Badge tone="accent">Marcou esta aula</Badge>}
                   {r.absenceStreak >= 2 && <Badge tone={r.absenceStreak >= 3 ? 'danger' : 'warn'}><AlertTriangle className="size-3" aria-hidden />{r.absenceStreak} faltas seguidas</Badge>}
                 </p>
               </div>
-              <div role="radiogroup" aria-label={`Presença de ${r.name}`} className="flex gap-1.5">
+              <div role="radiogroup" aria-label={`Presença de ${r.name}`} className="flex w-full gap-1.5 sm:w-auto">
                 {OPTIONS.map((o) => {
                   const on = r.attendance === o.value;
                   return (
                     <button key={o.value} role="radio" aria-checked={on} disabled={locked || busy === r.clientId}
                       onClick={() => mark(r.clientId, on ? null : o.value)}
-                      className={cx('inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,color,transform] active:scale-95 disabled:opacity-40',
+                      className={cx('inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium sm:h-8 sm:flex-none transition-[background-color,color,transform] active:scale-95 disabled:opacity-40',
                         on ? o.on : 'border-line text-muted hover:bg-raised hover:text-ink')}>
-                      {o.icon}<span className="hidden sm:inline">{o.label}</span>
+                      {o.icon}<span>{o.label}</span>
                     </button>
                   );
                 })}
@@ -160,8 +164,8 @@ export function Attendance() {
   }, [data, sessions, selected, setParams]);
 
   return (
-    <div>
-      <PageHeader title="Presenças" description="Regista quem veio. As automações tratam do resto: follow-up depois da primeira visita e alerta às 3 faltas seguidas." />
+    <div className="flex flex-col">
+      <PageHeader title="Presenças" description="Regista quem veio. O Welly trata do resto." />
       {data && (() => {
         const live = sessions.filter((s) => !s.cancelled);
         const present = live.reduce((n, s) => n + s.present, 0);
@@ -169,16 +173,18 @@ export function Attendance() {
         const booked = live.reduce((n, s) => n + s.booked, 0);
         const pending = live.filter((s) => s.recorded < s.booked).length;
         return (
+          <div className="order-last mt-6 lg:order-none lg:mt-0">
           <SummaryCards items={[
             { label: 'Aulas neste dia', value: live.length, hint: date === todayISO() ? 'hoje' : dateLong(date), icon: <CalendarCheck2 />, tone: 'highlight' },
             { label: 'Presentes', value: present, hint: `de ${booked} inscritos`, icon: <UserCheck /> },
             { label: 'Faltas e justificadas', value: recorded - present, icon: <UserX /> },
             { label: 'Aulas por registar', value: pending, hint: pending ? 'falta marcar presenças' : 'tudo registado', icon: <ClipboardList />, tone: pending ? 'alert' : undefined },
           ]} />
+          </div>
         );
       })()}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(300px,380px)_1fr] lg:items-start">
+        <div className="space-y-4 lg:col-start-1 lg:row-start-1">
           <div className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1">
             <IconButton label="Dia anterior" className="size-8" onClick={() => { setDate(addDays(date, -1)); setParams({}); }}><ChevronLeft className="size-4" /></IconButton>
             <span className="flex-1 text-center text-sm font-medium first-letter:uppercase">{dateLong(date)}</span>
@@ -189,20 +195,23 @@ export function Attendance() {
             {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : sessions.length ? (
               <ul className="space-y-0.5">
                 {sessions.map((s) => (
-                  <li key={s.key} className={cx('rounded-xl', s.key === selected && 'bg-accent/10 ring-1 ring-accent/40')}>
+                  <li key={s.key} aria-current={s.key === selected ? 'true' : undefined}
+                    className={cx('relative rounded-xl', sessions.length > 1 && s.key === selected && 'before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-ink before:content-[\'\']')}>
                     <SessionRow s={s} onClick={() => setParams({ sessao: s.key })}
-                      trailing={!s.cancelled && s.recorded > 0 && s.recorded >= s.booked ? <Check className="size-4 text-ok" aria-label="Registada" /> : null} />
+                      trailing={!s.cancelled && s.recorded > 0 && s.recorded >= s.booked ? <Check className="size-4 text-ink" aria-label="Registada" /> : null} />
                   </li>
                 ))}
               </ul>
             ) : <Empty icon={<ClipboardCheck className="size-5" />} title="Sem aulas neste dia" />}
           </section>
+        </div>
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">{selected ? <Roster key={selected} sessionKey={selected} /> : !loading && <div className="panel"><Empty icon={<ClipboardCheck className="size-5" />} title="Escolhe uma aula">Seleciona uma aula à esquerda para registar presenças.</Empty></div>}</div>
+        <div className="lg:col-start-1 lg:row-start-2">
           <div className="flex gap-3 rounded-2xl border border-line/70 p-4 text-sm text-muted">
             <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             <p><span className="font-medium text-ink">Automações ativas.</span> Na primeira presença ou numa aula experimental é criada uma tarefa de follow-up para o dia seguinte. À 3.ª falta seguida, uma tarefa para contactar a pessoa. Faltas justificadas não contam.</p>
           </div>
         </div>
-        <div>{selected ? <Roster key={selected} sessionKey={selected} /> : !loading && <div className="panel"><Empty icon={<ClipboardCheck className="size-5" />} title="Escolhe uma aula">Seleciona uma aula à esquerda para registar presenças.</Empty></div>}</div>
       </div>
     </div>
   );

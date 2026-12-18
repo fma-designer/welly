@@ -53,7 +53,7 @@ export function Modalities() {
   const [editing, setEditing] = useState<Modality | 'new' | null>(null);
   return (
     <div>
-      <PageHeader title="Modalidades" description="O que o estúdio oferece, com lotação, duração e preço de aula avulsa."
+      <PageHeader title="Modalidades" description="O que o estúdio oferece, com lotação e preço."
         actions={isAdmin && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nova modalidade</Button>} />
       {data && (() => {
         const withClasses = data.filter((m) => m.weeklySessions > 0);

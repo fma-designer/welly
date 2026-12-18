@@ -223,7 +223,7 @@ export function Waitlist() {
 
   return (
     <div>
-      <PageHeader title="Lista de espera" description="Pedidos agrupados por procura: modalidade, dia e período. Os grupos maiores aparecem primeiro."
+      <PageHeader title="Lista de espera" description="Pedidos agrupados por modalidade, dia e período."
         actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Adicionar pedido</Button>} />
       {data && (() => {
         const entries = data.flatMap((g) => g.entries);

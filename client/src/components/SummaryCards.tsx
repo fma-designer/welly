@@ -42,3 +42,4 @@ export function SummaryCards({ items, label = 'Resumo' }: { items: SummaryItem[]
     </section>
   );
 }
+

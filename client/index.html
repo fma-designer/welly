@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#FFFDF8" />
     <link rel="icon" type="image/svg+xml" href="/welly.svg" />
     <title>Welly · Gestão do estúdio</title>
     <script>
@@ -11,7 +11,16 @@
       var t = 'lima';
       try { t = localStorage.getItem('welly-theme-v3') || 'lima'; } catch (e) {}
       document.documentElement.classList.toggle('dark', t === 'lima-escuro' || t === 'dark' || t === 'azul');
-      document.documentElement.classList.add('theme-lima');
+      // Versão de design (?v=viva, ?v=lilas ou ?v=lavanda, senão a última escolhida): cada uma recebe a sua pele já aqui.
+      var v = '__WELLY_DEFAULT_VERSION__';
+      try {
+        var q = new URLSearchParams(location.search).get('v'), s = localStorage.getItem('welly-version-v2');
+        var ok = function (x) { return x === 'viva' || x === 'lilas' || x === 'lavanda'; };
+        v = ok(q) ? q : ok(s) ? s : v;
+      } catch (e) {}
+      document.documentElement.classList.add('theme-lima', 'theme-viva');
+      document.documentElement.classList.toggle('theme-lilas', v === 'lilas');
+      document.documentElement.classList.toggle('theme-lavanda', v === 'lavanda');
     </script>
   </head>
   <body>

@@ -147,6 +147,204 @@
   /* Os blocos lima continuam com texto, ícones e barras a preto: redefine a tinta só dentro deles. */
   .dark.theme-lima .goal-tile { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
 
+  /* ── «Lima Viva» ─────────────────────────────────────────────────────────────────────
+     A Lima com os skills de design do projeto: a mesma estrutura, letra (Oldschool Grotesk) e o verde-lima
+     como assinatura, mas com hierarquia de cor (um bloco tinta, um bloco lima, os outros neutros, em vez de
+     quatro blocos lima iguais), números grandes na Light, painéis num cinzento quente, uma pílula tinta que
+     desliza no menu e movimento com GSAP (components/Motion.tsx). Leva as classes .theme-lima e .theme-viva. */
+  .theme-lima.theme-viva {
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --panel: 245 245 242;
+    --raised: 234 234 229;
+    --line: 228 228 223;
+    --ink: 14 15 17;
+    --muted: 95 97 102;
+    --accent: 198 243 94;
+    --accent-ink: 14 15 17;
+    --accent-soft: 238 251 205;
+    --lime: 198 243 94;
+    --goal-revenue: 198 243 94;
+    --ok: 34 120 60;
+  }
+  .dark.theme-lima.theme-viva {
+    --bg: 11 12 13;
+    --surface: 22 23 25;
+    --panel: 22 23 25;
+    --raised: 33 34 37;
+    --line: 40 41 45;
+    --ink: 242 243 238;
+    --muted: 152 154 158;
+    --accent-soft: 44 56 18;
+  }
+  .theme-viva h1 { font-weight: 500; letter-spacing: -0.035em; }
+  .theme-viva .panel { border-radius: 1.75rem; }
+  .theme-viva ::selection { background: rgb(var(--lime) / 0.6); }
+  .theme-viva :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
+  /* Blocos do mês: hierarquia em vez de quatro blocos iguais. */
+  .theme-viva section[aria-label="Metas do mês"] > * { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1); border-radius: 1.75rem; }
+  .theme-viva section[aria-label="Metas do mês"] > :hover { transform: translateY(-2px); }
+  .theme-viva section[aria-label="Metas do mês"] > :active { transform: translateY(0) scale(0.99); transition-duration: 120ms; }
+  .theme-viva section[aria-label="Metas do mês"] .goal-tile, .theme-viva .goal-tile { background: rgb(var(--panel)); color: rgb(var(--ink)); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(14 15 17); color: #F2F3EE; }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(242 243 238 / 0.65); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) { background: rgb(var(--lime)); color: rgb(14 15 17); }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(14 15 17); }
+  /* A Lima escura pinta os blocos de lima com tinta escura; aqui só o bloco da faturação é lima. */
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile { --ink: 242 243 238; --muted: 152 154 158; color: rgb(var(--ink)); background: rgb(var(--panel)); }
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile:nth-child(1) { background: rgb(var(--raised)); }
+  .dark.theme-viva section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 14 15 17; --muted: 60 70 40; color: rgb(14 15 17); background: rgb(var(--lime)); }
+  .theme-viva section[aria-label="Metas do mês"] .goal-icon { color: rgb(var(--ink)); }
+  .theme-viva section[aria-label="Metas do mês"] .goal-icon > svg { width: 22px; height: 22px; stroke-width: 1.6; }
+  .theme-viva section[aria-label="Metas do mês"] p.goal-num { font-size: 2.25rem; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  @media (min-width: 640px) { .theme-viva section[aria-label="Metas do mês"] p.goal-num { font-size: 3.5rem; } }
+  .theme-viva section[aria-label="Metas do mês"] h2 { font-size: 0.9375rem; opacity: 0.8; }
+  .theme-viva section[aria-label="Metas do mês"] .goal-bar { background: rgb(var(--ink)) !important; }
+  .theme-viva section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(14 15 17) !important; }
+  .theme-viva section[aria-label="Metas do mês"] [role="meter"] > :first-child { background: rgb(var(--ink) / 0.1); }
+  /* Menu lateral: a pílula tinta desliza por trás da entrada ativa (MotionV4); o ícone ativo fica lima. */
+  .theme-viva .viva-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9999px; background: rgb(var(--ink)); pointer-events: none; visibility: hidden; }
+  .theme-viva nav[aria-label="Navegação principal"] .overflow-y-auto li { position: relative; z-index: 1; }
+  .theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] { background: transparent; box-shadow: none; color: rgb(var(--bg)); transition: color 200ms ease; }
+  .theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(var(--lime)); }
+  .dark.theme-viva nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(14 15 17); }
+  /* Botões em pílula: respondem ao toque (Emil Kowalski: 100–160 ms, nunca a partir de scale 0). */
+  .theme-viva button.rounded-full, .theme-viva a.rounded-full { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: 160ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  .theme-viva button.rounded-full:active, .theme-viva a.rounded-full:active { transform: scale(0.97); }
+  .theme-viva [role="menu"] { transform-origin: top right; }
+
+  /* Landing da Lima Viva: toque, linhas e cartões. */
+  .theme-viva .viva-press { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease; }
+  .theme-viva .viva-press:active { transform: scale(0.97); }
+  .theme-viva .viva-row::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: rgb(var(--lime)); transform: scaleY(0); transform-origin: bottom; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (hover: hover) {
+    .theme-viva .viva-row:hover::before { transform: scaleY(1); }
+    .theme-viva .viva-row:hover > * { color: rgb(var(--ink)); }
+    .theme-viva .viva-card { transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .theme-viva .viva-card:hover { transform: translateY(-3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-viva .viva-row::before, .theme-viva .viva-card, .theme-viva .viva-press { transition: none; }
+  }
+
+  /* Listas de verificação e confirmações: o visto num círculo verde-lima com o traço a tinta. */
+  .check-lime { color: rgb(14 15 17); }
+  .check-lime circle { fill: rgb(var(--lime)); stroke: rgb(var(--lime)); }
+  /* ── «Lilás» ─────────────────────────────────────────────────────────────────────────────────
+     A Lima Viva tal como está (letra, contornos, componentes e movimento), só com as cores da Lavanda:
+     branco-casca, tinta roxo-escura e lavanda no lugar do verde-lima. */
+  .theme-lima.theme-viva.theme-lilas {
+    --bg: 255 253 248;
+    --surface: 255 255 255;
+    --panel: 243 241 247;
+    --raised: 232 229 240;
+    --line: 229 226 236;
+    --ink: 60 49 91;
+    --muted: 112 107 133;
+    --accent: 171 159 242;
+    --accent-ink: 60 49 91;
+    --accent-soft: 226 223 254;
+    --lime: 171 159 242;
+    --chart: 60 49 91;
+    --goal-revenue: 171 159 242;
+    --goal-clients: 205 199 232;
+    --goal-occupancy: 60 49 91;
+    --goal-active: 140 130 190;
+    --ok: 40 132 88;
+    --avatar-bg: 60 49 91;
+  }
+  .dark.theme-lima.theme-viva.theme-lilas {
+    --bg: 23 20 31;
+    --surface: 33 29 45;
+    --panel: 33 29 45;
+    --raised: 46 41 62;
+    --line: 56 50 74;
+    --ink: 245 242 255;
+    --muted: 170 164 194;
+    --accent-soft: 58 50 96;
+    --chart: 171 159 242;
+    --goal-clients: 110 102 146;
+    --goal-occupancy: 245 242 255;
+    --dot-ring: 23 20 31;
+    --avatar-bg: 74 62 120;
+  }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(60 49 91); color: #F5F2FF; }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(245 242 255 / 0.65); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(60 49 91); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) .goal-icon { color: rgb(60 49 91); }
+  .theme-lilas section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(60 49 91) !important; }
+  .dark.theme-lilas section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 60 49 91; --muted: 90 80 130; color: rgb(60 49 91); }
+  .dark.theme-lilas nav[aria-label="Navegação principal"] a[aria-current="page"] > svg { color: rgb(60 49 91); }
+  .theme-lilas ::selection { background: rgb(var(--lime) / 0.5); }
+  .theme-lilas .check-lime { color: rgb(60 49 91); }
+  /* ── «Lavanda» ─────────────────────────────────────────────────────────────────────────────────
+     Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
+     Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
+  .theme-lima.theme-viva.theme-lavanda {
+    --font-sans: 'Figtree Variable';
+    --bg: 255 253 248;
+    --surface: 255 255 255;
+    --panel: 241 239 245;
+    --raised: 230 227 238;
+    --line: 228 225 234;
+    --ink: 60 49 91;
+    --muted: 119 115 138;
+    --accent: 171 159 242;
+    --accent-ink: 60 49 91;
+    --accent-soft: 226 223 254;
+    --lime: 171 159 242;
+    --chart: 60 49 91;
+    --goal-revenue: 171 159 242;
+    --goal-clients: 205 199 232;
+    --goal-occupancy: 60 49 91;
+    --goal-active: 140 130 190;
+    --ok: 40 132 88;
+    --danger: 206 58 72;
+    --clay: 124 108 222;
+    --avatar-bg: 60 49 91;
+  }
+  .dark.theme-lima.theme-viva.theme-lavanda {
+    --bg: 23 20 31;
+    --surface: 33 29 45;
+    --panel: 33 29 45;
+    --raised: 46 41 62;
+    --line: 56 50 74;
+    --ink: 245 242 255;
+    --muted: 170 164 194;
+    --accent-soft: 58 50 96;
+    --chart: 171 159 242;
+    --goal-clients: 110 102 146;
+    --goal-occupancy: 245 242 255;
+    --dot-ring: 23 20 31;
+    --clay: 190 180 250;
+    --avatar-bg: 74 62 120;
+  }
+  .theme-lavanda h1, .theme-lavanda .lav-title { font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-weight: 600; letter-spacing: -0.025em; }
+  .theme-lavanda :is(div, li, a, article, section, label, button).border-line:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[24px\], .rounded-\[28px\]):not(.rounded-full) { border-color: transparent; }
+  .theme-lavanda .panel { border-color: transparent; }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) { background: rgb(60 49 91); color: #F5F2FF; }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) .goal-icon,
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) p:first-child { color: rgb(var(--lime)); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(1) .goal-sub { color: rgb(245 242 255 / 0.65); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(2) { color: rgb(60 49 91); }
+  .theme-lavanda section[aria-label="Metas do mês"] > :nth-child(2) .goal-bar { background: rgb(60 49 91) !important; }
+  .dark.theme-lavanda section[aria-label="Metas do mês"] > .goal-tile:nth-child(2) { --ink: 60 49 91; --muted: 90 80 130; color: rgb(60 49 91); }
+  .theme-lavanda .viva-pill { background: rgb(var(--ink)); }
+  .theme-lavanda ::selection { background: rgb(var(--lime) / 0.5); }
+  .theme-lavanda .bg-\[\#0E0F11\], .theme-lavanda .bg-ink.text-lime { background-color: rgb(60 49 91); }
+  /* A mascote respira devagar e pisca de vez em quando. */
+  @keyframes lav-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+  @keyframes lav-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+  .lav-mascot { animation: lav-float 5s ease-in-out infinite; transform-origin: 50% 80%; }
+  .lav-mascot .lav-eye { animation: lav-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: reduce) { .lav-mascot, .lav-mascot .lav-eye { animation: none; } }
+  .lav-track { scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lav-track::-webkit-scrollbar { display: none; }
+  .lav-track > * { scroll-snap-align: start; }
+
+
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
@@ -179,6 +377,14 @@
       transition-[border-color,box-shadow] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25
       disabled:opacity-60;
   }
+  /* Seletores: seta própria com espaço à direita, igual em todos os browsers. */
+  select.field {
+    appearance: none; -webkit-appearance: none;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E0F11' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 1rem center; background-size: 16px;
+  }
+  .dark select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F2F3EE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
   .label { @apply mb-1.5 block text-[13px] font-medium text-muted; }
   .bg-ok-soft { background: rgb(var(--ok) / 0.12); }
   .bg-warn-soft { background: rgb(var(--warn) / 0.14); }
@@ -210,3 +416,9 @@
 @keyframes ring-grow { from { stroke-dashoffset: var(--ring-len); } to { stroke-dashoffset: 0; } }
 .ring-grow { animation: ring-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) { .ring-grow { animation: none; } }
+
+/* Lilás: os fundos «tinta» fixos (etiquetas, botões da landing) e os verdes da landing passam a roxo e lavanda. */
+.theme-lilas .bg-\[\#0E0F11\], .theme-lilas .bg-ink.text-lime { background-color: rgb(60 49 91); }
+.theme-lilas .hover\:bg-\[\#BBEA4C\]:hover { background-color: rgb(152 138 236); }
+.theme-lilas .text-\[\#8DC22A\] { color: rgb(124 108 222); }
+

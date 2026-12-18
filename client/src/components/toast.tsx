@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="no-print pointer-events-none fixed bottom-24 right-4 z-[60] lg:bottom-4 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} className="anim-rise pointer-events-auto flex items-start gap-3 rounded-2xl border border-line bg-surface p-3.5 text-sm text-ink shadow-pop">
-            {t.kind === 'ok' && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />}
+            {t.kind === 'ok' && <CheckCircle2 className="check-lime mt-0.5 size-[18px] shrink-0" aria-hidden />}
             {t.kind === 'error' && <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />}
             {t.kind === 'auto' && <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />}
             <p className={cx('flex-1 leading-snug', t.kind === 'error' && 'text-danger')}>

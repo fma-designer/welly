@@ -59,6 +59,14 @@ export interface Studio {
   accountingCompanyId: string;
   accountingDocumentSeries: string;
   paymentProvider: PaymentProvider;
+  /** Multibanco (ifthenpay): entidade de 5 dígitos e subentidade de 3, para gerar referências nas faturas. */
+  mbEntity?: string;
+  mbSubEntity?: string;
+  /** Número de telemóvel para onde os clientes enviam pagamentos MB WAY. */
+  mbwayPhone?: string;
+  /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
+  remindClasses?: boolean;
+  remindPayments?: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -99,6 +107,8 @@ export interface Client {
   leavingOn: string | null;
   /** Motivo da saída (ex.: muda de cidade). */
   leavingReason: string;
+  /** Segredo do link pessoal de marcações (/marcar/<token>). `null` = sem link. */
+  bookingToken?: string | null;
 }
 
 export type DiscountType = 'percent' | 'amount';
@@ -110,6 +120,21 @@ export interface ClientView extends Omit<Client, 'healthNotes'> {
   lastVisit: string | null;
   visits: number;
   absenceStreak: number;
+  /** Saldo do pack de aulas mais recente, se o cliente comprou algum. */
+  pack: PackBalance | null;
+}
+
+/** Saldo do pack de aulas mais recente de um cliente. */
+export interface PackBalance {
+  /** Aulas compradas no pack. */
+  size: number;
+  /** Aulas gastas desde a compra: presenças e faltas sem aviso (as justificadas não gastam). */
+  used: number;
+  left: number;
+  /** Data da fatura do pack: a contagem começa neste dia. */
+  since: string;
+  invoiceNumber: string;
+  paid: boolean;
 }
 
 export type PayType = 'fixed' | 'per_session';
@@ -207,6 +232,35 @@ export interface Attendance {
   status: AttendanceStatus;
   recordedAt: string;
   recordedBy: string;
+}
+
+/**
+ * Marcação feita pelo próprio cliente (ou pela equipa) para uma aula concreta:
+ * `extra` ocupa um lugar livre numa aula que não é a sua; `ausencia` avisa que não vem à sua aula e liberta o lugar.
+ */
+export interface Booking {
+  id: string;
+  studioId?: string;
+  sessionKey: string;
+  seriesId: string;
+  date: string;
+  clientId: string;
+  kind: 'extra' | 'ausencia';
+  createdAt: string;
+  /** `cliente` quando foi pelo link de marcações; senão o id de quem registou. */
+  createdBy: string;
+}
+
+/** Lembrete automático já enviado (evita repetir o mesmo aviso). */
+export interface Reminder {
+  id: string;
+  studioId?: string;
+  kind: 'aula' | 'pagamento';
+  /** Aula (chave da sessão) ou fatura a que o lembrete se refere. */
+  ref: string;
+  clientId: string;
+  to: string;
+  sentAt: string;
 }
 
 export type WaitlistStatus = 'à espera' | 'contactado' | 'inscrito' | 'desistiu';
@@ -310,7 +364,7 @@ export interface Activity {
 
 export type ContactChannel = 'whatsapp' | 'sms' | 'email' | 'telefone' | 'presencial';
 /** Motivos para acompanhar um cliente. `agendado` é um acompanhamento marcado num contacto anterior. */
-export type FollowUpReason = 'experimental' | 'faltas' | 'ausente' | 'pagamento' | 'aniversario' | 'agendado';
+export type FollowUpReason = 'experimental' | 'faltas' | 'ausente' | 'pagamento' | 'aniversario' | 'agendado' | 'pack';
 
 /** Um contacto feito a um cliente (mensagem enviada, chamada ou conversa ao balcão). */
 export interface ClientContact {
@@ -412,6 +466,8 @@ export interface Tables {
   messages: ChatMessage;
   activity: Activity;
   contacts: ClientContact;
+  bookings: Booking;
+  reminders: Reminder;
 }
 
 export type TableName = keyof Tables;
@@ -427,6 +483,10 @@ export interface Ctx {
   revokeSessions?: (staffId: string) => void;
   /** Só no servidor com SMTP configurado: põe emails em fila; o servidor atualiza a campanha quando acabar. */
   queueEmails?: (campaignId: string, messages: OutgoingEmail[]) => void;
+  /** Só no servidor com SMTP configurado: envia emails avulsos (lembretes automáticos). */
+  sendEmails?: (messages: OutgoingEmail[]) => void;
+  /** Endereço público da app (ex.: https://app.estudio.pt), para pôr o link de marcações nos lembretes. */
+  publicUrl?: string;
 }
 
 export interface OutgoingEmail {

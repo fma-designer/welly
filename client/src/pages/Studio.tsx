@@ -1,5 +1,6 @@
+import { RemindersPanel } from '@/components/RemindersPanel';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save } from 'lucide-react';
+import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone } from 'lucide-react';
 import type { AccountingProvider, PaymentProvider, Studio as StudioT, VatRegime } from '@shared/types';
 import {
   formatIban, isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT,
@@ -43,6 +44,9 @@ function validate(d: Draft): Partial<Record<Key, string>> {
   if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Email inválido.';
   if (d.country === 'PT' && d.postalCode && !isValidPostalCodePT(d.postalCode)) e.postalCode = 'Formato 0000-000.';
   if (d.iban && !isValidIban(d.iban)) e.iban = 'IBAN inválido. Confirma os dígitos.';
+  if (d.mbEntity && !/^\d{5}$/.test(d.mbEntity)) e.mbEntity = 'A entidade tem 5 dígitos.';
+  if (d.mbSubEntity && !/^\d{3}$/.test(d.mbSubEntity)) e.mbSubEntity = 'A subentidade tem 3 dígitos.';
+  if (!!d.mbEntity !== !!d.mbSubEntity) e[d.mbEntity ? 'mbSubEntity' : 'mbEntity'] = 'Preenche a entidade e a subentidade.';
   if (d.bic && !isValidBic(d.bic)) e.bic = '8 ou 11 caracteres (ex.: CGDIPTPL).';
   if (d.sepaCreditorId && !isValidCreditorId(d.sepaCreditorId)) e.sepaCreditorId = 'Formato PT00ZZZ000000, com dígitos de controlo válidos.';
   return e;
@@ -87,7 +91,7 @@ function Readiness({ icon, title, items, provider, onJump }: { icon: ReactNode; 
         {items.map((i) => (
           <li key={i.key}>
             <button type="button" onClick={() => onJump(i.key)} className={cx('flex items-center gap-2 text-left', i.ok ? 'text-muted' : 'text-ink hover:text-accent')}>
-              {i.ok ? <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden /> : <Circle className="size-4 shrink-0 text-muted/60" aria-hidden />}
+              {i.ok ? <CheckCircle2 className="check-lime size-[18px] shrink-0" aria-hidden /> : <Circle className="size-4 shrink-0 text-muted/60" aria-hidden />}
               {i.label}
             </button>
           </li>
@@ -160,7 +164,7 @@ export function Studio() {
     <div className="pb-24">
       <PageHeader
         title="Ficha do estúdio"
-        description="Os dados da empresa aparecem nos recibos e são usados nas cobranças por débito direto SEPA e na ligação ao programa de faturação."
+        description="Dados da empresa para recibos, SEPA e faturação."
         actions={data.studio.updatedAt && <p className="text-xs text-muted">Atualizada a <span className="num">{dateFull(data.studio.updatedAt)} às {time(data.studio.updatedAt)}</span>{data.studio.updatedBy && ` por ${data.studio.updatedBy}`}</p>}
       />
 
@@ -249,6 +253,18 @@ export function Studio() {
           </F>
         </Section>
 
+        <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá.">
+          <F k="mbEntity" label="Entidade Multibanco" error={err('mbEntity')} hint="5 dígitos.">
+            <input {...input('mbEntity', { inputMode: 'numeric', maxLength: 5, placeholder: '00000', className: cx('field num', err('mbEntity') && 'border-danger/70') })} />
+          </F>
+          <F k="mbSubEntity" label="Subentidade" error={err('mbSubEntity')} hint="3 dígitos.">
+            <input {...input('mbSubEntity', { inputMode: 'numeric', maxLength: 3, placeholder: '000', className: cx('field num', err('mbSubEntity') && 'border-danger/70') })} />
+          </F>
+          <F k="mbwayPhone" label="Telemóvel MB WAY" hint="Para onde os clientes enviam o pagamento.">
+            <input {...input('mbwayPhone', { inputMode: 'tel', placeholder: '912 345 678', className: 'field num' })} />
+          </F>
+        </Section>
+
         <Section icon={<PlugZap />} title="Ligações" description="Escolhe os serviços externos. Os dados acima são enviados a eles quando a ligação estiver ativa.">
           <F k="accountingProvider" label="Programa de faturação certificado">
             <select {...input('accountingProvider')} className="field cursor-pointer pr-8">{ACCOUNTING.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -267,11 +283,12 @@ export function Studio() {
             <Badge>{payLabel ? `${payLabel}: por ligar` : 'SEPA: sem prestador'}</Badge>
           </div>
         </Section>
+        <RemindersPanel />
       </div>
 
       {isAdmin && (dirty || serverError) && (
         <div className="fixed inset-x-0 bottom-20 z-30 lg:bottom-0 border-t border-line bg-surface/95 backdrop-blur-md lg:left-[264px]">
-          <div className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-none flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
             <p className={cx('flex-1 text-sm', serverError ? 'text-danger' : 'text-muted')} role={serverError ? 'alert' : undefined}>
               {serverError || (showErrors && hasErrors ? 'Há campos por corrigir.' : 'Tens alterações por guardar.')}
             </p>
