@@ -2116,6 +2116,64 @@ const dashboard = {
   },
 };
 
+/* ───────────────────────────── Todos os estúdios ───────────────────────────── */
+
+/** Operações que veem vários estúdios: recebem a base de dados inteira e filtram pelos acessos da pessoa. */
+const CROSS_STUDIO = new Set(['studios.overview']);
+
+const studios = {
+  /**
+   * Os números principais de cada estúdio a que a pessoa tem acesso, lado a lado, e o total.
+   * Os valores em euros só aparecem nos estúdios onde a pessoa é administradora.
+   */
+  overview(db: Db, ctx: Ctx) {
+    const prevMonth = (m: string) => addDays(`${m}-01`, -1).slice(0, 7);
+    const rows = db.all('studios')
+      .flatMap((st) => {
+        const m = ctx.user.memberships.find((x) => x.studioId === st.id);
+        if (!m) return [];
+        const sdb = scopedDb(db, st.id);
+        const sctx: Ctx = { ...ctx, studioId: st.id, user: asMember(ctx.user, st.id) };
+        const o = dashboard.overview(sdb, sctx);
+        const admin = m.role === 'admin';
+        const month = today(sctx).slice(0, 7);
+        const last = billing.summary(sdb, sctx, { month: prevMonth(month) });
+        const now = billing.summary(sdb, sctx, { month });
+        return [{
+          id: st.id, name: st.name, city: st.city, role: m.role, current: st.id === ctx.studioId,
+          activeClients: o.kpis.activeClients,
+          trialClients: o.kpis.trialClients,
+          sessionsToday: o.kpis.sessionsToday,
+          occupancy: o.kpis.occupancy,
+          attendanceRate: o.kpis.attendanceRate,
+          waiting: o.kpis.waiting,
+          openTasks: o.kpis.openTasks,
+          alerts: { atRisk: o.atRisk.length, packsLow: o.packsLow.length, overdue: o.kpis.overdueCount },
+          money: admin ? { collected: now.collected, collectedLastMonth: last.collected, pending: now.pending, overdue: now.overdue } : null,
+        }];
+      })
+      .sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name, 'pt'));
+    const sum = (f: (r: typeof rows[number]) => number) => round2(rows.reduce((n, r) => n + f(r), 0));
+    const withMoney = rows.filter((r) => r.money);
+    return {
+      studios: rows,
+      totals: {
+        activeClients: sum((r) => r.activeClients),
+        trialClients: sum((r) => r.trialClients),
+        sessionsToday: sum((r) => r.sessionsToday),
+        waiting: sum((r) => r.waiting),
+        alerts: sum((r) => r.alerts.atRisk + r.alerts.packsLow + r.alerts.overdue),
+        money: withMoney.length ? {
+          collected: round2(withMoney.reduce((n, r) => n + r.money!.collected, 0)),
+          collectedLastMonth: round2(withMoney.reduce((n, r) => n + r.money!.collectedLastMonth, 0)),
+          pending: round2(withMoney.reduce((n, r) => n + r.money!.pending, 0)),
+          partial: withMoney.length < rows.length,
+        } : null,
+      },
+    };
+  },
+};
+
 /* ───────────────────────────── Acompanhamento ───────────────────────────── */
 
 export const FOLLOW_UP_LABEL: Record<FollowUpReason, string> = {
@@ -2795,6 +2853,7 @@ export const services = {
   'studio.create': studio.create,
   'studio.update': studio.update,
   'dashboard.overview': dashboard.overview,
+  'studios.overview': studios.overview,
   'goals.month': goals.month,
   'goals.set': goals.set,
   'staff.list': staff.list,
@@ -2884,7 +2943,7 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
-  'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
+  'dashboard.overview', 'studios.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
   'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
@@ -2892,6 +2951,7 @@ export const READ_OPS = new Set<OpName>([
 export function runOp(db: Db, ctx: Ctx, op: string, input: unknown): unknown {
   const fn = (services as Record<string, Fn>)[op];
   if (!fn) throw new ApiError(404, `Operação desconhecida: ${op}`);
+  if (CROSS_STUDIO.has(op)) return fn(db, ctx, input ?? {});
   // Cada operação só vê os dados do estúdio ativo, e a pessoa age com o papel que tem nesse estúdio.
   return fn(scopedDb(db, ctx.studioId), { ...ctx, user: asMember(ctx.user, ctx.studioId) }, input ?? {});
 }

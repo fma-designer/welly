@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays, ClipboardCheck, Hourglass, LayoutDashboard, ListTodo, LogOut, Menu, MessagesSquare, Moon, Receipt,
-  RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone, Download } from 'lucide-react';
+  RotateCcw, HeartHandshake, Shapes, Armchair, UsersRound, KeyRound, Building2, Check, Plus, Sun, UserRound, Users, X, FlaskConical, ShieldCheck, ChevronsUpDown, PiggyBank, Megaphone, Download, LayoutGrid } from 'lucide-react';
 import { useApp, type Theme, type Version } from '@/lib/app';
 import { demo } from '@/lib/demo';
 import { canPromptInstall, isInstalled, isIos, onInstallChange, promptInstall } from '@/lib/pwa';
@@ -244,6 +244,11 @@ export function StudioSwitcher({ onNavigate, compact }: { onNavigate?: () => voi
             </button>
           ))}
           <div className="my-1 h-px bg-line/70" />
+          {list.length > 1 && (
+            <button role="menuitem" onClick={() => { setOpen(false); nav('/estudios'); onNavigate?.(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
+              <LayoutGrid className="size-4 text-muted" aria-hidden />Ver todos os estúdios
+            </button>
+          )}
           <button role="menuitem" onClick={() => { setOpen(false); nav('/estudio'); onNavigate?.(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-raised">
             <Building2 className="size-4 text-muted" aria-hidden />Ficha deste estúdio
           </button>

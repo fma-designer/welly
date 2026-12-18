@@ -23,6 +23,7 @@ import { Expenses } from '@/pages/Expenses';
 import { Campaigns } from '@/pages/Campaigns';
 import { Tasks } from '@/pages/Tasks';
 import { Chat } from '@/pages/Chat';
+import { AllStudios } from '@/pages/AllStudios';
 
 /** /demo: entra no Modo Demo com o perfil da diretora e abre a app (usado pela landing page). */
 function DemoEntry() {
@@ -64,6 +65,7 @@ export default function AppShell() {
         <Route path="tarefas" element={<Tasks />} />
         <Route path="chat" element={<Chat />} />
         <Route path="estudio" element={<Studio />} />
+        <Route path="estudios" element={<AllStudios />} />
         <Route path="equipa" element={<Team />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
