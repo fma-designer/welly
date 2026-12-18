@@ -7,7 +7,7 @@ import type {
   InvoiceItem, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
-import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
+import { addDays, addMinutes, diffDays, isoWeekday, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
 import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, seatedOn, sessionKey } from './projection';
 import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
@@ -2239,12 +2239,12 @@ export const portal = {
     });
     return portal.view(db, token, now);
   },
-  cancel(db: Db, token: string, now: Date, input: { key: string }) {
+  cancel(db: Db, token: string, now: Date, input: { key: string }, opts: Pick<Ctx, 'sendEmails' | 'publicUrl'> = {}) {
     const { client, sdb } = portalClient(db, token);
     const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
     if (!x || !x.mine) throw new ApiError(404, 'Não tens esta aula marcada.');
     if (!x.canCancel) throw new ApiError(409, `Já só podes desmarcar até ${PORTAL_CANCEL_HOURS} horas antes. Liga para o estúdio.`);
-    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId!, ...opts };
     sdb.transaction(() => {
       const extra = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'extra');
       if (extra) sdb.remove('bookings', extra.id);
@@ -2253,10 +2253,55 @@ export const portal = {
         sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'ausencia', createdAt: iso(ctx), createdBy: 'cliente' });
       }
       log(sdb, ctx, 'agenda', `${client.name} desmarcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link${x.own ? ': o lugar ficou livre' : ''}.`);
+      offerFreedSeat(sdb, ctx, x.key, client.id);
     });
     return portal.view(db, token, now);
   },
 };
+
+/**
+ * Um lugar ficou livre numa aula: oferece-o a quem está há mais tempo na lista de espera para essa modalidade,
+ * dia e período. Cria uma tarefa para a equipa e, com email configurado, envia já o link de marcações à pessoa.
+ */
+function offerFreedSeat(db: Db, ctx: Ctx, key: string, freedBy: string) {
+  const s = projectOne(db, key);
+  if (!s || s.cancelled) return null;
+  const [x] = decorate(db, [s]);
+  if (x.capacity - x.booked <= 0) return null;
+  const seated = new Set(seatedIds(s, db.all('attendance').filter((a) => a.sessionKey === key), db.all('bookings').filter((b) => b.sessionKey === key)));
+  const wd = isoWeekday(s.date), part = dayPartOf(s.startTime);
+  const entry = db.all('waitlist')
+    .filter((w) => w.status === 'à espera' && w.modalityId === s.modalityId && (w.weekday == null || w.weekday === wd) && (w.dayPart == null || w.dayPart === part)
+      && w.clientId !== freedBy && !seated.has(w.clientId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .find((w) => { const c = db.get('clients', w.clientId); return !!c && !c.anonymizedAt && c.status !== 'inativo'; });
+  if (!entry) return null;
+  const c = db.get('clients', entry.clientId)!;
+  const mod = db.get('modalities', s.modalityId)?.name ?? 'aula';
+  const when = `${ptDate(s.date)} às ${s.startTime}`;
+  const autoKey = `vaga:${key}:${c.id}`;
+  if (db.all('tasks').some((t) => t.automationKey === autoKey)) return null;
+  let emailed = false;
+  if (ctx.sendEmails && ctx.publicUrl && c.email) {
+    let token = c.bookingToken;
+    if (!token) { token = newToken(); db.update('clients', c.id, { bookingToken: token }); }
+    const st = currentStudio(db, ctx);
+    ctx.sendEmails([{
+      to: c.email, replyTo: st.email || undefined, fromName: st.name,
+      subject: `Abriu uma vaga: ${mod}, ${when}`,
+      text: `Olá ${c.name.split(' ')[0]}!\n\nEstavas na lista de espera e abriu um lugar em ${mod}, ${when}. Quem marcar primeiro fica com ele:\n${ctx.publicUrl.replace(/\/$/, '')}/marcar/${token}\n\nAté já,\n${st.name}`,
+    }]);
+    db.update('waitlist', entry.id, { status: 'contactado' });
+    emailed = true;
+  }
+  createTask(db, ctx, {
+    title: `Vaga libertada: oferecer a ${c.name}`,
+    description: `Abriu um lugar em ${mod}, ${when}. ${c.name.split(' ')[0]} é a primeira da lista de espera para esta aula.${emailed ? ' Já recebeu o link de marcações por email; confirma se marcou.' : ' Envia-lhe o link de marcações (ficha do cliente) ou liga.'}`,
+    priority: 'normal', assigneeId: null, clientId: c.id, dueDate: today(ctx), source: 'follow-up', automationKey: autoKey,
+  });
+  log(db, ctx, 'automacao', `Vaga em ${mod} (${when}) oferecida a ${c.name}, da lista de espera${emailed ? ' por email' : ''}.`);
+  return c.id;
+}
 
 /* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
 

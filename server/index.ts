@@ -113,7 +113,7 @@ function portalRoute(fn: (token: string, input: { key: string }) => unknown) {
 }
 app.get('/api/portal/:token', portalRoute((token) => portal.view(db, token, new Date())));
 app.post('/api/portal/:token/book', portalRoute((token, input) => portal.book(db, token, new Date(), input)));
-app.post('/api/portal/:token/cancel', portalRoute((token, input) => portal.cancel(db, token, new Date(), input)));
+app.post('/api/portal/:token/cancel', portalRoute((token, input) => portal.cancel(db, token, new Date(), input, { sendEmails, publicUrl })));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 
