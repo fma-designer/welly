@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, CircleDollarSign, Hourglass,
-  ListTodo, Pencil, Ticket, Sparkles, Activity as ActivityIcon, Clock3, Bell, Wallet, UserPlus, Armchair, Users,
+  ListTodo, Pencil, Ticket, Sparkles, Clock3, CalendarDays, ClipboardCheck, UserRound, Bell, Wallet, UserPlus, Armchair, Users,
 } from 'lucide-react';
 import type { OpOutput } from '@shared/services';
 import { useApp } from '@/lib/app';
@@ -140,6 +140,15 @@ export function Dashboard() {
     })),
   ];
   const CHIP = { strong: 'bg-accent text-accent-ink', soft: 'bg-accent-soft text-ink', neutral: 'bg-raised text-muted' } as const;
+  // Atividade recente: a mesma lógica de círculos; as automações no tom forte, dinheiro e clientes no suave.
+  const ACT: Record<string, { icon: ReactNode; chip: keyof typeof CHIP }> = {
+    automacao: { icon: <Sparkles />, chip: 'strong' },
+    pagamento: { icon: <Wallet />, chip: 'soft' },
+    cliente: { icon: <UserRound />, chip: 'soft' },
+    presenca: { icon: <ClipboardCheck />, chip: 'neutral' },
+    agenda: { icon: <CalendarDays />, chip: 'neutral' },
+    tarefa: { icon: <ListTodo />, chip: 'neutral' },
+  };
 
   const occRows = g.actual.byModality.map((m) => ({
     key: m.modalityId, label: L.modName(m.modalityId), color: L.modColor(m.modalityId), rate: m.rate,
@@ -354,8 +363,8 @@ export function Dashboard() {
         <Panel className="h-full order-7 xl:col-span-2" title="Atividade recente" pad={false}>
           <ul className="divide-y divide-line border-t border-line">
             {data.activity.slice(0, 6).map((a) => (
-              <li key={a.id} className="flex gap-3 px-5 py-3">
-                {a.kind === 'automacao' ? <Sparkles className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <ActivityIcon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
+              <li key={a.id} className="flex items-center gap-3 px-5 py-3">
+                <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[(ACT[a.kind] ?? ACT.agenda).chip])} aria-hidden>{(ACT[a.kind] ?? ACT.agenda).icon}</span>
                 <div className="min-w-0">
                   <p className="text-sm leading-snug text-ink">{a.message}</p>
                   <p className="mt-0.5 text-xs text-muted">{relative(a.createdAt)}</p>
