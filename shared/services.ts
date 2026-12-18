@@ -2224,7 +2224,7 @@ function portalSessions(sdb: Db, clientId: string, now: Date) {
     const extra = books.some((b) => b.sessionKey === x.key && b.kind === 'extra');
     const mine = (own && !away) || extra;
     return {
-      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room,
+      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room, modalityId: x.modalityId,
       modality: mods.get(x.modalityId)?.name ?? 'Aula', color: mods.get(x.modalityId)?.color ?? '#999999',
       teacher: (tchs.get(x.teacherId)?.name ?? '').split(' ')[0],
       free: Math.max(0, x.capacity - x.booked),
@@ -2232,6 +2232,26 @@ function portalSessions(sdb: Db, clientId: string, now: Date) {
       canCancel: mine && minutesUntil(now, x.date, x.startTime) >= PORTAL_CANCEL_HOURS * 60,
     };
   });
+}
+
+/**
+ * Modalidades com vagas no link, para o filtro: primeiro as do cliente (as das turmas onde está inscrito,
+ * ou, sem turma fixa, as que frequentou nos últimos 60 dias), depois as outras por ordem alfabética.
+ */
+function portalModalities(sdb: Db, clientId: string, today: string, open: Array<{ modalityId: string; modality: string; color: string }>) {
+  const ownMods = new Set(sdb.all('series').filter((s) => s.clientIds.includes(clientId)).map((s) => s.modalityId));
+  if (!ownMods.size) {
+    const since = addDays(today, -60);
+    const series = new Map(sdb.all('series').map((s) => [s.id, s.modalityId]));
+    for (const a of sdb.all('attendance')) {
+      if (a.clientId !== clientId || a.status !== 'presente' || a.date < since) continue;
+      const m = series.get(parseSessionKey(a.sessionKey).seriesId);
+      if (m) ownMods.add(m);
+    }
+  }
+  const seen = new Map<string, { id: string; name: string; color: string; mine: boolean }>();
+  for (const x of open) if (!seen.has(x.modalityId)) seen.set(x.modalityId, { id: x.modalityId, name: x.modality, color: x.color, mine: ownMods.has(x.modalityId) });
+  return [...seen.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || a.name.localeCompare(b.name, 'pt'));
 }
 
 /**
@@ -2243,6 +2263,7 @@ export const portal = {
     const { client, sdb, studio } = portalClient(db, token);
     const list = portalSessions(sdb, client.id, now);
     const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
+    const open = list.filter((x) => !x.mine && x.free > 0);
     return {
       studio: { name: studio.name, phone: studio.phone, email: studio.email },
       client: { firstName: client.name.split(' ')[0], plan: client.plan },
@@ -2254,7 +2275,8 @@ export const portal = {
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
         .map((i) => ({ number: i.number, total: i.total, dueDate: i.dueDate, overdue: i.dueDate < todayISO(now), pay: paymentInfo(studio, i) })),
       mine: list.filter((x) => x.mine),
-      open: list.filter((x) => !x.mine && x.free > 0),
+      open,
+      modalities: portalModalities(sdb, client.id, todayISO(now), open),
     };
   },
   book(db: Db, token: string, now: Date, input: { key: string }) {

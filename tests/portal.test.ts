@@ -67,3 +67,18 @@ test('a vaga libertada é oferecida a quem está há mais tempo na lista de espe
     assert.equal(sdb.get('waitlist', 'w_velho')!.status, 'contactado');
   }
 });
+
+test('as modalidades das vagas vêm com as do cliente primeiro', () => {
+  const t = setup();
+  const { s, clientId, token } = clientWithClass(t);
+  const v = portal.view(t.db, token, t.now);
+  const sdb = scopedDb(t.db, DEMO_STUDIO_ID);
+  const own = new Set(sdb.all('series').filter((x) => x.clientIds.includes(clientId)).map((x) => x.modalityId));
+  assert.ok(own.has(s.modalityId));
+  // Todas as modalidades com vagas aparecem, uma vez cada; as do cliente vêm antes das outras.
+  assert.deepEqual(new Set(v.modalities.map((m) => m.id)), new Set(v.open.map((x) => x.modalityId)));
+  assert.equal(v.modalities.length, new Set(v.modalities.map((m) => m.id)).size);
+  const flags = v.modalities.map((m) => m.mine);
+  assert.deepEqual(flags, [...flags].sort((a, b) => Number(b) - Number(a)));
+  for (const m of v.modalities) assert.equal(m.mine, own.has(m.id));
+});

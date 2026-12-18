@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck2, CalendarPlus, Mail, Phone, Ticket } from 'lucide-react';
 import { portalCall, type PortalView } from '@/lib/api';
 import { dateLong, plural } from '@/lib/format';
-import { Badge, Button, Dot, Empty, Spinner, cx } from '@/components/ui';
+import { Badge, Button, Dot, Empty, Segmented, Spinner, cx } from '@/components/ui';
 import { useConfirm } from '@/components/confirm';
 import { useToast } from '@/components/toast';
 import { PaymentBlock } from '@/components/PaymentDetails';
@@ -43,6 +43,8 @@ export function Portal({ token }: { token: string }) {
   const [data, setData] = useState<PortalView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  // Filtro das vagas: começa nas modalidades do cliente, quando tem vagas nelas.
+  const [mod, setMod] = useState<string | null>(null);
   const ask = useConfirm();
   const toast = useToast();
 
@@ -69,6 +71,19 @@ export function Portal({ token }: { token: string }) {
       void load();
     } finally { setBusy(null); }
   }
+
+  const hasMine = !!data?.modalities.some((m) => m.mine);
+  const filter = mod ?? (hasMine ? 'minhas' : 'todas');
+  const open = useMemo(() => {
+    if (!data) return [];
+    const mine = new Set(data.modalities.filter((m) => m.mine).map((m) => m.id));
+    return data.open.filter((x) => filter === 'todas' || (filter === 'minhas' ? mine.has(x.modalityId) : x.modalityId === filter));
+  }, [data, filter]);
+  const filterOptions = data ? [
+    ...(hasMine ? [{ value: 'minhas', label: 'As minhas' }] : []),
+    { value: 'todas', label: 'Todas' },
+    ...data.modalities.map((m) => ({ value: m.id, label: <span className="inline-flex items-center gap-1.5"><Dot color={m.color} />{m.name}</span> })),
+  ] : [];
 
   if (error) {
     return (
@@ -129,7 +144,12 @@ export function Portal({ token }: { token: string }) {
       <section className="panel" aria-labelledby="open">
         <h2 id="open" className="px-4 pb-1 pt-4 text-[15px] font-semibold sm:px-5">Marcar uma aula</h2>
         <p className="px-4 pb-2 text-xs text-muted sm:px-5">Aulas com lugar livre. Uma aula marcada aqui é só para esse dia.</p>
-        {data.open.length ? byDay(data.open).map((d) => (
+        {data.modalities.length > 1 && (
+          <div className="px-4 pb-3 pt-1 sm:px-5">
+            <Segmented label="Modalidade" value={filter} onChange={setMod} options={filterOptions} />
+          </div>
+        )}
+        {open.length ? byDay(open).map((d) => (
           <div key={d.date}>
             <p className="border-t border-line/60 px-4 pb-1 pt-3 text-xs font-medium text-muted first-letter:uppercase sm:px-5">{dateLong(d.date)}</p>
             <ul>
@@ -143,7 +163,7 @@ export function Portal({ token }: { token: string }) {
               ))}
             </ul>
           </div>
-        )) : <p className="border-t border-line/60 px-4 py-4 text-sm text-muted sm:px-5">Não há vagas nos próximos dias.</p>}
+        )) : <p className="border-t border-line/60 px-4 py-4 text-sm text-muted sm:px-5">{data.open.length ? <>Não há vagas nesta modalidade nos próximos dias. <button className="font-medium text-ink underline" onClick={() => setMod('todas')}>Ver todas</button></> : 'Não há vagas nos próximos dias.'}</p>}
       </section>
 
       {(data.studio.phone || data.studio.email) && (
