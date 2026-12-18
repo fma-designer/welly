@@ -74,6 +74,9 @@ export interface Studio {
   /** Email de parabéns no dia de anos, e a oferta que leva (só para quem aceitou comunicações). */
   remindBirthdays?: boolean;
   birthdayGift?: string;
+  /** Relatório mensal por email aos administradores, e o último mês enviado (para não repetir). */
+  monthlyReport?: boolean;
+  lastReportMonth?: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -521,6 +524,8 @@ export interface OutgoingEmail {
   to: string;
   subject: string;
   text: string;
+  /** Versão HTML opcional (o texto simples vai sempre junto). */
+  html?: string;
   replyTo?: string;
   fromName?: string;
 }

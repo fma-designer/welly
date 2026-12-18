@@ -164,6 +164,10 @@ do produto está em `PRODUCT.md`.
   cada lembrete fica registado na tabela `reminders` para não repetir. Também os **parabéns no dia de anos**
   (às 9h, com a data de nascimento da ficha; quem nasceu a 29 de fevereiro recebe a 28 nos anos comuns), com
   uma oferta opcional que só vai para quem aceitou comunicações do estúdio.
+- **Relatório mensal** (Ficha do estúdio, só admin): no dia 1, a partir das 8h, cada administrador do estúdio
+  recebe por email o relatório do mês anterior (recebido, despesas, professores, resultado, clientes novos e
+  saídas, aulas dadas, ocupação, assiduidade, metas e o que pede atenção), em HTML e em texto. A ficha mostra a
+  pré-visualização de qualquer mês e tem «Enviar agora». Precisa de SMTP; `lastReportMonth` evita repetições.
 - **Multibanco e MB WAY:** com a entidade e a subentidade da ifthenpay na ficha do estúdio, cada fatura em
   aberto tem uma referência Multibanco gerada localmente (algoritmo offline da ifthenpay, `shared/multibanco.ts`).
   Na Faturação, o botão de envio mostra a referência, o MB WAY e o IBAN, prontos a mandar por WhatsApp ou email;

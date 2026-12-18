@@ -232,10 +232,12 @@ if (process.env.NODE_ENV === 'production' && existsSync(dist)) {
 if (sendEmails) {
   const tick = () => {
     for (const st of db.all('studios')) {
-      if (!st.remindClasses && !st.remindPayments && !st.remindBirthdays) continue;
+      if (!st.remindClasses && !st.remindPayments && !st.remindBirthdays && !st.monthlyReport) continue;
       try {
         const system = { id: 'sistema', name: 'Welly', email: '', role: 'admin', title: 'Automação', color: '#000000', memberships: [{ studioId: st.id, role: 'admin', title: 'Automação' }] } as PublicStaff;
-        runOp(db, { user: system, now: new Date(), studioId: st.id, sendEmails, publicUrl }, 'reminders.run', {});
+        const ctx = { user: system, now: new Date(), studioId: st.id, sendEmails, publicUrl };
+        if (st.remindClasses || st.remindPayments || st.remindBirthdays) runOp(db, ctx, 'reminders.run', {});
+        if (st.monthlyReport) runOp(db, ctx, 'report.run', {});
       } catch (e) { console.error(`[welly] Lembretes do estúdio ${st.id}:`, e); }
     }
   };

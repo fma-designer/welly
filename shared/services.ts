@@ -2845,6 +2845,225 @@ const reminders = {
   },
 };
 
+/* ───────────────────────────── Relatório mensal ───────────────────────────── */
+
+/** Dia e hora a partir dos quais sai o relatório do mês anterior. */
+export const REPORT_DAY = 1;
+export const REPORT_HOUR = 8;
+
+// Separador de milhares sempre (o pt-PT omite-o nos números de 4 dígitos: «4039 €» → «4 039 €»).
+const eurTxt = (n: number) => `${Math.round(n).toLocaleString('pt-PT', { useGrouping: 'always' as unknown as boolean })} €`;
+const signedEur = (n: number) => (n < -0.5 ? `−${eurTxt(Math.abs(n))}` : eurTxt(Math.max(0, n)));
+const pctTxt = (n: number | null) => (n === null ? '—' : `${Math.round(n * 100)} %`);
+const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+/** Diferença em texto curto: «+12 %», «−3 pp», «igual». */
+function delta(now: number, before: number, kind: 'pct' | 'pp' | 'n'): string {
+  if (kind === 'pp') { const d = Math.round((now - before) * 100); return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)} pp`; }
+  if (kind === 'n') { const d = Math.round(now - before); return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`; }
+  if (!before) return now ? 'novo' : 'igual';
+  const d = Math.round(((now - before) / Math.abs(before)) * 100);
+  return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)} %`;
+}
+
+/** Os números de um mês fechado, para o relatório: dinheiro, clientes, aulas, metas e o que pede atenção. */
+function monthlyReport(db: Db, ctx: Ctx, month: string) {
+  const st = currentStudio(db, ctx);
+  const { from, to } = monthBounds(month);
+  const pm = prevMonth(month);
+  const stats = monthStats(db, month, to), prevStats = monthStats(db, pm, monthBounds(pm).to);
+  const health = monthHealth(db, month, to);
+  const profit = profitFor(db, ctx, month), prevProfit = profitFor(db, ctx, pm);
+  const goal = db.get('goals', `${ctx.studioId}@${month}`);
+  const sessions = projectSessions(db, from, to);
+  const clients = db.all('clients').filter((c) => !c.anonymizedAt);
+  const t = today(ctx);
+  const pending = db.all('invoices').filter((i) => i.status === 'pendente');
+  const overdue = pending.filter((i) => i.dueDate < t);
+  const statsBy = statsByClient(db);
+  const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+  const teacherRows = db.all('teachers')
+    .map((tc) => ({ name: tc.name, done: payrollFor(ctx, tc, sessions, month).sessionsDone }))
+    .filter((x) => x.done > 0).sort((a, b) => b.done - a.done);
+  return {
+    month, label: monthName(month), studio: st.name,
+    money: {
+      collected: stats.revenue, prevCollected: prevStats.revenue,
+      expenses: profit.expenses, teachers: profit.teachers, profit: profit.profit, prevProfit: prevProfit.profit, margin: profit.margin,
+      issued: health.collection.issued, collectionRate: health.collection.rate,
+      pendingNow: round2(pending.reduce((n, i) => n + i.total, 0)),
+      overdueNow: round2(overdue.reduce((n, i) => n + i.total, 0)), overdueCount: overdue.length,
+    },
+    clients: {
+      active: clients.filter((c) => c.status === 'ativo').length,
+      trials: clients.filter((c) => c.status === 'experimental').length,
+      newClients: stats.newClients, prevNew: prevStats.newClients,
+      left: clients.filter((c) => c.leavingOn && c.leavingOn >= from && c.leavingOn <= to).length,
+      retention: health.retention.rate,
+    },
+    classes: {
+      given: sessions.filter((x) => !x.cancelled).length, cancelled: sessions.filter((x) => x.cancelled).length,
+      occupancy: stats.occupancy, prevOccupancy: prevStats.occupancy, attendance: health.attendance.rate,
+      top: stats.byModality.slice(0, 3).map((m) => ({ name: mods.get(m.modalityId) ?? 'Aula', rate: m.rate })),
+      teachers: teacherRows,
+    },
+    goals: goal ? [
+      { label: 'Recebido', target: eurTxt(goal.revenue), actual: eurTxt(stats.revenue), hit: stats.revenue >= goal.revenue },
+      { label: 'Clientes novos', target: String(goal.newClients), actual: String(stats.newClients), hit: stats.newClients >= goal.newClients },
+      { label: 'Ocupação', target: pctTxt(goal.occupancy), actual: pctTxt(stats.occupancy), hit: stats.occupancy >= goal.occupancy },
+    ] : [],
+    attention: {
+      overdue: overdue.length,
+      atRisk: clients.filter((c) => c.status === 'ativo' && (statsBy.get(c.id)?.absenceStreak ?? 0) >= 2).length,
+      packsLow: clients.filter((c) => c.status !== 'inativo' && statsBy.get(c.id)?.pack && packState(statsBy.get(c.id)!.pack!, t).attention).length,
+      waiting: db.all('waitlist').filter((w) => w.status === 'à espera').length,
+    },
+  };
+}
+type MonthlyReport = ReturnType<typeof monthlyReport>;
+
+const escHtml = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** O relatório como email: assunto, texto simples e HTML com estilos em linha (funciona no Gmail e no Outlook). */
+function renderReport(r: MonthlyReport, publicUrl?: string) {
+  const m = r.money, c = r.clients, k = r.classes, a = r.attention;
+  const label = r.label.replace(/^./, (x) => x.toUpperCase());
+  const subject = `${r.studio} · relatório de ${r.label}`;
+  const attention = [
+    a.overdue && `${a.overdue} ${a.overdue === 1 ? 'fatura em atraso' : 'faturas em atraso'} (${eurTxt(m.overdueNow)})`,
+    a.atRisk && `${a.atRisk} ${a.atRisk === 1 ? 'cliente com faltas seguidas' : 'clientes com faltas seguidas'}`,
+    a.packsLow && `${a.packsLow} ${a.packsLow === 1 ? 'pack a acabar' : 'packs a acabar'}`,
+    a.waiting && `${a.waiting} ${a.waiting === 1 ? 'pessoa' : 'pessoas'} na lista de espera`,
+  ].filter(Boolean) as string[];
+  const app = publicUrl ? publicUrl.replace(/\/$/, '') : '';
+
+  const lines = [
+    `${label} em ${r.studio}`,
+    '',
+    'DINHEIRO',
+    `Recebido: ${eurTxt(m.collected)} (${delta(m.collected, m.prevCollected, 'pct')} face ao mês anterior)`,
+    `Despesas: ${eurTxt(m.expenses)} · Professores: ${eurTxt(m.teachers)}`,
+    `Resultado: ${signedEur(m.profit)}${m.margin !== null && m.profit > 0 ? ` (margem de ${pctTxt(m.margin)})` : ''} · mês anterior: ${signedEur(m.prevProfit)}`,
+    `Faturado no mês: ${eurTxt(m.issued)}, ${pctTxt(m.collectionRate)} já pago. Por receber hoje: ${eurTxt(m.pendingNow)}.`,
+    '',
+    'CLIENTES',
+    `Ativos: ${c.active} · Em aula experimental: ${c.trials}`,
+    `Novos no mês: ${c.newClients} (${delta(c.newClients, c.prevNew, 'n')}) · Saídas: ${c.left}`,
+    `Voltaram do mês anterior: ${pctTxt(c.retention)}`,
+    '',
+    'AULAS',
+    `Dadas: ${k.given}${k.cancelled ? ` · Canceladas: ${k.cancelled}` : ''}`,
+    `Ocupação: ${pctTxt(k.occupancy)} (${delta(k.occupancy, k.prevOccupancy, 'pp')}) · Assiduidade: ${pctTxt(k.attendance)}`,
+    ...(k.top.length ? [`Mais cheias: ${k.top.map((x) => `${x.name} ${pctTxt(x.rate)}`).join(', ')}`] : []),
+    ...(k.teachers.length ? [`Por professor: ${k.teachers.map((x) => `${x.name.split(' ')[0]} ${x.done}`).join(', ')}`] : []),
+    ...(r.goals.length ? ['', 'METAS', ...r.goals.map((g) => `${g.hit ? '✓' : '·'} ${g.label}: ${g.actual} de ${g.target}`)] : []),
+    '',
+    'A PEDIR ATENÇÃO',
+    ...(attention.length ? attention.map((x) => `· ${x}`) : ['Nada pendente. Bom mês!']),
+    ...(app ? ['', `Abrir o Welly: ${app}`] : []),
+    '',
+    'Relatório automático do Welly. Para deixar de o receber, desliga-o na ficha do estúdio.',
+  ];
+
+  const ink = '#3C315B', muted = '#706B85', soft = '#F3F1F7', lilac = '#AB9FF2', loss = '#A63E6C';
+  const tile = (title: string, value: string, note: string, color = ink) =>
+    `<td style="width:33%;padding:6px;vertical-align:top"><div style="background:${soft};border-radius:16px;padding:14px 16px">
+      <div style="font-size:12px;color:${muted}">${escHtml(title)}</div>
+      <div style="font-size:22px;font-weight:600;color:${color};margin-top:4px">${escHtml(value)}</div>
+      <div style="font-size:12px;color:${muted};margin-top:2px">${escHtml(note)}</div></div></td>`;
+  const section = (title: string, rows: Array<[string, string]>) => `
+    <h2 style="font-size:14px;color:${ink};margin:24px 0 8px">${escHtml(title)}</h2>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px">
+      ${rows.map(([k2, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #E5E2EC;color:${muted}">${escHtml(k2)}</td><td style="padding:8px 0;border-top:1px solid #E5E2EC;color:${ink};text-align:right;font-weight:500">${escHtml(v)}</td></tr>`).join('')}
+    </table>`;
+  const html = `<!doctype html><html lang="pt-PT"><body style="margin:0;background:#FFFDF8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${ink}">
+  <div style="max-width:600px;margin:0 auto;padding:28px 20px">
+    <div style="font-size:13px;color:${muted}">${escHtml(r.studio)} · relatório mensal</div>
+    <h1 style="font-size:26px;margin:6px 0 18px;color:${ink}">${escHtml(label)}</h1>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 -6px"><tr>
+      ${tile('Recebido', eurTxt(m.collected), `${delta(m.collected, m.prevCollected, 'pct')} face ao mês anterior`)}
+      ${tile('Resultado', signedEur(m.profit), m.profit < 0 ? 'prejuízo no mês' : m.margin !== null ? `margem de ${pctTxt(m.margin)}` : 'sem receita', m.profit < 0 ? loss : ink)}
+      ${tile('Ocupação', pctTxt(k.occupancy), `${delta(k.occupancy, k.prevOccupancy, 'pp')} face ao mês anterior`)}
+    </tr></table>
+    ${section('Dinheiro', [
+      ['Recebido', eurTxt(m.collected)], ['Despesas', eurTxt(m.expenses)], ['Professores', eurTxt(m.teachers)],
+      ['Resultado', signedEur(m.profit)], ['Faturado no mês', `${eurTxt(m.issued)} · ${pctTxt(m.collectionRate)} pago`], ['Por receber hoje', eurTxt(m.pendingNow)],
+    ])}
+    ${section('Clientes', [
+      ['Ativos', String(c.active)], ['Em aula experimental', String(c.trials)], ['Novos no mês', `${c.newClients} (${delta(c.newClients, c.prevNew, 'n')})`],
+      ['Saídas', String(c.left)], ['Voltaram do mês anterior', pctTxt(c.retention)],
+    ])}
+    ${section('Aulas', [
+      ['Dadas', `${k.given}${k.cancelled ? ` · ${k.cancelled} canceladas` : ''}`], ['Assiduidade', pctTxt(k.attendance)],
+      ...k.top.map((x, i) => [i === 0 ? 'Mais cheias' : '', `${x.name} · ${pctTxt(x.rate)}`] as [string, string]),
+      ...(k.teachers.length ? [['Aulas por professor', k.teachers.map((x) => `${x.name.split(' ')[0]} ${x.done}`).join(' · ')] as [string, string]] : []),
+    ])}
+    ${r.goals.length ? section('Metas', r.goals.map((g) => [`${g.hit ? '✓ ' : ''}${g.label}`, `${g.actual} de ${g.target}`] as [string, string])) : ''}
+    <h2 style="font-size:14px;color:${ink};margin:24px 0 8px">A pedir atenção</h2>
+    <div style="background:${attention.length ? '#FBEFF4' : soft};border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6">
+      ${attention.length ? attention.map((x) => `• ${escHtml(x)}`).join('<br>') : 'Nada pendente. Bom mês!'}
+    </div>
+    ${app ? `<p style="margin:24px 0 0"><a href="${escHtml(app)}" style="display:inline-block;background:${lilac};color:${ink};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px">Abrir o Welly</a></p>` : ''}
+    <p style="font-size:12px;color:${muted};margin-top:28px">Relatório automático do Welly. Para deixar de o receber, desliga-o na ficha do estúdio.</p>
+  </div></body></html>`;
+  return { subject, text: lines.join('\n'), html };
+}
+
+/** Quem recebe: os administradores do estúdio com email. */
+const reportRecipients = (db: Db, ctx: Ctx) => db.all('staff')
+  .filter((s) => membershipIn(s, ctx.studioId)?.role === 'admin' && /^\S+@\S+\.\S+$/.test(s.email ?? ''))
+  .map((s) => ({ name: s.name, email: s.email }));
+
+function sendReport(db: Db, ctx: Ctx, month: string) {
+  const to = reportRecipients(db, ctx);
+  if (!to.length) throw new ApiError(400, 'Nenhum administrador deste estúdio tem email.');
+  const st = currentStudio(db, ctx);
+  const mail = renderReport(monthlyReport(db, ctx, month), ctx.publicUrl);
+  ctx.sendEmails!(to.map((r) => ({ to: r.email, subject: mail.subject, text: mail.text, html: mail.html, fromName: `Welly · ${st.name}` })));
+  db.update('studios', st.id, { lastReportMonth: month });
+  return to.length;
+}
+
+const report = {
+  /** O relatório de um mês (por omissão o anterior), as opções e quem o recebe. Só administradores. */
+  preview(db: Db, ctx: Ctx, input: { month?: string } = {}) {
+    requireAdmin(ctx, 'a consulta do relatório mensal');
+    const st = currentStudio(db, ctx);
+    const month = isMonth(input.month) ? input.month : prevMonth(today(ctx).slice(0, 7));
+    const data = monthlyReport(db, ctx, month);
+    return {
+      month, data, ...renderReport(data, ctx.publicUrl),
+      monthlyReport: !!st.monthlyReport, lastReportMonth: st.lastReportMonth ?? null,
+      recipients: reportRecipients(db, ctx), canSend: !!ctx.sendEmails, day: REPORT_DAY, hour: REPORT_HOUR,
+    };
+  },
+  settings(db: Db, ctx: Ctx, input: { monthlyReport: boolean }) {
+    requireAdmin(ctx, 'alterações ao relatório mensal');
+    const st = currentStudio(db, ctx);
+    db.update('studios', st.id, { monthlyReport: !!input.monthlyReport });
+    return { monthlyReport: !!input.monthlyReport };
+  },
+  /** Envia já o relatório de um mês aos administradores. */
+  send(db: Db, ctx: Ctx, input: { month?: string } = {}) {
+    requireAdmin(ctx, 'o envio do relatório mensal');
+    if (!ctx.sendEmails) throw new ApiError(400, 'O envio de emails não está configurado no servidor.');
+    const month = isMonth(input.month) ? input.month : prevMonth(today(ctx).slice(0, 7));
+    const sent = sendReport(db, ctx, month);
+    log(db, ctx, 'automacao', `${ctx.user.name} enviou o relatório de ${monthName(month)} a ${sent} ${sent === 1 ? 'administrador' : 'administradores'}.`);
+    return { sent };
+  },
+  /** Chamado pelo servidor: no dia 1, a partir das 8h, envia o relatório do mês anterior uma só vez. */
+  run(db: Db, ctx: Ctx) {
+    if (!ctx.sendEmails) return { sent: 0 };
+    const st = currentStudio(db, ctx);
+    const month = prevMonth(today(ctx).slice(0, 7));
+    if (!st.monthlyReport || st.lastReportMonth === month || ctx.now.getDate() < REPORT_DAY || (ctx.now.getDate() === REPORT_DAY && ctx.now.getHours() < REPORT_HOUR)) return { sent: 0 };
+    if (!reportRecipients(db, ctx).length) return { sent: 0 };
+    const sent = sendReport(db, ctx, month);
+    log(db, ctx, 'automacao', `Relatório de ${monthName(month)} enviado por email a ${sent} ${sent === 1 ? 'administrador' : 'administradores'}.`);
+    return { sent };
+  },
+};
+
 /* ───────────────────────────── Registo de operações ───────────────────────────── */
 
 export const services = {
@@ -2872,6 +3091,10 @@ export const services = {
   'billing.paymentInfo': billing.paymentInfo,
   'reminders.settings': reminders.settings,
   'reminders.run': reminders.run,
+  'report.preview': report.preview,
+  'report.settings': report.settings,
+  'report.send': report.send,
+  'report.run': report.run,
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,
@@ -2945,7 +3168,7 @@ export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'studios.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
-  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
+  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'report.preview', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
 
 export function runOp(db: Db, ctx: Ctx, op: string, input: unknown): unknown {
