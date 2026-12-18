@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashPassword, openDatabase, verifyPassword } from './database';
 import { emailQueue, emailSender, mailEnabled } from './mail';
-import { ApiError, ifthenpayPaid, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
+import { ApiError, ifthenpayPaid, mbwayClosed, mbwayOwn, mbwayPaid, mbwayPrepare, mbwayRecord, passwordProblem, portal, publicStaff, READ_OPS, resolveStudioId, runOp, services, type OpName } from '../shared/services';
 import type { Ctx, PublicStaff, Staff } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -16,6 +16,9 @@ const sendEmails = emailSender();
 const publicUrl = process.env.WELLY_PUBLIC_URL || undefined;
 /** Chave anti-phishing combinada com a ifthenpay para os avisos de pagamento (callback). */
 const ifthenpayKey = process.env.WELLY_IFTHENPAY_KEY || '';
+/** Chave MB WAY da ifthenpay: liga o botão «Pagar com MB WAY» no link de marcações. */
+const mbwayKey = process.env.WELLY_MBWAY_KEY || '';
+const MBWAY_API = 'https://api.ifthenpay.com/spg/payment/mbway';
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
@@ -105,7 +108,8 @@ function portalRoute(fn: (token: string, input: { key: string }) => unknown) {
     res.setHeader('cache-control', 'no-store');
     res.setHeader('referrer-policy', 'no-referrer');
     try {
-      res.json({ data: fn(String(req.params.token), { key: String(req.body?.key ?? '') }) });
+      const out = fn(String(req.params.token), { key: String(req.body?.key ?? '') });
+      res.json({ data: out && typeof out === 'object' ? { ...out, canPayMbway: !!mbwayKey } : out });
     } catch (e) {
       if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
       console.error(e);
@@ -130,6 +134,11 @@ app.get('/api/ifthenpay/callback', (req, res) => {
   const key = Buffer.from(q('key')), want = Buffer.from(ifthenpayKey);
   if (key.length !== want.length || !timingSafeEqual(key, want)) return res.status(403).json({ error: 'Chave inválida.' });
   try {
+    // Aviso de um pagamento MB WAY (traz o requestId em vez da referência Multibanco).
+    if (q('requestId')) {
+      const m = mbwayPaid(db, new Date(), q('requestId'));
+      return res.status(m.status === 'desconhecido' ? 404 : 200).json({ data: m });
+    }
     const r = ifthenpayPaid(db, new Date(), { entity: q('entity'), reference: q('reference'), amount: q('amount'), paidAt: q('payment_datetime') });
     if (r.status === 'desconhecida') return res.status(404).json({ data: r });
     res.json({ data: r });
@@ -137,6 +146,58 @@ app.get('/api/ifthenpay/callback', (req, res) => {
     if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
     console.error(e);
     res.status(500).json({ error: 'Algo correu mal do nosso lado.' });
+  }
+});
+
+/** Respostas de erro da ifthenpay ao pedido MB WAY, em linguagem do cliente. */
+const MBWAY_INIT_ERRORS: Record<string, string> = {
+  '100': 'O MB WAY não conseguiu fazer o pedido. Tenta outra vez.',
+  '122': 'O pedido foi recusado. Confirma o número e tenta outra vez.',
+  '999': 'O MB WAY não respondeu. Tenta outra vez daqui a pouco.',
+};
+
+/** O cliente pede para pagar uma fatura com MB WAY: a ifthenpay envia o pedido para a app dele. */
+app.post('/api/portal/:token/mbway', async (req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  try {
+    if (!mbwayKey) throw new ApiError(404, 'Este estúdio ainda não aceita MB WAY pelo link.');
+    const p = mbwayPrepare(db, String(req.params.token), { invoice: String(req.body?.invoice ?? ''), phone: String(req.body?.phone ?? '') });
+    const r = await fetch(MBWAY_API, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mbWayKey: mbwayKey, orderId: p.orderId, amount: p.amount, mobileNumber: p.phone, email: p.email, description: p.description }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = await r.json().catch(() => ({})) as { Status?: string; RequestId?: string; Message?: string };
+    if (body.Status !== '000' || !body.RequestId) throw new ApiError(502, MBWAY_INIT_ERRORS[body.Status ?? ''] ?? 'O MB WAY não respondeu. Tenta outra vez daqui a pouco.');
+    const row = mbwayRecord(db, new Date(), p, body.RequestId);
+    res.json({ data: { requestId: row.requestId, status: row.status } });
+  } catch (e) {
+    if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+    console.error(e);
+    res.status(502).json({ error: 'O MB WAY não respondeu. Tenta outra vez daqui a pouco.' });
+  }
+});
+
+/** Estado do pedido MB WAY: pergunta à ifthenpay enquanto está pendente e passa o recibo quando é pago. */
+app.get('/api/portal/:token/mbway/:requestId', async (req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  try {
+    const requestId = String(req.params.requestId);
+    let row = mbwayOwn(db, String(req.params.token), requestId);
+    if (row.status === 'pendente' && mbwayKey) {
+      const q = new URLSearchParams({ mbWayKey: mbwayKey, requestId });
+      const r = await fetch(`${MBWAY_API}/status?${q}`, { signal: AbortSignal.timeout(10000) });
+      const body = await r.json().catch(() => ({})) as { Status?: string };
+      if (body.Status === '000') mbwayPaid(db, new Date(), requestId);
+      else if (body.Status === '020' || body.Status === '122') mbwayClosed(db, requestId, 'recusado');
+      else if (body.Status === '101') mbwayClosed(db, requestId, 'expirado');
+      row = mbwayOwn(db, String(req.params.token), requestId);
+    }
+    res.json({ data: { requestId, status: row.status } });
+  } catch (e) {
+    if (e instanceof ApiError) return res.status(e.status).json({ error: e.message });
+    console.error(e);
+    res.status(502).json({ error: 'Não foi possível saber o estado do pagamento.' });
   }
 });
 

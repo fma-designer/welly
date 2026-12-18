@@ -258,6 +258,22 @@ export interface Booking {
 }
 
 /** Lembrete automático já enviado (evita repetir o mesmo aviso). */
+/** Pedido de pagamento MB WAY feito pelo cliente no link de marcações. */
+export interface MbwayRequest {
+  id: string;
+  studioId?: string;
+  invoiceId: string;
+  clientId: string;
+  /** Identificador devolvido pela ifthenpay (ou pela demonstração). */
+  requestId: string;
+  /** Telemóvel com os últimos 3 dígitos visíveis (nunca o número inteiro). */
+  phone: string;
+  amount: number;
+  status: 'pendente' | 'pago' | 'recusado' | 'expirado';
+  createdAt: string;
+  paidAt: string | null;
+}
+
 export interface Reminder {
   id: string;
   studioId?: string;
@@ -474,6 +490,7 @@ export interface Tables {
   contacts: ClientContact;
   bookings: Booking;
   reminders: Reminder;
+  mbway: MbwayRequest;
 }
 
 export type TableName = keyof Tables;

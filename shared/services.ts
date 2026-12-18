@@ -4,7 +4,7 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, MbwayRequest, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
 import { addDays, addMinutes, diffDays, isoWeekday, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
@@ -2291,7 +2291,7 @@ function portalModalities(sdb: Db, clientId: string, today: string, open: Array<
  * identifica o cliente e cada função só lê e escreve no estúdio dele. Mostra o mínimo: primeiro nome, aulas e vagas.
  */
 export const portal = {
-  view(db: Db, token: string, now: Date) {
+  view(db: Db, token: string, now: Date, opts: { mbway?: boolean } = {}) {
     const { client, sdb, studio } = portalClient(db, token);
     const list = portalSessions(sdb, client.id, now);
     const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
@@ -2301,6 +2301,8 @@ export const portal = {
       client: { firstName: client.name.split(' ')[0], plan: client.plan },
       pack: pack && { left: pack.left, size: pack.size, expiresOn: pack.expiresOn, expired: !!pack.expiresOn && pack.expiresOn < todayISO(now) },
       cancelHours: PORTAL_CANCEL_HOURS,
+      /** O estúdio aceita pagamentos MB WAY no link (servidor com a chave da ifthenpay, ou a demonstração). */
+      canPayMbway: !!opts.mbway,
       days: PORTAL_DAYS,
       // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).
       invoices: sdb.all('invoices').filter((i) => i.clientId === client.id && i.status === 'pendente')
@@ -2447,6 +2449,69 @@ export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; refere
   const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: st.id };
   const r = sdb.transaction(() => issueReceipt(sdb, ctx, inv, 'Multibanco', ', pago por Multibanco e confirmado pela ifthenpay'));
   return { status: 'pago', invoice: inv.number, receipt: r.number };
+}
+
+/* ───────────────────────────── MB WAY pelo link do cliente ───────────────────────────── */
+
+/** Telemóvel português de 9 dígitos (aceita +351 e espaços). */
+export function mbwayPhone(raw: string): string | null {
+  const d = String(raw ?? '').replace(/\D/g, '').replace(/^00351|^351/, '');
+  return /^9\d{8}$/.test(d) ? d : null;
+}
+
+/** Confirma que a fatura é do cliente e está por pagar, e devolve o pedido a fazer à ifthenpay. */
+export function mbwayPrepare(db: Db, token: string, input: { invoice: string; phone: string }) {
+  const { client, sdb, studio } = portalClient(db, token);
+  const inv = sdb.all('invoices').find((i) => i.clientId === client.id && i.number === String(input?.invoice ?? ''));
+  if (!inv || inv.status !== 'pendente') throw new ApiError(404, 'Esta fatura já não está por pagar.');
+  const phone = mbwayPhone(input?.phone);
+  if (!phone) throw new ApiError(400, 'Indica o teu telemóvel com MB WAY (9 dígitos).');
+  return {
+    invoiceId: inv.id, clientId: client.id, studioId: studio.id, phone,
+    orderId: inv.number.replace(/\D/g, '').slice(-15), amount: inv.total.toFixed(2),
+    description: `${studio.name} · ${inv.number}`.slice(0, 100), email: client.email || undefined,
+  };
+}
+
+/** Guarda o pedido feito (só os 3 últimos dígitos do telemóvel). */
+export function mbwayRecord(db: Db, now: Date, p: ReturnType<typeof mbwayPrepare>, requestId: string) {
+  const sdb = scopedDb(db, p.studioId);
+  const row: MbwayRequest = {
+    id: uid('mbw'), invoiceId: p.invoiceId, clientId: p.clientId, requestId, phone: `•••••${p.phone.slice(-3)}`,
+    amount: Number(p.amount), status: 'pendente', createdAt: now.toISOString(), paidAt: null,
+  };
+  sdb.insert('mbway', row);
+  return row;
+}
+
+/** Pedido MB WAY de um cliente, pelo segredo do link. */
+export function mbwayOwn(db: Db, token: string, requestId: string) {
+  const { client, sdb } = portalClient(db, token);
+  const row = sdb.all('mbway').find((r) => r.requestId === requestId && r.clientId === client.id);
+  if (!row) throw new ApiError(404, 'Pedido MB WAY desconhecido.');
+  return row;
+}
+
+/** Pagamento MB WAY confirmado: marca a fatura como paga e emite o recibo (uma só vez). */
+export function mbwayPaid(db: Db, now: Date, requestId: string) {
+  const row = db.all('mbway').find((r) => r.requestId === requestId);
+  if (!row || !row.studioId) return { status: 'desconhecido' as const };
+  const sdb = scopedDb(db, row.studioId);
+  return sdb.transaction(() => {
+    if (row.status === 'pago') return { status: 'já paga' as const };
+    sdb.update('mbway', row.id, { status: 'pago', paidAt: now.toISOString() });
+    const inv = sdb.get('invoices', row.invoiceId);
+    if (!inv || inv.status !== 'pendente') return { status: 'já paga' as const };
+    const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: row.studioId! };
+    const r = issueReceipt(sdb, ctx, inv, 'MB WAY', ', pago por MB WAY pelo link do cliente');
+    return { status: 'pago' as const, receipt: r.number };
+  });
+}
+
+/** O cliente recusou ou deixou expirar o pedido. */
+export function mbwayClosed(db: Db, requestId: string, status: 'recusado' | 'expirado') {
+  const row = db.all('mbway').find((r) => r.requestId === requestId);
+  if (row && row.studioId && row.status === 'pendente') scopedDb(db, row.studioId).update('mbway', row.id, { status });
 }
 
 /* ───────────────────────────── Lembretes automáticos ───────────────────────────── */

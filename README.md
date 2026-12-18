@@ -40,6 +40,10 @@ combinada com a ifthenpay e pede-lhes para ativarem o callback para
 Quando um cliente paga a referência de uma fatura, ela fica paga e o recibo é emitido. Se a mesma referência
 servir a duas faturas em aberto, o Welly não escolhe: cria uma tarefa para a equipa confirmar.
 
+Pagar com MB WAY pelo link de marcações (opcional): define `WELLY_MBWAY_KEY` com a chave MB WAY da ifthenpay.
+O cliente indica o telemóvel, aceita o pedido na app e a fatura fica paga com recibo. Com o callback ligado
+(o mesmo endereço acima), a confirmação chega mesmo que o cliente feche a página.
+
 ### Contas de exemplo (base de dados local)
 
 Palavra-passe de todas: `welly2026`

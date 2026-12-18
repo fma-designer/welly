@@ -67,6 +67,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     nextDate: 'text', staffId: 'text', staffName: 'text', createdAt: 'text',
   },
   reminders: { id: 'text', studioId: 'text', kind: 'text', ref: 'text', clientId: 'text', to: 'text', sentAt: 'text' },
+  mbway: { id: 'text', studioId: 'text', invoiceId: 'text', clientId: 'text', requestId: 'text', phone: 'text', amount: 'real', status: 'text', createdAt: 'text', paidAt: 'text' },
   bookings: { id: 'text', studioId: 'text', sessionKey: 'text', seriesId: 'text', date: 'text', clientId: 'text', kind: 'text', createdAt: 'text', createdBy: 'text' },
 };
 

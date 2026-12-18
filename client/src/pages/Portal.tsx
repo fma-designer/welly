@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck2, CalendarPlus, Mail, Phone, Ticket } from 'lucide-react';
-import { portalCall, type PortalView } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarCheck2, CalendarPlus, CheckCircle2, Loader2, Mail, Phone, Smartphone, Ticket } from 'lucide-react';
+import { portalCall, portalMbway, portalMbwayStatus, type MbwayState, type PortalView } from '@/lib/api';
 import { dateLong, plural } from '@/lib/format';
 import { Badge, Button, Dot, Empty, Segmented, Spinner, cx } from '@/components/ui';
 import { useConfirm } from '@/components/confirm';
@@ -32,6 +32,64 @@ function Row({ it, action }: { it: Item; action: React.ReactNode }) {
       </span>
       {action}
     </li>
+  );
+}
+
+/**
+ * Pagar uma fatura com MB WAY: o cliente indica o telemóvel, aceita o pedido na app e a fatura fica paga.
+ * Pergunta o estado a cada 3 segundos durante 5 minutos (o MB WAY dá 4 minutos para aceitar).
+ */
+function MbwayPay({ token, invoice, total, onPaid }: { token: string; invoice: string; total: number; onPaid: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<MbwayState | null>(null);
+  const [error, setError] = useState('');
+  const started = useRef(0);
+  useEffect(() => {
+    if (state?.status !== 'pendente') return;
+    const t = setInterval(async () => {
+      if (Date.now() - started.current > 5 * 60_000) { setState((s) => s && { ...s, status: 'expirado' }); return; }
+      try {
+        const s = await portalMbwayStatus(token, state.requestId);
+        if (s.status !== 'pendente') { setState(s); if (s.status === 'pago') onPaid(); }
+      } catch { /* tenta outra vez no próximo ciclo */ }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [state, token, onPaid]);
+
+  if (state?.status === 'pago') {
+    return <p className="flex items-center gap-2 text-sm font-medium text-ok"><CheckCircle2 className="size-4" aria-hidden />Pago com MB WAY. Obrigado!</p>;
+  }
+  if (state?.status === 'pendente') {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl bg-accent-soft p-4 text-sm text-ink" role="status">
+        <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" aria-hidden />
+        <p>Abre a app MB WAY e aceita o pagamento de <span className="num font-medium">{eur(total)}</span>. Tens 4 minutos.</p>
+      </div>
+    );
+  }
+  if (!open) {
+    return (
+      <div>
+        {(state?.status === 'recusado' || state?.status === 'expirado') && <p className="mb-2 text-sm text-danger">{state.status === 'recusado' ? 'O pagamento foi recusado na app.' : 'O pedido expirou.'} Podes tentar outra vez.</p>}
+        <Button size="sm" variant="primary" icon={<Smartphone className="size-3.5" />} onClick={() => { setOpen(true); setError(''); }}>Pagar com MB WAY</Button>
+      </div>
+    );
+  }
+  return (
+    <form className="flex flex-wrap items-end gap-2" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true); setError('');
+      try { const s = await portalMbway(token, invoice, phone); started.current = Date.now(); setState(s); setOpen(false); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    }}>
+      <label className="min-w-[180px] flex-1">
+        <span className="label">Telemóvel com MB WAY</span>
+        <input className="field num" inputMode="tel" autoComplete="tel" placeholder="912 345 678" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+      </label>
+      <Button type="submit" variant="primary" loading={busy}>Enviar pedido</Button>
+      <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+      {error && <p className="w-full text-sm text-danger" role="alert">{error}</p>}
+    </form>
   );
 }
 
@@ -119,6 +177,7 @@ export function Portal({ token }: { token: string }) {
               <li key={i.number}>
                 <p className="num mb-2 text-sm"><span className="font-medium text-ink">{eur(i.total)}</span> · fatura {i.number} · <span className={i.overdue ? 'text-danger' : 'text-muted'}>{i.overdue ? 'venceu' : 'vence'} a {dateFull(i.dueDate)}</span></p>
                 <PaymentBlock pay={i.pay} total={i.total} reference={i.number} />
+                {data.canPayMbway && <div className="mt-3"><MbwayPay token={token} invoice={i.number} total={i.total} onPaid={() => { toast('Pagamento recebido. O recibo foi emitido.'); setTimeout(() => void load(), 1500); }} /></div>}
               </li>
             ))}
           </ul>

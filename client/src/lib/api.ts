@@ -106,7 +106,8 @@ export async function portalCall(action: 'view' | 'book' | 'cancel', token: stri
     const { demo, portal, ApiError } = await loadEngine();
     try {
       const db = demo.db();
-      return clone(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key }));
+      // Na demonstração o pagamento MB WAY é simulado, por isso o botão aparece sempre.
+      return clone({ ...(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key })), canPayMbway: true });
     } catch (e) {
       if (e instanceof ApiError) throw new RequestError(e.message, e.status);
       throw e;
@@ -128,4 +129,51 @@ export async function portalCall(action: 'view' | 'book' | 'cancel', token: stri
     }
     throw e;
   }
+}
+
+export type MbwayState = { requestId: string; status: 'pendente' | 'pago' | 'recusado' | 'expirado' };
+
+/**
+ * Pagar uma fatura com MB WAY pelo link do cliente. Com servidor, a ifthenpay envia o pedido para a app MB WAY;
+ * na demonstração o pedido é simulado e fica pago ao fim de alguns segundos.
+ */
+export async function portalMbway(token: string, invoice: string, phone: string): Promise<MbwayState> {
+  const local = async () => {
+    const { demo, mbwayPrepare, mbwayRecord, ApiError } = await loadEngine();
+    try {
+      const db = demo.db();
+      const p = mbwayPrepare(db, token, { invoice, phone });
+      const row = mbwayRecord(db, new Date(), p, `demo-${Date.now().toString(36)}`);
+      return { requestId: row.requestId, status: row.status } as MbwayState;
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  };
+  if (STATIC) return local();
+  try {
+    const res = await http<{ data: MbwayState }>(`/portal/${encodeURIComponent(token)}/mbway`, { method: 'POST', body: JSON.stringify({ invoice, phone }) });
+    return res?.data ?? await local();
+  } catch (e) {
+    if (e instanceof RequestError && (e.status === 0 || e.status >= 500 && e.status !== 502)) return local();
+    throw e;
+  }
+}
+
+/** Segundos que a demonstração espera antes de dar o pedido MB WAY como aceite. */
+const DEMO_MBWAY_SECONDS = 5;
+
+export async function portalMbwayStatus(token: string, requestId: string): Promise<MbwayState> {
+  if (requestId.startsWith('demo-')) {
+    const { demo, mbwayOwn, mbwayPaid } = await loadEngine();
+    const db = demo.db();
+    let row = mbwayOwn(db, token, requestId);
+    if (row.status === 'pendente' && Date.now() - new Date(row.createdAt).getTime() > DEMO_MBWAY_SECONDS * 1000) {
+      mbwayPaid(db, new Date(), requestId);
+      row = mbwayOwn(db, token, requestId);
+    }
+    return { requestId, status: row.status };
+  }
+  const res = await http<{ data: MbwayState }>(`/portal/${encodeURIComponent(token)}/mbway/${encodeURIComponent(requestId)}`);
+  return res.data;
 }
