@@ -1,3 +1,4 @@
+import { RemindersPanel } from '@/components/RemindersPanel';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save } from 'lucide-react';
 import type { AccountingProvider, PaymentProvider, Studio as StudioT, VatRegime } from '@shared/types';
@@ -267,6 +268,7 @@ export function Studio() {
             <Badge>{payLabel ? `${payLabel}: por ligar` : 'SEPA: sem prestador'}</Badge>
           </div>
         </Section>
+        <RemindersPanel />
       </div>
 
       {isAdmin && (dirty || serverError) && (

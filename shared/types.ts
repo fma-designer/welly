@@ -59,6 +59,9 @@ export interface Studio {
   accountingCompanyId: string;
   accountingDocumentSeries: string;
   paymentProvider: PaymentProvider;
+  /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
+  remindClasses?: boolean;
+  remindPayments?: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -241,6 +244,18 @@ export interface Booking {
   createdAt: string;
   /** `cliente` quando foi pelo link de marcações; senão o id de quem registou. */
   createdBy: string;
+}
+
+/** Lembrete automático já enviado (evita repetir o mesmo aviso). */
+export interface Reminder {
+  id: string;
+  studioId?: string;
+  kind: 'aula' | 'pagamento';
+  /** Aula (chave da sessão) ou fatura a que o lembrete se refere. */
+  ref: string;
+  clientId: string;
+  to: string;
+  sentAt: string;
 }
 
 export type WaitlistStatus = 'à espera' | 'contactado' | 'inscrito' | 'desistiu';
@@ -447,6 +462,7 @@ export interface Tables {
   activity: Activity;
   contacts: ClientContact;
   bookings: Booking;
+  reminders: Reminder;
 }
 
 export type TableName = keyof Tables;
@@ -462,6 +478,10 @@ export interface Ctx {
   revokeSessions?: (staffId: string) => void;
   /** Só no servidor com SMTP configurado: põe emails em fila; o servidor atualiza a campanha quando acabar. */
   queueEmails?: (campaignId: string, messages: OutgoingEmail[]) => void;
+  /** Só no servidor com SMTP configurado: envia emails avulsos (lembretes automáticos). */
+  sendEmails?: (messages: OutgoingEmail[]) => void;
+  /** Endereço público da app (ex.: https://app.estudio.pt), para pôr o link de marcações nos lembretes. */
+  publicUrl?: string;
 }
 
 export interface OutgoingEmail {

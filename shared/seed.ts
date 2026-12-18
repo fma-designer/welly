@@ -251,7 +251,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   ];
 
   // Histórico de presenças (até ontem): ~86 % presente, 9 % falta, 5 % justificada
-  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [], bookings: [] });
+  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [], bookings: [], reminders: [] });
   const past = projectSessions(tmp, seriesStart, addDays(today, -1)).filter((s) => !s.cancelled);
   const attendance: Attendance[] = [];
   let n = 0;
@@ -404,7 +404,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
     ...C(4, regulars[1], 'email', 'pagamento', 4, '10:30', 'stf_rui', 'Olá {nome}, lembrete simpático: tens a mensalidade em aberto.', 'Pagou no dia seguinte por MB WAY.', null),
   ];
 
-  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients), bookings: [] };
+  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients), bookings: [], reminders: [] };
   // Tudo o que foi criado acima pertence ao estúdio do Porto.
   for (const t of TENANT_TABLES) for (const row of data[t] as Array<{ studioId?: string }>) row.studioId = DEMO_STUDIO_ID;
   addLisbon(data, now);

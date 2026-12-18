@@ -4,7 +4,7 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PackBalance, Booking, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
 import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
@@ -2211,6 +2211,124 @@ export const portal = {
   },
 };
 
+/* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
+
+/** Hora a partir da qual saem os lembretes das aulas de amanhã, e a dos pagamentos. */
+export const REMIND_CLASS_HOUR = 17;
+export const REMIND_PAYMENT_HOUR = 10;
+/** Dias entre lembretes da mesma fatura, e o máximo de lembretes por fatura. */
+const REMIND_PAYMENT_EVERY = 7;
+const REMIND_PAYMENT_MAX = 3;
+
+interface PlannedReminder {
+  kind: Reminder['kind'];
+  ref: string;
+  clientId: string;
+  clientName: string;
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * Lembretes que estão por enviar agora: aulas de amanhã (a quem tem lugar e email na ficha) e faturas em atraso
+ * (no máximo um a cada 7 dias e 3 por fatura). Não depende das opções do estúdio: serve também a pré-visualização.
+ */
+function plannedReminders(db: Db, ctx: Ctx): PlannedReminder[] {
+  const st = currentStudio(db, ctx);
+  const t = today(ctx);
+  const sent = db.all('reminders');
+  const clients = new Map(db.all('clients').filter((c) => !c.anonymizedAt && c.email).map((c) => [c.id, c]));
+  const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+  const tchs = new Map(db.all('teachers').map((x) => [x.id, x.name]));
+  const sign = `\n\nAté já,\n${st.name}${st.phone ? `\n${st.phone}` : ''}`;
+  const out: PlannedReminder[] = [];
+
+  const tomorrow = addDays(t, 1);
+  const att = attendanceBySession(db);
+  const bk = bookingsBySession(db);
+  for (const x of projectSessions(db, tomorrow, tomorrow)) {
+    if (x.cancelled) continue;
+    for (const id of seatedIds(x, att.get(x.key) ?? [], bk.get(x.key) ?? [])) {
+      const c = clients.get(id);
+      if (!c || sent.some((r) => r.kind === 'aula' && r.ref === x.key && r.clientId === id)) continue;
+      const first = c.name.split(' ')[0];
+      const mod = mods.get(x.modalityId) ?? 'aula';
+      const link = c.bookingToken && ctx.publicUrl ? `\n\nNão podes vir? Desmarca aqui até ${PORTAL_CANCEL_HOURS} horas antes, para o lugar ficar livre: ${ctx.publicUrl.replace(/\/$/, '')}/marcar/${c.bookingToken}` : `\n\nNão podes vir? Avisa-nos com antecedência, para o lugar ficar livre.`;
+      out.push({
+        kind: 'aula', ref: x.key, clientId: id, clientName: c.name, to: c.email,
+        subject: `Amanhã: ${mod} às ${x.startTime}`,
+        text: `Olá ${first}!\n\nLembrete da tua aula de amanhã: ${mod}, às ${x.startTime}, com ${(tchs.get(x.teacherId) ?? '').split(' ')[0]} (${x.room}).${link}${sign}`,
+      });
+    }
+  }
+
+  for (const inv of db.all('invoices')) {
+    if (inv.status !== 'pendente' || inv.dueDate >= t) continue;
+    const c = clients.get(inv.clientId);
+    if (!c) continue;
+    const prev = sent.filter((r) => r.kind === 'pagamento' && r.ref === inv.id).map((r) => r.sentAt.slice(0, 10)).sort();
+    if (prev.length >= REMIND_PAYMENT_MAX || (prev.length && diffDays(prev[prev.length - 1], t) < REMIND_PAYMENT_EVERY)) continue;
+    const amount = inv.total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+    const iban = st.iban ? `\n- Transferência para o IBAN ${st.iban}${st.accountHolder ? ` (${st.accountHolder})` : ''}, com a referência ${inv.number}` : '';
+    out.push({
+      kind: 'pagamento', ref: inv.id, clientId: c.id, clientName: c.name, to: c.email,
+      subject: `Lembrete de pagamento: ${inv.number}`,
+      text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n- Por MB WAY ou Multibanco, ao balcão${iban}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
+    });
+  }
+  return out;
+}
+
+const reminders = {
+  /** O que sairia agora, as opções do estúdio e se o envio por email está ligado. */
+  preview(db: Db, ctx: Ctx) {
+    const st = currentStudio(db, ctx);
+    const planned = plannedReminders(db, ctx);
+    const recent = db.all('reminders').sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+    const names = new Map(db.all('clients').map((c) => [c.id, c.name]));
+    return {
+      remindClasses: !!st.remindClasses,
+      remindPayments: !!st.remindPayments,
+      canSend: !!ctx.sendEmails,
+      classHour: REMIND_CLASS_HOUR,
+      paymentHour: REMIND_PAYMENT_HOUR,
+      planned: planned.map(({ text: _t, ...r }) => { void _t; return r; }),
+      sample: { aula: planned.find((r) => r.kind === 'aula') ?? null, pagamento: planned.find((r) => r.kind === 'pagamento') ?? null },
+      recent: recent.slice(0, 10).map((r) => ({ ...r, clientName: names.get(r.clientId) ?? '—' })),
+      sentThisWeek: recent.filter((r) => r.sentAt.slice(0, 10) >= addDays(today(ctx), -6)).length,
+    };
+  },
+  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean }) {
+    requireAdmin(ctx, 'alterações aos lembretes');
+    const st = currentStudio(db, ctx);
+    const patch: Partial<Studio> = {};
+    if (typeof input.remindClasses === 'boolean') patch.remindClasses = input.remindClasses;
+    if (typeof input.remindPayments === 'boolean') patch.remindPayments = input.remindPayments;
+    db.update('studios', st.id, patch);
+    return reminders.preview(db, ctx);
+  },
+  /**
+   * Envia os lembretes devidos (chamado pelo servidor de meia em meia hora, para cada estúdio).
+   * Só envia com SMTP configurado e com a opção ligada, e só depois da hora de cada tipo.
+   */
+  run(db: Db, ctx: Ctx) {
+    if (!ctx.sendEmails) return { sent: 0 };
+    const st = currentStudio(db, ctx);
+    const hour = ctx.now.getHours();
+    const due = plannedReminders(db, ctx).filter((r) =>
+      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR : st.remindPayments && hour >= REMIND_PAYMENT_HOUR);
+    if (!due.length) return { sent: 0 };
+    db.transaction(() => {
+      for (const r of due) db.insert('reminders', { id: uid('rmd'), kind: r.kind, ref: r.ref, clientId: r.clientId, to: r.to, sentAt: iso(ctx) });
+    });
+    ctx.sendEmails(due.map((r) => ({ to: r.to, subject: r.subject, text: r.text, replyTo: st.email || undefined, fromName: st.name })));
+    const n = { aula: due.filter((r) => r.kind === 'aula').length, pagamento: due.filter((r) => r.kind === 'pagamento').length };
+    log(db, ctx, 'automacao', `Lembretes enviados por email: ${[n.aula && `${n.aula} de aulas`, n.pagamento && `${n.pagamento} de pagamentos`].filter(Boolean).join(' e ')}.`);
+    return { sent: due.length };
+  },
+};
+
 /* ───────────────────────────── Registo de operações ───────────────────────────── */
 
 export const services = {
@@ -2233,6 +2351,9 @@ export const services = {
   'clients.create': clients.create,
   'clients.update': clients.update,
   'clients.bookingLink': clients.bookingLink,
+  'reminders.preview': reminders.preview,
+  'reminders.settings': reminders.settings,
+  'reminders.run': reminders.run,
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,
@@ -2299,7 +2420,7 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
-  'studio.get', 'studio.list', 'team.list', 'team.me', 'goals.month',
+  'studio.get', 'studio.list', 'reminders.preview', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
   'billing.list', 'billing.summary', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
