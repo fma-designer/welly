@@ -32,6 +32,9 @@ function goalNote(value: number, target: number, targetLabel: string, missing: (
   return value >= target ? `meta de ${targetLabel} cumprida` : `meta ${targetLabel} · ${missing(target - value)}`;
 }
 
+/** Alertas visíveis de início: o cartão fica da altura do gráfico ao lado; os outros abrem com «Ver mais». */
+const ALERTS_SHOWN = 5;
+
 function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -111,6 +114,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const [allAlerts, setAllAlerts] = useState(false);
   const ov = useOp('dashboard.overview');
   const gq = useOp('goals.month', month ? { month } : {});
   const data = ov.data;
@@ -288,9 +292,9 @@ export function Dashboard() {
           </div>
         </Panel>
         <Panel className="h-full order-3" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
-          {attention.length ? (
+          {attention.length ? (<div className="flex h-full flex-col">
             <ul className="divide-y divide-line border-t border-line">
-              {attention.map((a) => (
+              {(allAlerts ? attention : attention.slice(0, ALERTS_SHOWN)).map((a) => (
                 <li key={a.key}>
                   <Link to={a.to} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-raised">
                     <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[a.chip])} aria-hidden>{a.icon}</span>
@@ -300,7 +304,15 @@ export function Dashboard() {
                 </li>
               ))}
             </ul>
-          ) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
+            {attention.length > ALERTS_SHOWN && (
+              <div className="mt-auto flex justify-end border-t border-line px-5 py-3 text-xs">
+                <button type="button" onClick={() => setAllAlerts((v) => !v)} className={cx(linkCls, 'num')}>
+                  {allAlerts ? 'Mostrar menos' : `Ver mais ${attention.length - ALERTS_SHOWN}`}
+                  <ChevronRight className={cx('size-3.5 transition-transform', allAlerts ? '-rotate-90' : 'rotate-90')} aria-hidden />
+                </button>
+              </div>
+            )}
+          </div>) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
         </Panel>
         <Panel className="h-full order-2" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
           action={<Link to="/agenda" className={linkCls}>Agenda <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
