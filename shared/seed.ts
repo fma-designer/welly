@@ -99,6 +99,7 @@ export function buildStudio(): Studio {
     mbSubEntity: '999',
     mbwayPhone: '912 345 678',
     packValidityDays: 60,
+    planPrices: { 'Mensal 1x/semana': 75, 'Mensal 2x/semana': 119, 'Ilimitado': 159 },
     updatedAt: null,
     updatedBy: null,
   };

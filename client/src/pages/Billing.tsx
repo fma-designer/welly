@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AlertTriangle, Clock3, Wallet } from 'lucide-react';
-import { Ban, Banknote, FileText, Plus, Printer, Receipt as ReceiptIcon, Send, Trash2 } from 'lucide-react';
+import { Ban, Banknote, CalendarRange, FileText, Plus, Printer, Receipt as ReceiptIcon, Send, Trash2 } from 'lucide-react';
 import type { InvoiceItem, PaymentMethod } from '@shared/types';
 import { addDays, todayISO } from '@shared/dates';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { dateFull, eur, monthLabel, time } from '@/lib/format';
 import { PaymentDetailsModal } from '@/components/PaymentDetails';
-import { Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea } from '@/components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, cx } from '@/components/ui';
+import { Link } from 'react-router-dom';
 import { useToast } from '@/components/toast';
 import { MonthPicker } from './Teachers';
 import { Logo } from '@/components/Layout';
@@ -104,6 +105,60 @@ function InvoiceForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Mês que faz sentido faturar: a partir do dia 20 já se prepara o mês seguinte. */
+function billingMonth() {
+  const t = todayISO();
+  return Number(t.slice(8)) >= 20 ? addDays(`${t.slice(0, 7)}-28`, 7).slice(0, 7) : t.slice(0, 7);
+}
+
+/** Faturas das mensalidades de todos os clientes, revistas numa lista e emitidas de uma vez. */
+function MonthInvoicesModal({ onClose }: { onClose: () => void }) {
+  const [month, setMonth] = useState(billingMonth);
+  const { data, error, loading } = useOp('billing.prepareMonth', { month });
+  const { run, pending } = useMutation();
+  const toast = useToast();
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const todo = (data?.rows ?? []).filter((r) => !r.done);
+  const picked = todo.filter((r) => !off.has(r.clientId));
+  const total = picked.reduce((n, r) => n + r.total, 0);
+  const toggle = (id: string) => setOff((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return (
+    <Modal open wide onClose={onClose} title="Faturar o mês" description="Mensalidades de todos os clientes ativos, com o preço do plano e o desconto da ficha de cada um."
+      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" loading={pending} disabled={!picked.length} icon={<FileText className="size-4" />} onClick={async () => {
+        try {
+          const r = await run('billing.issueMonth', { month, clientIds: picked.map((x) => x.clientId) });
+          toast(`${r.count} faturas emitidas (${eur(r.total)}).`); onClose();
+        } catch (e) { toast((e as Error).message, 'error'); }
+      }}>{picked.length ? `Emitir ${picked.length} ${picked.length === 1 ? 'fatura' : 'faturas'} · ${eur(total)}` : 'Nada por emitir'}</Button></>}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <MonthPicker month={month} onChange={(m) => { setMonth(m); setOff(new Set()); }} />
+        {data && <p className="num text-sm text-muted">{data.rows.length - todo.length} já faturadas · {todo.length} por faturar</p>}
+      </div>
+      {error ? <ErrorBox message={error} /> : loading && !data ? <Spinner /> : data && !data.rows.length ? (
+        <Empty icon={<CalendarRange className="size-5" />} title={data.plansWithoutPrice ? 'Faltam os preços das mensalidades' : 'Ninguém com mensalidade'}
+          action={data.plansWithoutPrice && <Link to="/estudio" className="text-sm text-accent hover:underline">Preencher na ficha do estúdio</Link>}>
+          {data.plansWithoutPrice ? 'Indica o preço de cada plano mensal na ficha do estúdio.' : 'Não há clientes ativos com um plano mensal.'}
+        </Empty>
+      ) : data && (
+        <ul className="max-h-[52vh] divide-y divide-line overflow-y-auto rounded-2xl border border-line">
+          {data.rows.map((r) => (
+            <li key={r.clientId}>
+              <label className={cx('flex items-center gap-3 px-4 py-2.5 text-sm', r.done ? 'text-muted' : 'cursor-pointer hover:bg-raised/60')}>
+                <input type="checkbox" disabled={r.done} checked={!r.done && !off.has(r.clientId)} onChange={() => toggle(r.clientId)} className="size-4 shrink-0 accent-[rgb(var(--accent))]" />
+                <span className="min-w-0 flex-1">
+                  <span className={cx('block truncate font-medium', !r.done && 'text-ink')}>{r.name}</span>
+                  <span className="block truncate text-xs text-muted">{r.plan}{r.discount > 0 && ` · desconto de ${eur(r.discount)}`}</span>
+                </span>
+                {r.done ? <Badge>Já faturada</Badge> : <span className="num font-medium text-ink">{eur(r.total)}</span>}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
 function PayModal({ invoice, onClose, onPaid }: { invoice: { id: string; number: string; total: number; clientName: string }; onClose: () => void; onPaid: (receiptId: string) => void }) {
   const [method, setMethod] = useState<PaymentMethod>('MB WAY');
   const { run, pending } = useMutation();
@@ -170,6 +225,7 @@ export function Billing() {
   const invoices = useOp('billing.list', { status, month: status === 'em atraso' || status === 'pendente' ? undefined : month });
   const receipts = useOp('billing.receipts', undefined, { enabled: tab === 'recibos' });
   const [creating, setCreating] = useState(false);
+  const [monthly, setMonthly] = useState(false);
   const [paying, setPaying] = useState<{ id: string; number: string; total: number; clientName: string } | null>(null);
   const [payInfo, setPayInfo] = useState<string | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
@@ -178,7 +234,7 @@ export function Billing() {
   return (
     <div>
       <PageHeader title="Faturação" description="Faturas e recibos, com o pagamento num clique."
-        actions={<><MonthPicker month={month} onChange={setMonth} /><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nova fatura</Button></>} />
+        actions={<><MonthPicker month={month} onChange={setMonth} /><Button icon={<CalendarRange className="size-4" />} onClick={() => setMonthly(true)}>Faturar o mês</Button><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Nova fatura</Button></>} />
       {s && (
         <SummaryCards items={[
           { label: `Recebido em ${monthLabel(month).split(' ')[0]}`, value: eur(s.collected), hint: `${s.receipts} recibos`, icon: <Wallet />, tone: 'highlight' },
@@ -253,6 +309,7 @@ export function Billing() {
         )
       )}
       {creating && <InvoiceForm onClose={() => setCreating(false)} />}
+      {monthly && <MonthInvoicesModal onClose={() => setMonthly(false)} />}
       {paying && <PayModal invoice={paying} onClose={() => setPaying(null)} onPaid={(rid) => { setPaying(null); setReceiptId(rid); }} />}
       {payInfo && <PaymentDetailsModal invoiceId={payInfo} onClose={() => setPayInfo(null)} />}
       {receiptId && <ReceiptModal id={receiptId} onClose={() => setReceiptId(null)} />}

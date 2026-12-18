@@ -206,7 +206,7 @@ type StudioInput = Partial<Omit<Studio, 'id' | 'updatedAt' | 'updatedBy'>>;
 const STUDIO_FIELDS: Array<keyof StudioInput> = [
   'name', 'legalName', 'legalForm', 'nif', 'cae', 'email', 'phone', 'website', 'address', 'postalCode', 'city', 'country',
   'vatRegime', 'defaultVatRate', 'vatExemptionCode', 'accountHolder', 'iban', 'bic', 'bankName', 'sepaCreditorId',
-  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone', 'packValidityDays',
+  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone', 'packValidityDays', 'planPrices',
 ];
 
 function cleanStudio(input: StudioInput): StudioInput {
@@ -223,6 +223,15 @@ function cleanStudio(input: StudioInput): StudioInput {
   if (out.sepaCreditorId !== undefined) out.sepaCreditorId = out.sepaCreditorId.replace(/\s+/g, '').toUpperCase();
   if (out.country !== undefined) out.country = out.country.toUpperCase() || 'PT';
   if (out.defaultVatRate !== undefined) out.defaultVatRate = Number(out.defaultVatRate);
+  if (out.planPrices !== undefined) {
+    const raw = (out.planPrices && typeof out.planPrices === 'object' ? out.planPrices : {}) as Record<string, unknown>;
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const name = String(k).trim().slice(0, 60), n = Number(String(v ?? '').replace(',', '.'));
+      if (name && n > 0) clean[name] = round2(n);
+    }
+    out.planPrices = clean;
+  }
   if (out.packValidityDays !== undefined) out.packValidityDays = Math.max(0, Math.round(Number(String(out.packValidityDays).replace(',', '.')) || 0));
   return out;
 }
@@ -1436,6 +1445,48 @@ const billing = {
     log(db, ctx, 'pagamento', `Fatura ${inv.number} emitida a ${c.name}.`);
     return inv;
   },
+  /**
+   * Faturas do mês para quem paga mensalidade: clientes ativos com um plano que tem preço na ficha do estúdio,
+   * que ainda não têm a fatura desse plano no mês e não saem antes de o mês começar. O desconto da ficha entra.
+   */
+  prepareMonth(db: Db, ctx: Ctx, input: { month: string }) {
+    const month = String(input?.month ?? '');
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiError(400, 'Mês inválido.');
+    const { from } = monthBounds(month);
+    const prices = currentStudio(db, ctx).planPrices ?? {};
+    const label = new Date(`${from}T12:00:00`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+    const billed = new Set(db.all('invoices')
+      // A linha da fatura leva o plano e o mês («Mensal 2x/semana · janeiro de 2027»), seja qual for a data de emissão.
+      .filter((i) => i.status !== 'anulado')
+      .flatMap((i) => i.items.map((it) => `${i.clientId}|${it.description}`)));
+    const rows = db.all('clients')
+      .filter((c) => c.status === 'ativo' && !c.anonymizedAt && prices[c.plan] > 0 && !(c.leavingOn && c.leavingOn < from))
+      .map((c) => {
+        const description = `${c.plan} · ${label}`;
+        const price = prices[c.plan];
+        const rule = activeDiscount(c, from > today(ctx) ? from : today(ctx));
+        const discount = discountAmount(price, rule);
+        return { clientId: c.id, name: c.name, plan: c.plan, description, price, discount, total: round2(price - discount), done: billed.has(`${c.id}|${description}`) };
+      })
+      .sort((a, b) => Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, 'pt'));
+    const todo = rows.filter((r) => !r.done);
+    return { month, label, rows, pending: todo.length, total: round2(todo.reduce((n, r) => n + r.total, 0)), plansWithoutPrice: Object.keys(prices).length === 0 };
+  },
+  /** Emite as faturas do mês escolhidas (ignora quem entretanto já foi faturado). */
+  issueMonth(db: Db, ctx: Ctx, input: { month: string; clientIds: string[] }) {
+    const plan = billing.prepareMonth(db, ctx, { month: input.month });
+    const wanted = new Set(input.clientIds ?? []);
+    const rows = plan.rows.filter((r) => !r.done && wanted.has(r.clientId));
+    if (!rows.length) throw new ApiError(400, 'Não há faturas por emitir.');
+    const { from } = monthBounds(plan.month);
+    const issueDate = today(ctx);
+    const out = db.transaction(() => rows.map((r) => billing.create(db, ctx, {
+      clientId: r.clientId, items: [{ description: r.description, quantity: 1, unitPrice: r.price }], issueDate,
+      dueDate: addDays(from > issueDate ? from : issueDate, 8),
+    })));
+    log(db, ctx, 'pagamento', `Mensalidades de ${plan.label}: ${out.length} faturas emitidas.`);
+    return { count: out.length, total: round2(out.reduce((n, i) => n + i.total, 0)) };
+  },
   /** Regista o pagamento e emite o recibo interno numerado. */
   markPaid(db: Db, ctx: Ctx, input: { id: string; method: PaymentMethod }) {
     return db.transaction(() => {
@@ -2571,6 +2622,8 @@ export const services = {
   'billing.summary': billing.summary,
   'billing.create': billing.create,
   'billing.markPaid': billing.markPaid,
+  'billing.prepareMonth': billing.prepareMonth,
+  'billing.issueMonth': billing.issueMonth,
   'billing.cancel': billing.cancel,
   'billing.receipt': billing.receipt,
   'billing.receipts': billing.receipts,
@@ -2610,7 +2663,7 @@ export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
-  'billing.list', 'billing.summary', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
+  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
 
 export function runOp(db: Db, ctx: Ctx, op: string, input: unknown): unknown {

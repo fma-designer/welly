@@ -8,6 +8,8 @@ import { useToast } from './toast';
 import { DiscountFields, parseValue, type DiscountDraft } from './DiscountFields';
 
 export const PLANS = ['Aula experimental', 'Mensal 1x/semana', 'Mensal 2x/semana', 'Ilimitado', 'Pack 10 aulas', 'Aula avulsa'];
+/** Planos pagos ao mês (com preço na ficha do estúdio). */
+export const MONTHLY_PLANS = ['Mensal 1x/semana', 'Mensal 2x/semana', 'Ilimitado'];
 export const STATUS_LABEL: Record<ClientStatus, string> = { ativo: 'Ativo', experimental: 'Experimental', pausado: 'Pausado', inativo: 'Inativo' };
 
 type Draft = {

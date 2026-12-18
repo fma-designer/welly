@@ -66,6 +66,8 @@ export interface Studio {
   mbwayPhone?: string;
   /** Dias para gastar um pack de aulas, a contar da fatura. 0 ou vazio = sem validade. */
   packValidityDays?: number;
+  /** Preço de cada mensalidade (nome do plano → euros), para faturar o mês todo de uma vez. */
+  planPrices?: Record<string, number>;
   /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
   remindClasses?: boolean;
   remindPayments?: boolean;

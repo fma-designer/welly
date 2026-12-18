@@ -1,6 +1,7 @@
 import { RemindersPanel } from '@/components/RemindersPanel';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone, Ticket } from 'lucide-react';
+import { Building2, CalendarRange, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone, Ticket } from 'lucide-react';
+import { MONTHLY_PLANS } from '@/components/ClientForm';
 import type { AccountingProvider, PaymentProvider, Studio as StudioT, VatRegime } from '@shared/types';
 import {
   formatIban, isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT,
@@ -258,6 +259,20 @@ export function Studio() {
           <F k="packValidityDays" label="Validade (dias)" error={err('packValidityDays')} hint="0 ou vazio: os packs não caducam.">
             <input {...input('packValidityDays', { inputMode: 'numeric', placeholder: '60', className: cx('field num', err('packValidityDays') && 'border-danger/70') })} />
           </F>
+        </Section>
+
+        <Section icon={<CalendarRange />} title="Mensalidades" description="Preço de cada plano mensal. Com os preços preenchidos, a faturação prepara as faturas do mês de todos os clientes de uma vez.">
+          {MONTHLY_PLANS.map((name) => {
+            const v = d.planPrices?.[name];
+            return (
+              <div key={name}>
+                <label htmlFor={`plan-${name}`} className="label">{name} (€)</label>
+                <input id={`plan-${name}`} className="field num" inputMode="decimal" placeholder="0,00" disabled={ro}
+                  value={v == null ? '' : String(v).replace('.', ',')}
+                  onChange={(e) => set('planPrices', { ...(d.planPrices ?? {}), [name]: e.target.value.replace(',', '.') as unknown as number })} />
+              </div>
+            );
+          })}
         </Section>
 
         <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá. Com o aviso de pagamento da ifthenpay ligado, a fatura fica paga e o recibo sai sozinho quando o cliente paga.">
