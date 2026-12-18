@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Lock, Pencil, Plus, CalendarX2, Receipt, Repeat, Trash2, TrendingUp, UserRound, Wallet } from 'lucide-react';
+import { ArrowRight, Lock, Pencil, Plus, CalendarX2, Receipt, Repeat, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import type { Expense, ExpenseCategory } from '@shared/types';
 import { EXPENSE_CATEGORIES, type OpOutput } from '@shared/services';
 import { todayISO } from '@shared/dates';
@@ -8,8 +8,7 @@ import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { dateShort, eur, eur0, monthLabel } from '@/lib/format';
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Textarea, cx } from '@/components/ui';
-import { SummaryCards } from '@/components/SummaryCards';
-import { ProfitColumns } from '@/components/charts';
+import { InOutColumns } from '@/components/charts';
 import { useToast } from '@/components/toast';
 import { useConfirm } from '@/components/confirm';
 import { MonthPicker } from './Teachers';
@@ -24,7 +23,6 @@ type Item = Data['items'][number];
 
 const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.value, c.label])) as Record<ExpenseCategory, string>;
 const pct0 = (n: number) => `${Math.round(n * 100)} %`;
-const signed = (n: number) => (n < 0 ? `−${eur(Math.abs(n))}` : eur(n));
 const signed0 = (n: number) => (n <= -0.5 ? `−${eur0(Math.abs(n))}` : eur0(Math.max(0, n)));
 const monthShort = (m: string) => {
   const s = new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'short' }).replace('.', '');
@@ -94,41 +92,70 @@ function Panel({ title, meta, action, children, className, pad = true }: { title
   );
 }
 
-/** Do recebido ao lucro: cada linha com a sua barra, à escala do recebido (ou dos custos, se forem maiores). */
-function ProfitSteps({ data }: { data: Data }) {
+/** Cores das categorias de custos: tons da mesma família, do mais forte ao mais suave. */
+const CAT_COLORS = ['rgb(var(--ink))', 'rgb(var(--accent))', 'rgb(var(--goal-active, var(--accent)))', 'rgb(var(--goal-clients, var(--accent-soft)))', 'rgb(var(--muted) / 0.55)', 'rgb(var(--raised))'];
+
+/** O resultado do mês em destaque: o número, o que entrou contra o que saiu, e o que falta receber. */
+function ResultHero({ data }: { data: Data }) {
   const t = data.totals;
+  const loss = t.profit < 0;
   const scale = Math.max(t.revenue, t.costs, 1);
-  const rows = [
-    { key: 'rev', label: 'Recebido', value: t.revenue, sign: '', bar: 'bg-chart', to: '/faturacao' },
-    { key: 'exp', label: 'Despesas registadas', value: -t.expenses, sign: '−', bar: 'bg-ink/25', to: undefined },
-    { key: 'tch', label: 'Professores', value: -t.teachers, sign: '−', bar: 'bg-ink/25', to: '/professores' },
-  ];
+  const w = (n: number) => `${Math.max(n > 0 ? 1.5 : 0, (n / scale) * 100)}%`;
+  const prev = data.previous;
+  const status = data.isFuture ? 'Previsão com os custos já conhecidos'
+    : loss ? (data.isCurrent ? 'Prejuízo até hoje' : 'Prejuízo no mês')
+      : t.margin === null ? 'Sem receita neste mês' : `Lucro · margem de ${pct0(t.margin)}`;
   return (
-    <div>
-      <ul className="space-y-3.5">
-        {rows.map((r) => (
-          <li key={r.key}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              {r.to ? <Link to={r.to} className="text-ink hover:underline">{r.label}</Link> : <span className="text-ink">{r.label}</span>}
-              <span className="num font-medium text-ink">{r.value ? r.sign : ''}{eur(Math.abs(r.value))}</span>
-            </div>
-            <div className="mt-1.5 h-1.5 rounded-full bg-raised">
-              <div className={cx('anim-grow h-full rounded-full', r.bar)} style={{ width: `${(Math.abs(r.value) / scale) * 100}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-3">
-        <span className="text-sm font-semibold text-ink">Lucro real</span>
-        <span className={cx('num text-xl font-semibold', t.profit < 0 ? 'text-danger' : 'text-ink')}>{signed(t.profit)}</span>
-      </div>
-      {data.isCurrent && data.pending > 0 && (
-        <p className="mt-3 rounded-2xl bg-raised px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-          Ainda há <span className="num font-medium text-ink">{eur(data.pending)}</span> em faturas deste mês por receber.
-          Se forem pagas, o lucro passa para <span className={cx('num font-medium', t.profit + data.pending < 0 ? 'text-danger' : 'text-ink')}>{signed(t.profit + data.pending)}</span>.
+    <section className="panel mb-5 grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10" aria-label="Resultado do mês">
+      <div className="flex flex-col">
+        <p className="text-sm text-muted">Resultado de {monthLabel(data.month)}</p>
+        <p className={cx('num mt-2 text-[44px] font-semibold leading-none tracking-tight sm:text-[52px]', loss ? 'text-loss-ink' : 'text-ink')}>{signed0(t.profit)}</p>
+        <p className="mt-3">
+          <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium', loss ? 'bg-loss/20 text-loss-ink' : 'bg-accent-soft text-ink')}>
+            {loss ? <TrendingDown className="size-3.5" aria-hidden /> : <TrendingUp className="size-3.5" aria-hidden />}{status}
+          </span>
         </p>
-      )}
-    </div>
+        <p className="mt-auto pt-5 text-sm text-muted">
+          No mês passado: <span className={cx('num font-medium', prev.profit < 0 ? 'text-loss-ink' : 'text-ink')}>{signed0(prev.profit)}</span>
+          {prev.revenue > 0 && <> com <span className="num text-ink">{eur0(prev.revenue)}</span> recebidos</>}.
+        </p>
+      </div>
+
+      <div className="flex flex-col justify-center">
+        <div className="space-y-4">
+          <div>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <Link to="/faturacao" className="font-medium text-ink hover:underline">Entrou</Link>
+              <span className="num font-semibold text-ink">{eur(t.revenue)}</span>
+            </div>
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-raised">
+              <div className="anim-grow h-full rounded-full bg-accent" style={{ width: w(t.revenue) }} />
+            </div>
+            {data.pending > 0 && !data.isFuture && <p className="mt-1.5 text-xs text-muted">+ <span className="num">{eur(data.pending)}</span> em faturas deste mês por receber</p>}
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-medium text-ink">Saiu</span>
+              <span className="num font-semibold text-ink">{eur(t.costs)}</span>
+            </div>
+            <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-raised" role="img" aria-label={`Despesas ${eur(t.expenses)}, professores ${eur(t.teachers)}`}>
+              <div className="anim-grow h-full bg-ink" style={{ width: `${(t.expenses / scale) * 100}%` }} />
+              <div className="anim-grow h-full bg-ink/30" style={{ width: `${(t.teachers / scale) * 100}%` }} />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink" aria-hidden />Despesas <span className="num text-ink">{eur0(t.expenses)}</span></span>
+              <Link to="/professores" className="flex items-center gap-1.5 hover:text-ink"><span className="size-2 rounded-full bg-ink/30" aria-hidden />Professores <span className="num text-ink">{eur0(t.teachers)}</span></Link>
+            </div>
+          </div>
+        </div>
+        <p className="mt-5 rounded-2xl bg-raised/70 px-4 py-3 text-xs leading-relaxed text-muted">
+          {data.isFuture ? 'Mês futuro: só as despesas mensais e os ordenados fixos já previstos.'
+            : data.isCurrent
+              ? <>Recebido e professores até hoje, despesas do mês inteiro.{data.pending > 0 && <> Se as faturas em aberto forem pagas, o resultado passa para <span className={cx('num font-medium', t.profit + data.pending < 0 ? 'text-loss-ink' : 'text-ink')}>{signed0(t.profit + data.pending)}</span>.</>}</>
+              : 'Mês fechado: tudo o que foi recebido, pago e dado em aulas.'}
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -172,6 +199,15 @@ export function Expenses() {
   }
 
   const t = data?.totals;
+  // Os meses antes de haver movimento (estúdio novo) não entram no gráfico.
+  const firstActive = data ? data.history.findIndex((h) => h.revenue > 0 || h.costs > 0) : -1;
+  const history = data && firstActive >= 0 ? data.history.slice(firstActive) : [];
+  const allCosts = data && t ? [...data.byCategory.map((c) => ({ key: c.category, label: c.label, total: c.total })), ...(t.teachers > 0 ? [{ key: 'teachers', label: 'Professores (agenda)', total: t.teachers }] : [])]
+    .sort((a, b) => b.total - a.total) : [];
+  // As cinco maiores à vista; as restantes juntam-se numa linha só.
+  const costs = allCosts.length > 6
+    ? [...allCosts.slice(0, 5), { key: 'resto', label: `Outras ${allCosts.length - 5} categorias`, total: allCosts.slice(5).reduce((n, c) => n + c.total, 0) }]
+    : allCosts;
   return (
     <div>
       <PageHeader title="Despesas e lucro"
@@ -179,62 +215,65 @@ export function Expenses() {
         actions={<><MonthPicker month={month} onChange={setMonth} /><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nova despesa</Button></>} />
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : data && t ? (
         <>
-          <SummaryCards items={[
-            { label: 'Lucro real', value: signed0(t.profit), icon: <TrendingUp />, tone: data.isFuture ? undefined : t.profit < 0 ? 'alert' : 'highlight',
-              hint: data.isFuture ? 'só com os custos já previstos' : t.profit < 0 ? (data.isCurrent ? 'prejuízo até hoje' : 'prejuízo no mês') : t.margin === null ? 'sem receita neste mês' : `margem de ${pct0(t.margin)}` },
-            { label: 'Recebido', value: eur0(t.revenue), icon: <Wallet />, to: '/faturacao', hint: data.isFuture ? 'o mês ainda não começou' : data.pending > 0 ? `+ ${eur0(data.pending)} por receber` : 'tudo recebido' },
-            { label: 'Despesas', value: eur0(t.expenses), icon: <Receipt />, hint: data.recurringTotal > 0 ? `${eur0(data.recurringTotal)} fixas/mês` : 'sem despesas fixas' },
-            { label: 'Professores', value: eur0(t.teachers), icon: <UserRound />, to: '/professores', hint: data.isCurrent ? 'aulas até hoje' : data.isFuture ? 'só valores fixos' : 'aulas dadas' },
-          ]} />
+          <ResultHero data={data} />
 
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <Panel className="h-full" title={`Contas de ${monthLabel(month)}`} meta={data.isCurrent ? 'Mês em curso: recebido e professores até hoje, despesas do mês inteiro.' : data.isFuture ? 'Mês futuro: só as despesas mensais e os ordenados fixos já previstos.' : 'Mês fechado.'}>
-              <ProfitSteps data={data} />
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+            <Panel className="h-full xl:col-span-3" title="Últimos meses"
+              meta={history.length > 1 ? `Entrou e saiu em cada mês, com o resultado por baixo. Total: ${signed0(history.reduce((n, h) => n + h.profit, 0))}.` : undefined}
+              action={history.length > 1 ? (
+                <div className="flex shrink-0 items-center gap-3 text-xs text-muted">
+                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" aria-hidden />Entrou</span>
+                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink/25" aria-hidden />Saiu</span>
+                </div>
+              ) : undefined}>
+              {history.length > 1 ? (
+                <InOutColumns format={signed0}
+                  label={`Entrou e saiu por mês: ${history.map((h) => `${monthShort(h.month)} entrou ${eur0(h.revenue)}, saiu ${eur0(h.costs)}`).join('; ')}`}
+                  data={history.map((h) => ({
+                    key: h.month, label: monthShort(h.month), income: h.revenue, costs: h.costs, result: h.profit, current: h.month === month,
+                    tip: `${monthLabel(h.month)}: entrou ${eur0(h.revenue)}, despesas ${eur0(h.expenses)}, professores ${eur0(h.teachers)}, resultado ${signed0(h.profit)}`,
+                  }))} />
+              ) : (
+                <p className="py-10 text-center text-sm text-muted">O gráfico aparece quando houver mais do que um mês com movimento.</p>
+              )}
             </Panel>
 
-            <Panel className="h-full" title="Lucro nos últimos seis meses"
-              meta={`${signed(data.history.reduce((n, h) => n + h.profit, 0))} no total${data.isCurrent ? ', com o mês em curso até hoje' : ''}`}>
-              <ProfitColumns
-                label={`Lucro por mês: ${data.history.map((h) => `${monthShort(h.month)} ${signed(h.profit)}`).join(', ')}`}
-                data={data.history.map((h) => ({
-                  key: h.month, label: monthShort(h.month), value: h.profit, current: h.month === month,
-                  tip: `${monthLabel(h.month)}: recebido ${eur0(h.revenue)}, despesas ${eur0(h.expenses)}, professores ${eur0(h.teachers)}, lucro ${signed(h.profit)}`,
-                }))} />
-            </Panel>
-
-            <Panel className="h-full" title="Para onde vai o dinheiro" meta={t.costs > 0 ? `${eur0(t.costs)} em custos neste mês` : undefined}>
+            <Panel className="h-full xl:col-span-2" title="Para onde vai o dinheiro" meta={t.costs > 0 ? `${eur0(t.costs)} em custos neste mês` : undefined}>
               {t.costs > 0 ? (
-                <ul className="space-y-3">
-                  {[...data.byCategory.map((c) => ({ key: c.category, label: c.label, total: c.total })), ...(t.teachers > 0 ? [{ key: 'teachers', label: 'Professores (agenda)', total: t.teachers }] : [])]
-                    .sort((a, b) => b.total - a.total)
-                    .map((c) => (
-                      <li key={c.key}>
-                        <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                          <span className="truncate text-ink">{c.label}</span>
-                          <span className="num whitespace-nowrap text-muted"><span className="text-ink">{eur(c.total)}</span> · {pct0(c.total / t.costs)}</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 rounded-full bg-raised" role="meter" aria-label={`${c.label}: ${pct0(c.total / t.costs)} dos custos`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((c.total / t.costs) * 100)}>
-                          <div className="anim-grow h-full rounded-full bg-chart/75" style={{ width: `${(c.total / t.costs) * 100}%` }} />
-                        </div>
+                <>
+                  <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={costs.map((c) => `${c.label} ${pct0(c.total / t.costs)}`).join(', ')}>
+                    {costs.map((c, i) => <div key={c.key} className="anim-grow h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(c.total / t.costs) * 100}%`, background: CAT_COLORS[Math.min(i, CAT_COLORS.length - 1)] }} />)}
+                  </div>
+                  <ul className="mt-4 divide-y divide-line/60">
+                    {costs.map((c, i) => (
+                      <li key={c.key} className="flex items-center gap-3 py-2.5 text-[13px]">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ background: CAT_COLORS[Math.min(i, CAT_COLORS.length - 1)] }} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate text-ink">{c.label}</span>
+                        <span className="num w-10 text-right text-muted">{pct0(c.total / t.costs)}</span>
+                        <span className="num w-24 text-right font-medium text-ink">{eur(c.total)}</span>
                       </li>
                     ))}
-                </ul>
+                  </ul>
+                </>
               ) : <p className="text-sm text-muted">Ainda não há custos neste mês.</p>}
             </Panel>
 
-            <Panel className="h-full" title="Despesas do mês" meta={data.items.length ? `${data.items.length} ${data.items.length === 1 ? 'despesa' : 'despesas'} · ${eur(t.expenses)}` : undefined} pad={false}
+            <Panel className="h-full xl:col-span-5" title="Despesas do mês" meta={data.items.length ? `${data.items.length} ${data.items.length === 1 ? 'despesa' : 'despesas'} · ${eur(t.expenses)}` : undefined} pad={false}
               action={<button className="inline-flex shrink-0 items-center gap-1 text-[13px] text-accent hover:underline" onClick={() => setEditing('new')}>Registar <ArrowRight className="size-3.5" aria-hidden /></button>}>
               {data.items.length ? (
                 <ul className="divide-y divide-line border-t border-line">
                   {data.items.map((e) => (
-                    <li key={e.id} className="flex items-center gap-3 px-5 py-3">
-                      <span className="num w-12 shrink-0 text-xs text-muted">{dateShort(e.occurrence)}</span>
+                    <li key={e.id} className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5">
+                      <span className="num hidden w-12 shrink-0 text-xs text-muted sm:block">{dateShort(e.occurrence)}</span>
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink">
-                          <span className="truncate">{e.description}</span>
-                          {e.recurring && <Badge className="gap-1"><Repeat className="size-3" aria-hidden />Mensal</Badge>}
+                          <span className="line-clamp-2 sm:truncate">{e.description}</span>
+                          {e.recurring && <Badge className="hidden gap-1 sm:inline-flex"><Repeat className="size-3" aria-hidden />Mensal</Badge>}
                         </p>
-                        <p className="truncate text-xs text-muted">{[CATEGORY_LABEL[e.category], e.supplier].filter(Boolean).join(' · ')}</p>
+                        <p className="truncate text-xs text-muted">
+                          <span className="sm:hidden">{dateShort(e.occurrence)}{e.recurring ? ' · mensal' : ''} · </span>
+                          {[CATEGORY_LABEL[e.category], e.supplier].filter(Boolean).join(' · ')}
+                        </p>
                       </div>
                       <span className="num shrink-0 text-sm font-medium text-ink">{eur(e.amount)}</span>
                       <div className="flex shrink-0 items-center">

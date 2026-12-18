@@ -194,6 +194,52 @@ export function ProfitColumns({ data, label }: { data: Array<{ key: string; labe
   );
 }
 
+/* ───────────── Entrou e saiu, mês a mês (o resultado por baixo de cada mês) ───────────── */
+
+/**
+ * Duas colunas por mês a crescer da mesma base: o que entrou (acento) e o que saiu (tinta clara).
+ * O resultado do mês fica escrito por baixo, sem barras a cair do topo quando há prejuízo.
+ */
+export function InOutColumns({ data, label, format }: {
+  data: Array<{ key: string; label: string; income: number; costs: number; result: number; current?: boolean; tip: string }>;
+  label: string;
+  format: (n: number) => string;
+}) {
+  const [box, W] = useWidth(420);
+  const H = 232, P = { l: 4, r: 4, t: 24, b: 50 };
+  const max = niceMax(Math.max(1, ...data.map((d) => Math.max(d.income, d.costs))));
+  const band = (W - P.l - P.r) / data.length;
+  const bw = Math.max(8, Math.min(20, band * 0.26));
+  const gap = 3;
+  const y = (v: number) => P.t + (1 - v / max) * (H - P.t - P.b);
+  const [hover, setHover] = useState<number | null>(null);
+  const grid = [0.5, 1].map((f) => max * f);
+  return (
+    <div ref={box} className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={label}>
+        {grid.map((g) => <line key={g} x1={P.l} x2={W - P.r} y1={y(g)} y2={y(g)} stroke="rgb(var(--line))" strokeDasharray="2 4" />)}
+        <line x1={P.l} x2={W - P.r} y1={y(0)} y2={y(0)} stroke="rgb(var(--line))" />
+        {data.map((d, i) => {
+          const cx0 = P.l + band * i + band / 2;
+          const dim = hover !== null && hover !== i ? 0.45 : 1;
+          const top = Math.min(y(d.income), y(d.costs));
+          return (
+            <g key={d.key} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={d.tip} role="img" className="outline-none">
+              <title>{d.tip}</title>
+              <rect x={cx0 - band / 2} y={P.t - 18} width={band} height={H - P.t + 18} rx={12} fill={hover === i ? 'rgb(var(--raised) / 0.7)' : 'transparent'} />
+              <path d={colPath(cx0 - gap / 2 - bw, y(d.income), bw, y(0) - y(d.income))} fill="rgb(var(--accent))" opacity={dim} />
+              <path d={colPath(cx0 + gap / 2, y(d.costs), bw, y(0) - y(d.costs))} fill="rgb(var(--ink) / 0.22)" opacity={dim} />
+              {hover === i && <text x={cx0} y={top - 8} textAnchor="middle" className="num fill-ink text-[11px] font-medium">{compact(d.income)} / {compact(d.costs)}</text>}
+              <text x={cx0} y={H - 28} textAnchor="middle" className={cx('text-[11px]', d.current ? 'fill-ink font-semibold' : 'fill-muted')}>{d.label}</text>
+              <text x={cx0} y={H - 10} textAnchor="middle" className={cx('num text-[11px] font-medium', d.result < 0 ? 'fill-loss-ink' : 'fill-ink')}>{format(d.result)}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 /* ───────────── Barras horizontais (ocupação por modalidade) ───────────── */
 
 export function RateBars({ rows }: { rows: Array<{ key: string; label: string; color: string; rate: number; detail: string }> }) {

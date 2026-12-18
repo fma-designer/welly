@@ -238,6 +238,9 @@
   .theme-lima.theme-viva.theme-lilas {
     --free: 134 212 172;
     --free-ink: 22 84 58;
+    /* Prejuízo: um rosa-malva que combina com o lilás, em vez do vermelho de erro. */
+    --loss: 232 160 186;
+    --loss-ink: 166 62 108;
     --bg: 255 253 248;
     --surface: 255 255 255;
     --panel: 243 241 247;
@@ -260,6 +263,8 @@
   .dark.theme-lima.theme-viva.theme-lilas {
     --free: 112 200 158;
     --free-ink: 12 44 30;
+    --loss: 196 112 150;
+    --loss-ink: 246 166 198;
     --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;
@@ -290,6 +295,9 @@
   .theme-lima.theme-viva.theme-lavanda {
     --free: 134 212 172;
     --free-ink: 22 84 58;
+    /* Prejuízo: um rosa-malva que combina com o lilás, em vez do vermelho de erro. */
+    --loss: 232 160 186;
+    --loss-ink: 166 62 108;
     --font-sans: 'Figtree Variable';
     --bg: 255 253 248;
     --surface: 255 255 255;
@@ -315,6 +323,8 @@
   .dark.theme-lima.theme-viva.theme-lavanda {
     --free: 112 200 158;
     --free-ink: 12 44 30;
+    --loss: 196 112 150;
+    --loss-ink: 246 166 198;
     --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;

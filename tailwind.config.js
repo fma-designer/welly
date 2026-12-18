@@ -41,6 +41,8 @@ export default {
         ok: 'rgb(var(--ok) / <alpha-value>)',
         warn: 'rgb(var(--warn) / <alpha-value>)',
         danger: 'rgb(var(--danger) / <alpha-value>)',
+        loss: 'rgb(var(--loss, var(--danger)) / <alpha-value>)',
+        'loss-ink': 'rgb(var(--loss-ink, var(--danger)) / <alpha-value>)',
       },
       // Cantos muito redondos: campos e botões pequenos 14 px, painéis 24 px, blocos e diálogos 28 px.
       borderRadius: { xl: 'var(--r-xl)', '2xl': 'var(--r-2xl)', '3xl': 'var(--r-3xl)' },
