@@ -147,7 +147,7 @@ function MonthInvoicesModal({ onClose }: { onClose: () => void }) {
                 <input type="checkbox" disabled={r.done} checked={!r.done && !off.has(r.clientId)} onChange={() => toggle(r.clientId)} className="size-4 shrink-0 accent-[rgb(var(--accent))]" />
                 <span className="min-w-0 flex-1">
                   <span className={cx('block truncate font-medium', !r.done && 'text-ink')}>{r.name}</span>
-                  <span className="block truncate text-xs text-muted">{r.plan}{r.discount > 0 && ` · desconto de ${eur(r.discount)}`}</span>
+                  <span className="block truncate text-xs text-muted">{r.plan}{r.special ? ` · preço especial (${r.special})` : r.discount > 0 && ` · desconto de ${eur(r.discount)}`}</span>
                 </span>
                 {r.done ? <Badge>Já faturada</Badge> : <span className="num font-medium text-ink">{eur(r.total)}</span>}
               </label>

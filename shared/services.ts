@@ -493,18 +493,22 @@ export function activeDiscount(c: Pick<Client, 'discountType' | 'discountValue' 
 /** Euros a abater a um subtotal. Nunca passa do subtotal. */
 export function discountAmount(subtotal: number, d: Pick<DiscountRule, 'type' | 'value'> | null): number {
   if (!d || !(d.value > 0) || subtotal <= 0) return 0;
+  // Preço especial: abate a diferença para esse valor (nunca aumenta o que se paga).
+  if (d.type === 'price') return round2(Math.max(0, subtotal - d.value));
   return round2(Math.min(subtotal, d.type === 'percent' ? (subtotal * d.value) / 100 : d.value));
 }
 
 export const discountLabel = (d: Pick<DiscountRule, 'type' | 'value' | 'reason'>) =>
+  d.type === 'price' ? `preço especial de ${d.value.toFixed(2).replace('.', ',')} €${d.reason ? ` · ${d.reason}` : ''}` :
   `${d.type === 'percent' ? `${String(d.value).replace('.', ',')} %` : `${d.value.toFixed(2).replace('.', ',')} €`}${d.reason ? ` · ${d.reason}` : ''}`;
 
 function checkDiscount(type: unknown, value: unknown) {
   if (type === null || type === undefined || type === '') return;
-  if (type !== 'percent' && type !== 'amount') throw new ApiError(400, 'Tipo de desconto inválido.');
+  if (type !== 'percent' && type !== 'amount' && type !== 'price') throw new ApiError(400, 'Tipo de desconto inválido.');
   const v = Number(value);
   if (type === 'percent' && !(v > 0 && v <= 100)) throw new ApiError(400, 'A percentagem de desconto fica entre 1 e 100.');
   if (type === 'amount' && !(v > 0 && v <= 10_000)) throw new ApiError(400, 'Indica um valor de desconto maior do que zero.');
+  if (type === 'price' && !(v > 0 && v <= 10_000)) throw new ApiError(400, 'Indica o preço especial da mensalidade, maior do que zero.');
 }
 
 const DISCOUNT_FIELDS = ['discountType', 'discountValue', 'discountReason', 'discountUntil'] as const;
@@ -1534,14 +1538,17 @@ const billing = {
       .filter((i) => i.status !== 'anulado')
       .flatMap((i) => i.items.map((it) => `${i.clientId}|${it.description}`)));
     const rows = db.all('clients')
-      .filter((c) => c.status === 'ativo' && !c.anonymizedAt && prices[c.plan] > 0 && !(c.leavingOn && c.leavingOn < from))
+      .filter((c) => c.status === 'ativo' && !c.anonymizedAt && !(c.leavingOn && c.leavingOn < from))
       .map((c) => {
         const description = `${c.plan} · ${label}`;
-        const price = prices[c.plan];
         const rule = activeDiscount(c, from > today(ctx) ? from : today(ctx));
+        // Com preço especial a mensalidade sai mesmo que o plano não tenha preço na ficha do estúdio.
+        const price = prices[c.plan] > 0 ? prices[c.plan] : rule?.type === 'price' ? rule.value : 0;
+        if (!(price > 0)) return null;
         const discount = discountAmount(price, rule);
-        return { clientId: c.id, name: c.name, plan: c.plan, description, price, discount, total: round2(price - discount), done: billed.has(`${c.id}|${description}`) };
+        return { clientId: c.id, name: c.name, plan: c.plan, description, price, discount, total: round2(price - discount), special: rule?.type === 'price' ? rule.reason || 'Preço especial' : null, done: billed.has(`${c.id}|${description}`) };
       })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
       .sort((a, b) => Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, 'pt'));
     const todo = rows.filter((r) => !r.done);
     return { month, label, rows, pending: todo.length, total: round2(todo.reduce((n, r) => n + r.total, 0)), plansWithoutPrice: Object.keys(prices).length === 0 };

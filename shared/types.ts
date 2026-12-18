@@ -108,7 +108,7 @@ export interface Client {
   consentAt: string | null;
   anonymizedAt: string | null;
   tags: string[];
-  /** Desconto na mensalidade: percentagem ou valor fixo em euros. `null` = sem desconto. */
+  /** Desconto na mensalidade: percentagem, valor fixo em euros ou preço especial. `null` = sem desconto. */
   discountType: DiscountType | null;
   discountValue: number;
   /** Motivo do desconto (ex.: Família, Estudante). Aparece na fatura. */
@@ -123,7 +123,8 @@ export interface Client {
   bookingToken?: string | null;
 }
 
-export type DiscountType = 'percent' | 'amount';
+/** Percentagem, valor fixo a abater, ou preço especial (a mensalidade passa a custar esse valor). */
+export type DiscountType = 'percent' | 'amount' | 'price';
 
 /** Cliente tal como é devolvido ao frontend (as notas de saúde podem estar ocultas). */
 export interface ClientView extends Omit<Client, 'healthNotes'> {

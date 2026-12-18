@@ -83,7 +83,7 @@ export function ClientDetail() {
           <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
-            <span>{c.plan}</span>{c.discountType && <><span>·</span><span className="num">desconto {discountText(c.discountType, c.discountValue, c.discountReason).replace(/^−/, '')}{c.discountUntil ? ` até ${dateShort(c.discountUntil)}` : ''}</span></>}·<span>cliente desde {dateShort(c.joinedAt)}</span>
+            <span>{c.plan}</span>{c.discountType && <><span>·</span><span className="num">{c.discountType === 'price' ? 'mensalidade especial de ' : 'desconto '}{discountText(c.discountType, c.discountValue, c.discountReason).replace(/^−/, '')}{c.discountUntil ? ` até ${dateShort(c.discountUntil)}` : ''}</span></>}·<span>cliente desde {dateShort(c.joinedAt)}</span>
             {c.leavingOn && <Badge tone="warn" className="num">{c.leavingOn >= todayISO() ? 'Sai' : 'Saiu'} a {dateShort(c.leavingOn)}{c.leavingReason ? ` · ${c.leavingReason}` : ''}</Badge>}
             {c.tags.map((t) => <Badge key={t}>{t}</Badge>)}
           </div>
