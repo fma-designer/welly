@@ -34,15 +34,24 @@ e `WELLY_MAIL_FROM` (endereço remetente, ex.: `ola@welly.pt`). Sem elas, as cam
 email do estúdio, e os lembretes automáticos ficam desligados. `WELLY_PUBLIC_URL` (ex.: `https://app.estudio.pt`)
 põe o link de marcações de cada cliente no lembrete da aula.
 
-Pagamentos Multibanco confirmados sozinhos (opcional): define `WELLY_IFTHENPAY_KEY` com a chave anti-phishing
-combinada com a ifthenpay e pede-lhes para ativarem o callback para
-`<WELLY_PUBLIC_URL>/api/ifthenpay/callback?key=[ANTI_PHISHING_KEY]&entity=[ENTITY]&reference=[REFERENCE]&amount=[AMOUNT]&payment_datetime=[PAYMENT_DATETIME]`.
-Quando um cliente paga a referência de uma fatura, ela fica paga e o recibo é emitido. Se a mesma referência
-servir a duas faturas em aberto, o Welly não escolhe: cria uma tarefa para a equipa confirmar.
+**Pagamentos de cada estúdio.** O dinheiro vai sempre para a conta do próprio estúdio, nunca para uma conta
+da Welly. Tudo se configura na ficha do estúdio, na secção «Pagamentos» (só administradores):
 
-Pagar com MB WAY pelo link de marcações (opcional): define `WELLY_MBWAY_KEY` com a chave MB WAY da ifthenpay.
-O cliente indica o telemóvel, aceita o pedido na app e a fatura fica paga com recibo. Com o callback ligado
-(o mesmo endereço acima), a confirmação chega mesmo que o cliente feche a página.
+- **MB WAY e Multibanco (ifthenpay):** o estúdio cria a sua conta na ifthenpay e cola a chave MB WAY e a chave
+  anti-phishing. As chaves ficam só no servidor (a app só mostra os 4 últimos caracteres). O endereço dos avisos
+  de pagamento de cada estúdio aparece no painel, pronto a copiar, e é este:
+  `<endereço>/api/ifthenpay/callback/<id do estúdio>?key=[ANTI_PHISHING_KEY]&entity=[ENTITY]&reference=[REFERENCE]&amount=[AMOUNT]&payment_datetime=[PAYMENT_DATETIME]&requestId=[REQUEST_ID]`.
+  Quando um cliente paga, a fatura fica paga e o recibo é emitido. Se a mesma referência servir a duas faturas
+  em aberto, o Welly não escolhe e cria uma tarefa para a equipa confirmar.
+- **Cartão (Stripe Connect):** o servidor precisa de `WELLY_STRIPE_SECRET_KEY` (chave secreta da plataforma
+  Welly, com o Connect ativo) e de `WELLY_STRIPE_WEBHOOK_SECRET`. O webhook aponta para
+  `<endereço>/api/stripe/webhook`, com os eventos `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded` e `account.updated`, e com «Listen to events on Connected accounts»
+  ligado. Em «Ligar pagamentos», o estúdio cria a sua conta Express na página da Stripe (dados da empresa e
+  IBAN). Depois disso, o link de marcações mostra «Pagar com cartão» nas faturas em aberto. A comissão da Welly
+  é `WELLY_STRIPE_FEE_PERCENT` (%, 0 por omissão).
+- `WELLY_IFTHENPAY_KEY` e `WELLY_MBWAY_KEY` (uma conta para o servidor todo) continuam a funcionar, mas só para
+  estúdios sem chaves próprias, e só no endereço antigo `/api/ifthenpay/callback`.
 
 ### Contas de exemplo (base de dados local)
 

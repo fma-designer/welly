@@ -62,7 +62,7 @@ export async function call<K extends OpName>(op: K, input?: OpInput<K>): Promise
     if (!demoUser) throw new RequestError('Sessão demo inválida.', 401);
     try {
       const user = demo.userById(demoUser.id) ?? demoUser;
-      return clone(runOp(demo.db(), { user, now: new Date(), studioId: resolveStudioId(user, studioId) }, op, input ?? {})) as OpOutput<K>;
+      return clone(runOp(demo.db(), { user, now: new Date(), studioId: resolveStudioId(user, studioId), demo: true }, op, input ?? {})) as OpOutput<K>;
     } catch (e) {
       if (e instanceof ApiError) throw new RequestError(e.message, e.status);
       throw e;
@@ -179,4 +179,54 @@ export async function portalMbwayStatus(token: string, requestId: string): Promi
   }
   const res = await http<{ data: MbwayState }>(`/portal/${encodeURIComponent(token)}/mbway/${encodeURIComponent(requestId)}`);
   return res.data;
+}
+
+/* ───────────── Pagamentos de cada estúdio ───────────── */
+
+/**
+ * «Ligar pagamentos» (Stripe Connect). No servidor devolve o link de registo da Stripe, para onde a app vai;
+ * na demonstração a ligação é simulada e não há link.
+ */
+export async function stripeConnect(): Promise<{ url?: string }> {
+  if (mode === 'demo') { await call('payments.stripeDemo', {} as never); return {}; }
+  return (await http<{ data: { url: string } }>('/stripe/connect', { method: 'POST' })).data;
+}
+/** Pergunta à Stripe se a conta do estúdio já pode receber. */
+export async function stripeRefresh() {
+  if (mode === 'demo') return call('payments.status', {} as never);
+  return (await http<{ data: OpOutput<'payments.status'> }>('/stripe/refresh', { method: 'POST' })).data;
+}
+/** Link para o painel Stripe do estúdio (pagamentos e transferências). */
+export async function stripeDashboard(): Promise<{ url?: string }> {
+  if (mode === 'demo') return {};
+  return (await http<{ data: { url: string } }>('/stripe/dashboard', { method: 'POST' })).data;
+}
+
+/**
+ * Pagar uma fatura com cartão pelo link do cliente. No servidor devolve a página de pagamento da Stripe;
+ * na demonstração o pagamento é simulado e a fatura fica logo paga.
+ */
+export async function portalCard(token: string, invoice: string): Promise<{ url?: string; paid?: boolean }> {
+  const local = async () => {
+    const { demo, cardPrepare, cardPaid, ApiError } = await loadEngine();
+    try {
+      const db = demo.db();
+      const p = cardPrepare(db, token, { invoice });
+      cardPaid(db, new Date(), { studioId: p.studioId, invoiceId: p.invoiceId });
+      return { paid: true };
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  };
+  if (STATIC) return local();
+  try {
+    const res = await http<{ data: { url: string } }>(`/portal/${encodeURIComponent(token)}/card`, { method: 'POST', body: JSON.stringify({ invoice }) });
+    return res?.data ?? await local();
+  } catch (e) {
+    if (e instanceof RequestError && (e.status === 0 || e.status === 404 || (e.status >= 500 && e.status !== 502))) {
+      try { return await local(); } catch (d) { if (e.status !== 404) throw d; }
+    }
+    throw e;
+  }
 }

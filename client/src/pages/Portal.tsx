@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck2, CalendarPlus, CheckCircle2, Loader2, Mail, Phone, Smartphone, Ticket } from 'lucide-react';
-import { portalCall, portalMbway, portalMbwayStatus, type MbwayState, type PortalView } from '@/lib/api';
+import { CalendarCheck2, CalendarPlus, CheckCircle2, CreditCard, Loader2, Mail, Phone, Smartphone, Ticket } from 'lucide-react';
+import { portalCall, portalCard, portalMbway, portalMbwayStatus, type MbwayState, type PortalView } from '@/lib/api';
 import { dateLong, plural } from '@/lib/format';
 import { Badge, Button, Dot, Empty, Segmented, Spinner, cx } from '@/components/ui';
 import { useConfirm } from '@/components/confirm';
@@ -34,6 +34,23 @@ function Row({ it, action }: { it: Item; action: React.ReactNode }) {
       </span>
       {action}
     </li>
+  );
+}
+
+/** Pagar com cartão: abre a página segura da Stripe; o dinheiro vai direto para a conta do estúdio. */
+function CardPay({ token, invoice, onPaid }: { token: string; invoice: string; onPaid: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Button size="sm" icon={<CreditCard className="size-3.5" />} loading={busy} onClick={async () => {
+      setBusy(true);
+      try {
+        const r = await portalCard(token, invoice);
+        if (r.url) { window.location.href = r.url; return; }
+        if (r.paid) onPaid();
+      } catch (e) { toast((e as Error).message, 'error'); }
+      setBusy(false);
+    }}>Pagar com cartão</Button>
   );
 }
 
@@ -112,6 +129,13 @@ export function Portal({ token }: { token: string }) {
     try { setData(await portalCall('view', token)); setError(''); } catch (e) { setError((e as Error).message); }
   }, [token]);
   useEffect(() => { void load(); }, [load]);
+  // De volta da página de pagamento da Stripe: o aviso de pagamento pode demorar uns segundos a chegar.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('pago') !== 'cartao') return;
+    toast('Pagamento com cartão recebido. O recibo aparece em instantes.');
+    const t = setTimeout(() => void load(), 4000);
+    return () => clearTimeout(t);
+  }, [load, toast]);
 
   async function act(action: 'book' | 'cancel', it: Item) {
     if (action === 'cancel') {
@@ -179,7 +203,12 @@ export function Portal({ token }: { token: string }) {
               <li key={i.number}>
                 <p className="num mb-2 text-sm"><span className="font-medium text-ink">{eur(i.total)}</span> · fatura {i.number} · <span className={i.overdue ? 'text-danger' : 'text-muted'}>{i.overdue ? 'venceu' : 'vence'} a {dateFull(i.dueDate)}</span></p>
                 <PaymentBlock pay={i.pay} total={i.total} reference={i.number} />
-                {data.canPayMbway && <div className="mt-3"><MbwayPay token={token} invoice={i.number} total={i.total} onPaid={() => { toast('Pagamento recebido. O recibo foi emitido.'); setTimeout(() => void load(), 1500); }} /></div>}
+                {(data.canPayMbway || data.canPayCard) && (
+                  <div className="mt-3 flex flex-wrap items-start gap-2">
+                    {data.canPayCard && <CardPay token={token} invoice={i.number} onPaid={() => { toast('Pagamento recebido. O recibo foi emitido.'); void load(); }} />}
+                    {data.canPayMbway && <div className="min-w-0 flex-1"><MbwayPay token={token} invoice={i.number} total={i.total} onPaid={() => { toast('Pagamento recebido. O recibo foi emitido.'); setTimeout(() => void load(), 1500); }} /></div>}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

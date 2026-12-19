@@ -76,6 +76,7 @@ export function featureOfOp(op: string): Feature | null {
     case 'tasks': return 'tarefas';
     case 'chat': return 'chat';
     case 'report': return 'relatorio';
+    case 'payments': return 'faturacao';
     case 'studios': return 'multiEstudio';
     case 'reminders': return name === 'preview' ? null : 'lembretes';
     default: break;

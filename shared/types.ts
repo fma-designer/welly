@@ -78,6 +78,14 @@ export interface Studio {
   monthlyReport?: boolean;
   /** Plano de subscrição (essencial, estudio ou multi). Vazio = multi (estúdios anteriores aos planos). */
   subscription?: string | null;
+  /** Chave MB WAY da conta ifthenpay do estúdio. Segredo: nunca sai do servidor (a app só sabe se existe). */
+  ifthenpayMbwayKey?: string | null;
+  /** Chave anti-phishing dos avisos de pagamento da ifthenpay deste estúdio. Segredo. */
+  ifthenpayAntiPhishingKey?: string | null;
+  /** Conta Stripe Connect (Express) do estúdio, para pagamentos com cartão. O dinheiro vai para esta conta. */
+  stripeAccountId?: string | null;
+  /** A Stripe já deixa esta conta receber pagamentos (registo terminado e verificado). */
+  stripeChargesEnabled?: boolean;
   lastReportMonth?: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -521,6 +529,10 @@ export interface Ctx {
   sendEmails?: (messages: OutgoingEmail[]) => void;
   /** Endereço público da app (ex.: https://app.estudio.pt), para pôr o link de marcações nos lembretes. */
   publicUrl?: string;
+  /** O que o servidor tem ligado para pagamentos (a Stripe da plataforma, a comissão e a chave MB WAY antiga). */
+  payments?: { stripe: boolean; feePercent: number; legacyMbway?: boolean };
+  /** Modo Demo: os pagamentos são simulados neste browser. */
+  demo?: boolean;
 }
 
 export interface OutgoingEmail {

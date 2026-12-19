@@ -285,6 +285,13 @@ function checkStudio(s: Studio) {
   if (s.sepaCreditorId && !isValidCreditorId(s.sepaCreditorId)) fail('O identificador de credor SEPA não é válido (ex.: PT00ZZZ000000).');
 }
 
+/** A ficha do estúdio sem os segredos de pagamento (as chaves ficam só no servidor). */
+export function publicStudio(s: Studio): Studio {
+  const { ifthenpayMbwayKey: _k, ifthenpayAntiPhishingKey: _a, ...rest } = s;
+  void _k; void _a;
+  return rest;
+}
+
 const studio = {
   /** Estúdios a que a pessoa tem acesso, para o seletor. */
   list(db: Db, ctx: Ctx) {
@@ -318,7 +325,7 @@ const studio = {
   },
   get(db: Db, ctx: Ctx) {
     const s = currentStudio(db, ctx);
-    return { studio: s, readiness: studioReadiness(s), plan: planOf(s.subscription) };
+    return { studio: publicStudio(s), readiness: studioReadiness(s), plan: planOf(s.subscription) };
   },
   /**
    * Muda o plano de subscrição do estúdio. Sem cobrança ligada ainda: o administrador escolhe e fica.
@@ -342,7 +349,7 @@ const studio = {
     checkStudio(next);
     const saved = db.update('studios', current.id, { ...patch, updatedAt: iso(ctx), updatedBy: ctx.user.name });
     log(db, ctx, 'cliente', `Ficha do estúdio atualizada por ${ctx.user.name}.`);
-    return { studio: saved, readiness: studioReadiness(saved) };
+    return { studio: publicStudio(saved), readiness: studioReadiness(saved) };
   },
 };
 
@@ -1604,7 +1611,7 @@ const billing = {
     const by = db.get('staff', r.issuedBy);
     const st = currentStudio(db, ctx);
     return {
-      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? (r.issuedBy === IFTHENPAY_USER ? 'ifthenpay (automático)' : '—'),
+      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? (r.issuedBy === IFTHENPAY_USER ? 'ifthenpay (automático)' : r.issuedBy === STRIPE_USER ? 'Stripe (automático)' : '—'),
       studio: { name: st.name, legalName: st.legalName, nif: st.nif, address: st.address, postalCode: st.postalCode, city: st.city },
     };
   },
@@ -2431,7 +2438,7 @@ function portalModalities(sdb: Db, clientId: string, today: string, open: Array<
  * identifica o cliente e cada função só lê e escreve no estúdio dele. Mostra o mínimo: primeiro nome, aulas e vagas.
  */
 export const portal = {
-  view(db: Db, token: string, now: Date, opts: { mbway?: boolean } = {}) {
+  view(db: Db, token: string, now: Date, opts: { mbway?: boolean; card?: boolean } = {}) {
     const { client, sdb, studio } = portalClient(db, token);
     const list = portalSessions(sdb, client.id, now);
     const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
@@ -2441,8 +2448,10 @@ export const portal = {
       client: { firstName: client.name.split(' ')[0], plan: client.plan },
       pack: pack && { left: pack.left, size: pack.size, expiresOn: pack.expiresOn, expired: !!pack.expiresOn && pack.expiresOn < todayISO(now) },
       cancelHours: PORTAL_CANCEL_HOURS,
-      /** O estúdio aceita pagamentos MB WAY no link (servidor com a chave da ifthenpay, ou a demonstração). */
-      canPayMbway: !!opts.mbway,
+      /** O estúdio aceita pagamentos MB WAY no link (chave ifthenpay do estúdio, a antiga do servidor, ou a demonstração). */
+      canPayMbway: !!studio.ifthenpayMbwayKey || !!opts.mbway,
+      /** O estúdio tem a conta Stripe ligada e o servidor tem a Stripe (ou é a demonstração). */
+      canPayCard: !!studio.stripeAccountId && !!studio.stripeChargesEnabled && (opts.card ?? true),
       days: PORTAL_DAYS,
       // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).
       invoices: sdb.all('invoices').filter((i) => i.clientId === client.id && i.status === 'pendente')
@@ -2551,14 +2560,14 @@ export type IfthenpayResult =
  * Procura a fatura em aberto do estúdio com essa entidade, referência e valor, marca-a como paga e emite o recibo.
  * A chave anti-phishing é verificada antes, no servidor. Repetir o mesmo aviso não paga duas vezes.
  */
-export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; reference: string; amount: string | number; paidAt?: string }): IfthenpayResult {
+export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; reference: string; amount: string | number; paidAt?: string }, opts: { studioId?: string } = {}): IfthenpayResult {
   const entity = String(input.entity ?? '').trim();
   const reference = String(input.reference ?? '').replace(/\D/g, '');
   const amount = round2(Number(String(input.amount ?? '').replace(',', '.')));
   if (!/^\d{5}$/.test(entity) || !/^\d{9}$/.test(reference) || !(amount > 0)) throw new ApiError(400, 'Aviso de pagamento incompleto.');
   const refOf = (st: Studio, inv: Invoice) => paymentInfo(st, inv).multibanco?.reference.replace(/\D/g, '');
   const hits: { st: Studio; inv: Invoice }[] = [];
-  for (const st of db.all('studios').filter((x) => x.mbEntity === entity && hasFeature(x.subscription, 'pagamentosAuto'))) {
+  for (const st of db.all('studios').filter((x) => x.mbEntity === entity && hasFeature(x.subscription, 'pagamentosAuto') && (!opts.studioId || x.id === opts.studioId))) {
     const sdb = scopedDb(db, st.id);
     for (const inv of sdb.all('invoices')) {
       if (inv.status !== 'anulado' && round2(inv.total) === amount && refOf(st, inv) === reference) hits.push({ st, inv });
@@ -2590,6 +2599,140 @@ export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; refere
   const r = sdb.transaction(() => issueReceipt(sdb, ctx, inv, 'Multibanco', ', pago por Multibanco e confirmado pela ifthenpay'));
   return { status: 'pago', invoice: inv.number, receipt: r.number };
 }
+
+/* ───────────────────────────── Pagamentos de cada estúdio ───────────────────────────── */
+
+/** Quem fica como emissor dos recibos dos pagamentos com cartão confirmados pela Stripe. */
+export const STRIPE_USER = 'stripe';
+
+/** Chaves e conta de pagamentos de um estúdio. Só para o servidor: nunca vão para a app. */
+export function studioSecrets(db: Db, studioId: string | null | undefined) {
+  const st = studioId ? db.get('studios', studioId) : undefined;
+  return {
+    mbwayKey: st?.ifthenpayMbwayKey || '',
+    antiPhishingKey: st?.ifthenpayAntiPhishingKey || '',
+    stripeAccountId: st?.stripeAccountId || '',
+    stripeChargesEnabled: !!st?.stripeChargesEnabled,
+    studio: st,
+  };
+}
+
+/** Guarda a conta Stripe criada para o estúdio (ainda sem poder receber até a Stripe aprovar). */
+export function stripeAccountSaved(db: Db, studioId: string, accountId: string) {
+  db.update('studios', studioId, { stripeAccountId: accountId, stripeChargesEnabled: false });
+}
+
+/** A Stripe avisou que a conta mudou (registo terminado, verificação, bloqueio). */
+export function stripeAccountUpdated(db: Db, accountId: string, chargesEnabled: boolean) {
+  const st = db.all('studios').find((s) => s.stripeAccountId === accountId);
+  if (!st) return null;
+  if (!!st.stripeChargesEnabled !== chargesEnabled) {
+    db.update('studios', st.id, { stripeChargesEnabled: chargesEnabled });
+    const ctx: Ctx = { user: { id: STRIPE_USER, name: 'Stripe' } as PublicStaff, now: new Date(), studioId: st.id };
+    log(scopedDb(db, st.id), ctx, 'pagamento', chargesEnabled ? 'Pagamentos com cartão ligados: a Stripe aprovou a conta do estúdio.' : 'A Stripe suspendeu os pagamentos com cartão deste estúdio.');
+  }
+  return st.id;
+}
+
+/** Comissão da Welly num pagamento, em cêntimos (0 enquanto a percentagem for 0). */
+export const platformFeeCents = (amountCents: number, feePercent: number) => (feePercent > 0 ? Math.round((amountCents * feePercent) / 100) : 0);
+
+/** Confirma que a fatura é do cliente, está por pagar e o estúdio aceita cartão; devolve o que pedir à Stripe. */
+export function cardPrepare(db: Db, token: string, input: { invoice: string }) {
+  const { client, sdb, studio } = portalClient(db, token);
+  if (!studio.stripeAccountId || !studio.stripeChargesEnabled) throw new ApiError(404, 'Este estúdio ainda não aceita cartão pelo link.');
+  const inv = sdb.all('invoices').find((i) => i.clientId === client.id && i.number === String(input?.invoice ?? ''));
+  if (!inv || inv.status !== 'pendente') throw new ApiError(404, 'Esta fatura já não está por pagar.');
+  return {
+    invoiceId: inv.id, studioId: studio.id, accountId: studio.stripeAccountId, amountCents: Math.round(inv.total * 100),
+    description: `${studio.name} · ${inv.number}`.slice(0, 100), email: client.email || undefined,
+  };
+}
+
+/** Pagamento com cartão confirmado (aviso da Stripe): marca a fatura como paga e emite o recibo, uma só vez. */
+export function cardPaid(db: Db, now: Date, input: { studioId: string; invoiceId: string; accountId?: string }) {
+  const st = db.get('studios', input.studioId);
+  if (!st) return { status: 'desconhecida' as const };
+  // O aviso tem de vir da conta deste estúdio.
+  if (input.accountId && st.stripeAccountId !== input.accountId) return { status: 'desconhecida' as const };
+  const sdb = scopedDb(db, st.id);
+  return sdb.transaction(() => {
+    const inv = sdb.get('invoices', input.invoiceId);
+    if (!inv) return { status: 'desconhecida' as const };
+    if (inv.status !== 'pendente') return { status: 'já paga' as const, invoice: inv.number };
+    const ctx: Ctx = { user: { id: STRIPE_USER } as PublicStaff, now, studioId: st.id };
+    const r = issueReceipt(sdb, ctx, inv, 'Cartão', ', pago com cartão pelo link do cliente');
+    return { status: 'pago' as const, invoice: inv.number, receipt: r.number };
+  });
+}
+
+const mask = (v: string | null | undefined) => (v ? `••••${v.slice(-4)}` : '');
+
+const payments = {
+  /** Estado dos pagamentos do estúdio, sem mostrar as chaves (só os 4 últimos caracteres). */
+  status(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    const stripeAvailable = !!ctx.demo || !!ctx.payments?.stripe;
+    return {
+      demo: !!ctx.demo,
+      ifthenpay: {
+        entity: s.mbEntity, subEntity: s.mbSubEntity,
+        mbwayKey: mask(s.ifthenpayMbwayKey), antiPhishingKey: mask(s.ifthenpayAntiPhishingKey),
+        legacyMbway: !!ctx.payments?.legacyMbway,
+        callbackPath: `/api/ifthenpay/callback/${s.id}`,
+        autoConfirm: hasFeature(s.subscription, 'pagamentosAuto'),
+      },
+      stripe: {
+        available: stripeAvailable,
+        account: s.stripeAccountId ? mask(s.stripeAccountId) : '',
+        state: !s.stripeAccountId ? 'desligado' as const : s.stripeChargesEnabled ? 'ligado' as const : 'por terminar' as const,
+        feePercent: ctx.payments?.feePercent ?? 0,
+      },
+    };
+  },
+  /** Guarda as chaves ifthenpay do estúdio. Campo vazio = fica como está; `null` = apaga. */
+  setIfthenpay(db: Db, ctx: Ctx, input: { mbwayKey?: string | null; antiPhishingKey?: string | null }) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    const patch: Partial<Studio> = {};
+    const clean = (v: string) => v.replace(/\s+/g, '');
+    if (input.mbwayKey === null) patch.ifthenpayMbwayKey = null;
+    else if (input.mbwayKey) {
+      const k = clean(input.mbwayKey);
+      if (!/^[A-Za-z0-9-]{6,64}$/.test(k)) throw new ApiError(400, 'A chave MB WAY não parece certa. Copia-a do backoffice da ifthenpay (ex.: ABC-123456).');
+      patch.ifthenpayMbwayKey = k;
+    }
+    if (input.antiPhishingKey === null) patch.ifthenpayAntiPhishingKey = null;
+    else if (input.antiPhishingKey) {
+      const k = clean(input.antiPhishingKey);
+      if (k.length < 8 || k.length > 128) throw new ApiError(400, 'A chave anti-phishing tem de ter entre 8 e 128 caracteres.');
+      patch.ifthenpayAntiPhishingKey = k;
+    }
+    if (Object.keys(patch).length) {
+      db.update('studios', s.id, patch);
+      log(db, ctx, 'pagamento', `${ctx.user.name} atualizou as chaves da ifthenpay.`);
+    }
+    return payments.status(db, ctx);
+  },
+  /** Só na demonstração: simula a ligação à Stripe (o registo a sério é feito no servidor). */
+  stripeDemo(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    if (!ctx.demo) throw new ApiError(400, 'Liga a conta Stripe pelo botão «Ligar pagamentos».');
+    const s = currentStudio(db, ctx);
+    db.update('studios', s.id, { stripeAccountId: `acct_demo${s.id.slice(-6)}`, stripeChargesEnabled: true });
+    log(db, ctx, 'pagamento', `${ctx.user.name} ligou os pagamentos com cartão (demonstração).`);
+    return payments.status(db, ctx);
+  },
+  /** Desliga a conta Stripe deste estúdio na Welly (a conta continua a existir na Stripe). */
+  stripeDisconnect(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    db.update('studios', s.id, { stripeAccountId: null, stripeChargesEnabled: false });
+    log(db, ctx, 'pagamento', `${ctx.user.name} desligou os pagamentos com cartão.`);
+    return payments.status(db, ctx);
+  },
+};
 
 /* ───────────────────────────── MB WAY pelo link do cliente ───────────────────────────── */
 
@@ -3100,6 +3243,10 @@ export const services = {
   'studio.create': studio.create,
   'studio.update': studio.update,
   'studio.setPlan': studio.setPlan,
+  'payments.status': payments.status,
+  'payments.setIfthenpay': payments.setIfthenpay,
+  'payments.stripeDemo': payments.stripeDemo,
+  'payments.stripeDisconnect': payments.stripeDisconnect,
   'dashboard.overview': dashboard.overview,
   'studios.overview': studios.overview,
   'goals.month': goals.month,
@@ -3197,7 +3344,7 @@ export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
   'dashboard.overview', 'studios.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
-  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'report.preview', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
+  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'report.preview', 'payments.status', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
 
 /** Recusa (402) uma funcionalidade que o plano do estúdio não inclui. */
