@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
+import { TextWithClients } from '@/components/ClientLink';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, CircleDollarSign, Hourglass,
-  ListTodo, Pencil, Ticket, Sparkles, Activity as ActivityIcon, Clock3, Bell, Wallet, UserPlus, Armchair, Users,
+  ListTodo, Pencil, Ticket, Sparkles, Clock3, CalendarDays, ClipboardCheck, UserRound, Bell, Wallet, UserPlus, Armchair, Users,
 } from 'lucide-react';
 import type { OpOutput } from '@shared/services';
 import { useApp } from '@/lib/app';
@@ -11,7 +12,7 @@ import { useLookups } from '@/lib/lookups';
 import { LavandaBanner } from '@/components/Lavanda';
 import { dateShort, eur0, monthLabel, plural, relative, weekdayName } from '@/lib/format';
 import { ArrowBadge, Avatar, Badge, Button, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, cx } from '@/components/ui';
-import { GoalBar, RateBars, TrendChart, type Ring } from '@/components/charts';
+import { GoalBar, RateBars, RingsChart, TrendChart, type Ring } from '@/components/charts';
 import { Occupancy } from '@/components/SessionRow';
 import { useToast } from '@/components/toast';
 
@@ -32,17 +33,8 @@ function goalNote(value: number, target: number, targetLabel: string, missing: (
   return value >= target ? `meta de ${targetLabel} cumprida` : `meta ${targetLabel} · ${missing(target - value)}`;
 }
 
-/** Anel pequeno de um sinal de saúde do mês (enche até 100 %). */
-function MiniRing({ rate, color }: { rate: number | null; color: string }) {
-  const r = 15, c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 40 40" className="size-10 shrink-0 -rotate-90" aria-hidden>
-      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" className="stroke-raised" />
-      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="5" strokeLinecap="round" stroke={`rgb(var(${color}))`}
-        strokeDasharray={`${c * Math.max(0, Math.min(1, rate ?? 0))} ${c}`} />
-    </svg>
-  );
-}
+/** Alertas visíveis de início: o cartão fica da altura do gráfico ao lado; os outros abrem com «Ver mais». */
+const ALERTS_SHOWN = 5;
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -118,12 +110,18 @@ function Panel({ title, meta, action, children, className, pad = true }: { title
 const linkCls = 'inline-flex shrink-0 items-center gap-1 text-[13px] text-accent hover:underline';
 
 export function Dashboard() {
-  const { isAdmin, user, version } = useApp();
+  const { isAdmin, user, version, can } = useApp();
+  // No plano Essencial a visão geral fica simples: sem metas, anéis, faturação nem tarefas.
+  const full = can('metas');
   const L = useLookups();
   const nav = useNavigate();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const [allAlerts, setAllAlerts] = useState(false);
   const ov = useOp('dashboard.overview');
+  // Para os nomes de clientes na atividade e nas tarefas abrirem a ficha.
+  const clientList = useOp('clients.list', {});
+  const people = (clientList.data ?? []).filter((c) => !c.anonymizedAt).map((c) => ({ id: c.id, name: c.name }));
   const gq = useOp('goals.month', month ? { month } : {});
   const data = ov.data;
   const g = gq.data;
@@ -139,16 +137,28 @@ export function Dashboard() {
   const next = running ?? live.find((s) => s.startTime > hm);
 
   // Cada alerta termina com a ação que o resolve.
+  // Ícones em círculos da paleta (lilás forte, lilás suave e neutro), em vez de vermelho, âmbar e cinzento:
+  // o mais urgente vem no tom mais forte.
   const attention = [
-    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle className={cx('size-4', c.streak >= 3 ? 'text-danger' : 'text-warn')} aria-hidden />, text: `${c.name} tem ${c.streak} faltas seguidas`, tone: c.streak >= 3 ? 'danger' as const : 'warn' as const, tag: 'Contactar' })),
-    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket className={cx('size-4', c.left === 0 ? 'text-danger' : 'text-warn')} aria-hidden />, text: c.left === 0 ? `O pack de ${c.name} acabou${c.over ? ` · mais ${plural(c.over, 'aula', 'aulas')} sem pack` : ''}` : `${c.name}: ${c.left === 1 ? 'resta 1 aula' : `restam ${c.left} aulas`} no pack`, tone: 'warn' as const, tag: 'Renovar' })),
-    ...(k.overdueCount ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign className="size-4 text-warn" aria-hidden />, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tone: 'warn' as const, tag: 'Cobrar' }] : []),
-    ...data.topWaitlist.filter((w) => w.demand >= 2).map((w) => ({
-      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass className="size-4 text-muted" aria-hidden />,
+    ...data.atRisk.map((c) => ({ key: c.id, to: `/clientes/${c.id}`, icon: <AlertTriangle />, chip: c.streak >= 3 ? 'strong' as const : 'soft' as const, text: `${c.name} tem ${c.streak} faltas seguidas`, tag: 'Contactar' })),
+    ...data.packsLow.map((c) => ({ key: `pack-${c.id}`, to: `/clientes/${c.id}`, icon: <Ticket />, chip: c.tone === 'danger' ? 'strong' as const : 'soft' as const, text: `${c.name}: ${c.label}`, tag: 'Renovar' })),
+    ...(k.overdueCount && can('faturacao') ? [{ key: 'overdue', to: '/faturacao', icon: <CircleDollarSign />, chip: 'soft' as const, text: plural(k.overdueCount, 'fatura em atraso', 'faturas em atraso'), tag: 'Cobrar' }] : []),
+    ...data.topWaitlist.filter((w) => w.demand >= 2 && can('vagas')).map((w) => ({
+      key: w.key, to: w.openSeats ? '/vagas' : isAdmin ? '/agenda' : '/lista-de-espera', icon: <Hourglass />, chip: 'neutral' as const,
       text: `${w.demand} pessoas querem ${L.modName(w.modalityId)}${w.weekday ? ` à ${weekdayName(w.weekday)}` : ''}${w.dayPart ? ` (${w.dayPart})` : ''}${w.openSeats ? ` · ${plural(w.openSeats, 'vaga', 'vagas')}` : ' · turmas cheias'}`,
-      tone: 'neutral' as const, tag: w.openSeats ? 'Inscrever' : isAdmin ? 'Abrir turma' : 'Ver pedidos',
+      tag: w.openSeats ? 'Inscrever' : isAdmin ? 'Abrir turma' : 'Ver pedidos',
     })),
   ];
+  const CHIP = { strong: 'bg-accent text-accent-ink', soft: 'bg-accent-soft text-ink', neutral: 'bg-raised text-muted' } as const;
+  // Atividade recente: a mesma lógica de círculos; as automações no tom forte, dinheiro e clientes no suave.
+  const ACT: Record<string, { icon: ReactNode; chip: keyof typeof CHIP }> = {
+    automacao: { icon: <Sparkles />, chip: 'strong' },
+    pagamento: { icon: <Wallet />, chip: 'soft' },
+    cliente: { icon: <UserRound />, chip: 'soft' },
+    presenca: { icon: <ClipboardCheck />, chip: 'neutral' },
+    agenda: { icon: <CalendarDays />, chip: 'neutral' },
+    tarefa: { icon: <ListTodo />, chip: 'neutral' },
+  };
 
   const occRows = g.actual.byModality.map((m) => ({
     key: m.modalityId, label: L.modName(m.modalityId), color: L.modColor(m.modalityId), rate: m.rate,
@@ -183,10 +193,10 @@ export function Dashboard() {
             <p className="truncate text-[17px] font-semibold text-ink">{user?.name ?? data.greetingName}</p>
           </div>
         </div>
-        <Link to="/tarefas" aria-label={`Tarefas: ${k.openTasks} por fazer`} className="relative flex size-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised">
+        {can('tarefas') && <Link to="/tarefas" aria-label={`Tarefas: ${k.openTasks} por fazer`} className="relative flex size-12 items-center justify-center rounded-full text-ink transition-colors hover:bg-raised">
           <Bell className="size-5" aria-hidden />
           {k.openTasks > 0 && <span className="num absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">{k.openTasks}</span>}
-        </Link>
+        </Link>}
       </div>
 
       {version === 'lavanda' && (
@@ -203,11 +213,11 @@ export function Dashboard() {
               <span className="px-1 font-medium text-ink">{cap(monthLabel(g.month))}</span>
               <IconButton label="Mês seguinte" disabled={g.month >= currentMonth} className="size-8 disabled:pointer-events-none disabled:opacity-30" onClick={() => setMonth(shiftMonth(g.month, 1) >= currentMonth ? undefined : shiftMonth(g.month, 1))}><ChevronRight className="size-4" /></IconButton>
             </span>
-            <span>{g.isCurrent ? (g.daysLeft ? `faltam ${plural(g.daysLeft, 'dia', 'dias')}` : 'último dia do mês') : 'mês fechado'} · {g.saved ? 'metas definidas' : 'metas sugeridas pelo Welly'}</span>
+            <span>{g.isCurrent ? (g.daysLeft ? `faltam ${plural(g.daysLeft, 'dia', 'dias')}` : 'último dia do mês') : 'mês fechado'}{full && <> · {g.saved ? 'metas definidas' : 'metas sugeridas pelo Welly'}</>}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
+          {isAdmin && full && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>{g.saved ? 'Editar metas' : 'Rever metas'}</Button>}
           <Link to="/presencas" className="group inline-flex h-11 items-center gap-2 rounded-full bg-accent pl-5 pr-1.5 text-sm font-medium text-accent-ink transition hover:bg-accent/90 active:scale-[0.97]">
             Registar presenças <ArrowBadge />
           </Link>
@@ -225,6 +235,7 @@ export function Dashboard() {
           </div>
           <p className="goal-sub mt-auto text-xs font-medium text-muted">{k.trialClients ? `+ ${plural(k.trialClients, 'em aula experimental', 'em aula experimental')}` : 'Ninguém em aula experimental'}</p>
         </Link>
+        {full ? <>
         <GoalCell tone="revenue" icon={<Wallet />} title="Faturação recebida" value={eur0(g.actual.revenue)}
           note={goalNote(g.actual.revenue, g.targets.revenue, eur0(g.targets.revenue), (n) => `faltam ${eur0(n)}`)}>
           <GoalBar value={g.actual.revenue} target={g.targets.revenue} label={`Faturação: ${eur0(g.actual.revenue)} de ${eur0(g.targets.revenue)} (${pct0(g.targets.revenue ? g.actual.revenue / g.targets.revenue : 0)} da meta)`} onTile fill={cx('goal-bar', TILE.revenue.bar)} />
@@ -237,13 +248,44 @@ export function Dashboard() {
           note={goalNote(g.actual.occupancy, g.targets.occupancy, pct0(g.targets.occupancy), (n) => `faltam ${Math.round(n * 100)} pontos`)}>
           <GoalBar value={g.actual.occupancy} target={g.targets.occupancy} label={`Ocupação: ${pct0(g.actual.occupancy)}, meta ${pct0(g.targets.occupancy)}`} onTile fill={cx('goal-bar', TILE.occupancy.bar)} />
         </GoalCell>
+        </> : <>
+        <GoalCell tone="clients" icon={<UserPlus />} title="Novos clientes" value={g.actual.newClients} note={g.isCurrent ? 'este mês, até hoje' : 'no mês'}>{null}</GoalCell>
+        <GoalCell tone="occupancy" icon={<Armchair />} title="Ocupação das turmas" value={pct0(g.actual.occupancy)} note={g.isCurrent ? 'aulas dadas este mês' : 'aulas do mês'}>{null}</GoalCell>
+        <Link to="/estudio#plano" className="goal-tile flex min-w-0 flex-col gap-3 rounded-3xl border-[1.5px] border-dashed border-line p-4 text-ink transition-transform hover:-translate-y-0.5 sm:gap-4 sm:p-6">
+          <span className="goal-icon text-accent [&>svg]:size-6 sm:[&>svg]:size-7" aria-hidden><Sparkles /></span>
+          <div>
+            <p className="text-[17px] font-semibold leading-snug">Metas, faturação e anéis do mês</p>
+            <p className="mt-1.5 text-sm text-muted">Fazem parte do plano Estúdio.</p>
+          </div>
+          <span className="mt-auto inline-flex items-center gap-1 text-[13px] font-medium text-accent">Ver planos <ArrowRight className="size-3.5" aria-hidden /></span>
+        </Link>
+        </>}
       </section>
 
       {/* Uma só grelha de duas colunas iguais: os cartões de cada linha partilham a altura, por isso os topos
-          e as bases ficam alinhados. A ordem segue a prioridade: hoje (com a saúde do mês), alertas,
+          e as bases ficam alinhados. A ordem segue a prioridade: anéis do mês, hoje, alertas,
           faturação, ocupação, tarefas, atividade. */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel className="h-full order-3" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
+        {full && <Panel className="h-full order-1" title="Anéis do mês" meta={g.isCurrent ? 'Saúde do estúdio até hoje' : 'Saúde do estúdio no mês'}>
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+            <RingsChart rings={rings} size={210} />
+            <ul className="w-full min-w-0 flex-1 space-y-2">
+              {rings.map((r) => (
+                <li key={r.key}>
+                  <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
+                    <span className="size-4 shrink-0 rounded-full border-[3.5px]" style={{ borderColor: `rgb(var(${r.color}))` }} aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{r.label}</p>
+                      <p className="num truncate text-xs text-muted">{r.detail}</p>
+                    </div>
+                    <span className="num text-lg font-semibold text-ink">{r.display}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>}
+        {can('faturacao') && <Panel className="h-full order-4" title="Faturação por mês" meta="Uma visão clara da evolução do estúdio." pad={false}>
           <div className="px-5 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -267,23 +309,31 @@ export function Dashboard() {
               <Link to="/faturacao" className="inline-flex items-center gap-1 text-[13px] text-ink hover:underline">Ver faturação <ArrowUpRight className="size-3.5" aria-hidden /></Link>
             </span>
           </div>
-        </Panel>
-        <Panel className="h-full order-2" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
-          {attention.length ? (
+        </Panel>}
+        <Panel className="h-full order-3" title="Precisa de atenção" meta={attention.length ? plural(attention.length, 'assunto', 'assuntos') : undefined} pad={false}>
+          {attention.length ? (<div className="flex h-full flex-col">
             <ul className="divide-y divide-line border-t border-line">
-              {attention.map((a) => (
+              {(allAlerts ? attention : attention.slice(0, ALERTS_SHOWN)).map((a) => (
                 <li key={a.key}>
                   <Link to={a.to} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-raised">
-                    {a.icon}
+                    <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[a.chip])} aria-hidden>{a.icon}</span>
                     <span className="min-w-0 flex-1 leading-snug">{a.text}</span>
                     <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-accent">{a.tag}<ArrowRight className="size-3.5" aria-hidden /></span>
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
+            {attention.length > ALERTS_SHOWN && (
+              <div className="mt-auto flex justify-end border-t border-line px-5 py-3 text-xs">
+                <button type="button" onClick={() => setAllAlerts((v) => !v)} className={cx(linkCls, 'num')}>
+                  {allAlerts ? 'Mostrar menos' : `Ver mais ${attention.length - ALERTS_SHOWN}`}
+                  <ChevronRight className={cx('size-3.5 transition-transform', allAlerts ? '-rotate-90' : 'rotate-90')} aria-hidden />
+                </button>
+              </div>
+            )}
+          </div>) : <Empty icon={<Sparkles className="size-5" />} title="Está tudo em ordem">Sem faltas acumuladas nem pagamentos em atraso.</Empty>}
         </Panel>
-        <Panel className="h-full order-1" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
+        <Panel className="h-full order-2" title="Hoje no estúdio" meta={`${cap(new Date(`${data.today}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${plural(live.length, 'aula', 'aulas')}`}
           action={<Link to="/agenda" className={linkCls}>Agenda <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
           <div className="flex h-full flex-col">
           {data.todaySessions.length ? (
@@ -319,38 +369,20 @@ export function Dashboard() {
           ) : (
             <Empty icon={<CalendarCheck2 className="size-5" />} title="Dia livre">Não há aulas hoje. Aproveita para pôr as tarefas em dia.</Empty>
           )}
-          {/* Saúde do mês: os três sinais que as metas não mostram, cada um leva à página que os resolve. */}
-          <div className="mt-auto border-t border-line px-5 pb-4 pt-3">
-            <p className="mb-2 text-xs text-muted">{g.isCurrent ? 'Saúde do estúdio este mês, até hoje' : 'Saúde do estúdio no mês'}</p>
-            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-              {rings.map((r) => (
-                <li key={r.key}>
-                  <Link to={r.to} title={r.detail} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-raised">
-                    <MiniRing rate={r.rate} color={r.color} />
-                    <div className="min-w-0">
-                      <p className="num text-base font-semibold leading-tight text-ink">{r.display}</p>
-                      <p className="truncate text-xs text-muted">{r.label}</p>
-                    </div>
-                    <span className="sr-only">{r.detail}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
           </div>
         </Panel>
-        <Panel className="h-full order-4" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'} · meta de ${pct0(g.targets.occupancy)}`}
-          action={<Link to="/vagas" className={linkCls}>Vagas <ArrowRight className="size-3.5" aria-hidden /></Link>}>
+        <Panel className="h-full order-5" title="Ocupação por modalidade" meta={`${g.isCurrent ? 'Aulas dadas este mês' : 'Aulas do mês'}${full ? ` · meta de ${pct0(g.targets.occupancy)}` : ''}`}
+          action={can('vagas') ? <Link to="/vagas" className={linkCls}>Vagas <ArrowRight className="size-3.5" aria-hidden /></Link> : undefined}>
           {occRows.length ? <RateBars rows={occRows} /> : <p className="text-sm text-muted">Ainda não houve aulas neste mês.</p>}
         </Panel>
-        <Panel className="h-full order-5" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
+        {can('tarefas') && <Panel className="h-full order-6" title="As tuas tarefas" action={<Link to="/tarefas" className={linkCls}>Ver todas <ArrowRight className="size-3.5" aria-hidden /></Link>} pad={false}>
           {data.myTasks.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {data.myTasks.map((t) => (
                 <li key={t.id} className="flex items-start gap-3 px-5 py-3">
                   {t.source === 'manual' ? <ListTodo className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Criada por automação" />}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug text-ink">{t.title}</p>
+                    <p className="text-sm leading-snug text-ink">{t.clientId && t.clientName ? <TextWithClients text={t.title} clients={[{ id: t.clientId, name: t.clientName }]} /> : t.title}</p>
                     {t.dueDate && <p className={cx('num mt-0.5 text-xs', t.dueDate < data.today ? 'text-danger' : 'text-muted')}>Prazo {dateShort(t.dueDate)}</p>}
                   </div>
                   {t.priority === 'alta' && <Badge tone="danger">Alta</Badge>}
@@ -358,14 +390,14 @@ export function Dashboard() {
               ))}
             </ul>
           ) : <Empty icon={<ListTodo className="size-5" />} title="Nada pendente">Não tens tarefas atribuídas.</Empty>}
-        </Panel>
-        <Panel className="h-full order-6" title="Atividade recente" pad={false}>
+        </Panel>}
+        <Panel className="h-full order-7 xl:col-span-2" title="Atividade recente" pad={false}>
           <ul className="divide-y divide-line border-t border-line">
             {data.activity.slice(0, 6).map((a) => (
-              <li key={a.id} className="flex gap-3 px-5 py-3">
-                {a.kind === 'automacao' ? <Sparkles className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <ActivityIcon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
+              <li key={a.id} className="flex items-center gap-3 px-5 py-3">
+                <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[(ACT[a.kind] ?? ACT.agenda).chip])} aria-hidden>{(ACT[a.kind] ?? ACT.agenda).icon}</span>
                 <div className="min-w-0">
-                  <p className="text-sm leading-snug text-ink">{a.message}</p>
+                  <p className="text-sm leading-snug text-ink"><TextWithClients text={a.message} clients={people} /></p>
                   <p className="mt-0.5 text-xs text-muted">{relative(a.createdAt)}</p>
                 </div>
               </li>

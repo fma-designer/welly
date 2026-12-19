@@ -98,6 +98,8 @@ export function buildStudio(): Studio {
     mbEntity: '11604',
     mbSubEntity: '999',
     mbwayPhone: '912 345 678',
+    packValidityDays: 60,
+    planPrices: { 'Mensal 1x/semana': 75, 'Mensal 2x/semana': 119, 'Ilimitado': 159 },
     updatedAt: null,
     updatedBy: null,
   };
@@ -255,7 +257,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
   ];
 
   // Histórico de presenças (até ontem): ~86 % presente, 9 % falta, 5 % justificada
-  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [], bookings: [], reminders: [] });
+  const tmp = new MemoryDb({ goals: [], studios: [], staff, clients, teachers, modalities, series, exceptions, attendance: [], waitlist: [], invoices: [], receipts: [], tasks: [], messages: [], activity: [], contacts: [], expenses: [], campaigns: [], bookings: [], reminders: [], mbway: [] });
   const past = projectSessions(tmp, seriesStart, addDays(today, -1)).filter((s) => !s.cancelled);
   const attendance: Attendance[] = [];
   let n = 0;
@@ -408,7 +410,7 @@ export function buildSeed(now: Date = new Date()): Snapshot {
     ...C(4, regulars[1], 'email', 'pagamento', 4, '10:30', 'stf_rui', 'Olá {nome}, lembrete simpático: tens a mensalidade em aberto.', 'Pagou no dia seguinte por MB WAY.', null),
   ];
 
-  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients), bookings: [], reminders: [] };
+  const data: Snapshot = { goals: [], studios: [buildStudio()], staff, clients, teachers, modalities, series, exceptions, attendance, waitlist, invoices, receipts, tasks, messages, activity, contacts, expenses: buildExpenses(today), campaigns: buildCampaigns(today, clients), bookings: [], reminders: [], mbway: [] };
   // Tudo o que foi criado acima pertence ao estúdio do Porto.
   for (const t of TENANT_TABLES) for (const row of data[t] as Array<{ studioId?: string }>) row.studioId = DEMO_STUDIO_ID;
   addLisbon(data, now);

@@ -33,11 +33,16 @@ export default {
         'goal-occupancy': 'rgb(var(--goal-occupancy) / <alpha-value>)',
         'goal-active': 'rgb(var(--goal-active) / <alpha-value>)',
         lime: 'rgb(var(--lime, 208 255 113) / <alpha-value>)',
+        // Verde das vagas: na Lima Viva é o próprio lima; na Lilás e na Lavanda um verde-menta que combina com o lilás.
+        free: 'rgb(var(--free, var(--lime, 208 255 113)) / <alpha-value>)',
+        'free-ink': 'rgb(var(--free-ink, 14 15 17) / <alpha-value>)',
         chart: 'rgb(var(--chart) / <alpha-value>)',
         'tile-ink': 'rgb(var(--tile-ink) / <alpha-value>)',
         ok: 'rgb(var(--ok) / <alpha-value>)',
         warn: 'rgb(var(--warn) / <alpha-value>)',
         danger: 'rgb(var(--danger) / <alpha-value>)',
+        loss: 'rgb(var(--loss, var(--danger)) / <alpha-value>)',
+        'loss-ink': 'rgb(var(--loss-ink, var(--danger)) / <alpha-value>)',
       },
       // Cantos muito redondos: campos e botões pequenos 14 px, painéis 24 px, blocos e diálogos 28 px.
       borderRadius: { xl: 'var(--r-xl)', '2xl': 'var(--r-2xl)', '3xl': 'var(--r-3xl)' },

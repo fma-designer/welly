@@ -9,7 +9,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     website: 'text', address: 'text', postalCode: 'text', city: 'text', country: 'text', vatRegime: 'text',
     defaultVatRate: 'real', vatExemptionCode: 'text', accountHolder: 'text', iban: 'text', bic: 'text', bankName: 'text',
     sepaCreditorId: 'text', accountingProvider: 'text', accountingCompanyId: 'text', accountingDocumentSeries: 'text',
-    paymentProvider: 'text', mbEntity: 'text', mbSubEntity: 'text', mbwayPhone: 'text', remindClasses: 'bool', remindPayments: 'bool', updatedAt: 'text', updatedBy: 'text',
+    paymentProvider: 'text', mbEntity: 'text', mbSubEntity: 'text', mbwayPhone: 'text', packValidityDays: 'int', planPrices: 'json', remindClasses: 'bool', remindPayments: 'bool', remindBirthdays: 'bool', birthdayGift: 'text', monthlyReport: 'bool', subscription: 'text', ifthenpayMbwayKey: 'text', ifthenpayAntiPhishingKey: 'text', stripeAccountId: 'text', stripeChargesEnabled: 'bool', lastReportMonth: 'text', updatedAt: 'text', updatedBy: 'text',
   },
   staff: { id: 'text', name: 'text', email: 'text', role: 'text', title: 'text', color: 'text', memberships: 'json', mustChangePassword: 'bool', passwordHash: 'text' },
   clients: {
@@ -20,7 +20,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
   },
   teachers: {
     id: 'text', studioId: 'text', name: 'text', email: 'text', phone: 'text', bio: 'text', color: 'text', payType: 'text',
-    fixedMonthly: 'real', perSessionRate: 'real', modalityIds: 'json', active: 'bool',
+    fixedMonthly: 'real', perSessionRate: 'real', modalityIds: 'json', active: 'bool', calendarToken: 'text',
   },
   modalities: {
     id: 'text', studioId: 'text', name: 'text', description: 'text', color: 'text', durationMin: 'int', capacity: 'int',
@@ -67,6 +67,7 @@ export const schema: Record<TableName, Record<string, ColType>> = {
     nextDate: 'text', staffId: 'text', staffName: 'text', createdAt: 'text',
   },
   reminders: { id: 'text', studioId: 'text', kind: 'text', ref: 'text', clientId: 'text', to: 'text', sentAt: 'text' },
+  mbway: { id: 'text', studioId: 'text', invoiceId: 'text', clientId: 'text', requestId: 'text', phone: 'text', amount: 'real', status: 'text', createdAt: 'text', paidAt: 'text' },
   bookings: { id: 'text', studioId: 'text', sessionKey: 'text', seriesId: 'text', date: 'text', clientId: 'text', kind: 'text', createdAt: 'text', createdBy: 'text' },
 };
 

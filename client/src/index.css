@@ -15,6 +15,8 @@
    Visual suave inspirado em apps de bem-estar: fundo lilás muito claro, cartões brancos muito redondos,
    blocos das metas nas cores das modalidades e um acento lilás-violeta para ações. */
 @layer base {
+  /* Um fieldset cresce até ao conteúdo mais largo por omissão: no telemóvel empurrava o formulário para fora do ecrã. */
+  fieldset { min-width: 0; }
   :root {
     /* Forma e letra também mudam com o tema */
     --font-sans: 'Figtree Variable';
@@ -178,7 +180,7 @@
     --accent-soft: 44 56 18;
   }
   .theme-viva h1 { font-weight: 500; letter-spacing: -0.035em; }
-  .theme-viva .panel { border-radius: 1.75rem; }
+  .theme-viva .panel { border-radius: 1.75rem; --panel-radius: 1.75rem; }
   .theme-viva ::selection { background: rgb(var(--lime) / 0.6); }
   .theme-viva :focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
   /* Blocos do mês: hierarquia em vez de quatro blocos iguais. */
@@ -236,6 +238,11 @@
      A Lima Viva tal como está (letra, contornos, componentes e movimento), só com as cores da Lavanda:
      branco-casca, tinta roxo-escura e lavanda no lugar do verde-lima. */
   .theme-lima.theme-viva.theme-lilas {
+    --free: 134 212 172;
+    --free-ink: 22 84 58;
+    /* Prejuízo: um rosa-malva que combina com o lilás, em vez do vermelho de erro. */
+    --loss: 232 160 186;
+    --loss-ink: 166 62 108;
     --bg: 255 253 248;
     --surface: 255 255 255;
     --panel: 243 241 247;
@@ -256,6 +263,11 @@
     --avatar-bg: 60 49 91;
   }
   .dark.theme-lima.theme-viva.theme-lilas {
+    --free: 112 200 158;
+    --free-ink: 12 44 30;
+    --loss: 196 112 150;
+    --loss-ink: 246 166 198;
+    --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;
     --panel: 33 29 45;
@@ -283,6 +295,11 @@
      Terceira versão: parte da Lima Viva e troca para um branco-casca, tinta roxo-escura e lavanda suave.
      Letra arredondada (Figtree), cartões cinza-lavanda sem contorno, botões em pílula e uma mascote. */
   .theme-lima.theme-viva.theme-lavanda {
+    --free: 134 212 172;
+    --free-ink: 22 84 58;
+    /* Prejuízo: um rosa-malva que combina com o lilás, em vez do vermelho de erro. */
+    --loss: 232 160 186;
+    --loss-ink: 166 62 108;
     --font-sans: 'Figtree Variable';
     --bg: 255 253 248;
     --surface: 255 255 255;
@@ -306,6 +323,11 @@
     --avatar-bg: 60 49 91;
   }
   .dark.theme-lima.theme-viva.theme-lavanda {
+    --free: 112 200 158;
+    --free-ink: 12 44 30;
+    --loss: 196 112 150;
+    --loss-ink: 246 166 198;
+    --ok: 120 210 160;
     --bg: 23 20 31;
     --surface: 33 29 45;
     --panel: 33 29 45;
@@ -372,6 +394,12 @@
 @layer components {
   .num { font-variant-numeric: tabular-nums; }
   .panel { @apply rounded-3xl border border-line/60 bg-surface shadow-soft; }
+  /* Listas clicáveis encostadas ao topo ou ao fundo de um cartão: o realce do hover segue os cantos arredondados
+     (o cartão não corta o que sai dele, para não cortar sombras). */
+  .panel > ul:last-child > li:last-child > :is(a, button),
+  .panel > :last-child > ul:last-child > li:last-child > :is(a, button) { border-bottom-left-radius: var(--panel-radius); border-bottom-right-radius: var(--panel-radius); }
+  .panel > ul:first-child > li:first-child > :is(a, button) { border-top-left-radius: var(--panel-radius); border-top-right-radius: var(--panel-radius); }
+  .panel { --panel-radius: 1.5rem; }
   .field {
     @apply w-full rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/80
       transition-[border-color,box-shadow] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25

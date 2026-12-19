@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SummaryCards } from '@/components/SummaryCards';
-import { CalendarCheck2, TrendingUp, Wallet } from 'lucide-react';
+import { CalendarCheck2, CalendarPlus, ClipboardList, Download, Repeat2, TrendingUp, Wallet } from 'lucide-react';
 import { ChevronLeft, ChevronRight, Lock, Pencil, Plus, UserRound } from 'lucide-react';
 import type { PayType, Teacher } from '@shared/types';
 import { addDays, monthBounds, todayISO } from '@shared/dates';
@@ -8,6 +8,9 @@ import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
 import { useLookups } from '@/lib/lookups';
 import { eur, monthLabel } from '@/lib/format';
+import { CalendarLinkModal } from '@/components/CalendarLinkModal';
+import { exportTable, hoursLabel, TeacherMonthModal } from '@/components/TeacherMonthModal';
+import { STATIC } from '@/lib/env';
 import { Avatar, Badge, Button, Checkbox, Dot, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Spinner, Textarea } from '@/components/ui';
 import { useToast } from '@/components/toast';
 
@@ -83,11 +86,21 @@ function TeacherForm({ teacher, onClose }: { teacher?: Teacher; onClose: () => v
 }
 
 export function Teachers() {
-  const { isAdmin } = useApp();
+  const { isAdmin, can } = useApp();
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
   const { data, error, loading, reload } = useOp('teachers.list', { month });
   const L = useLookups();
   const [editing, setEditing] = useState<Teacher | 'new' | null>(null);
+  const [calendar, setCalendar] = useState<Teacher | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
+  const toast = useToast();
+  const exportMonth = () => data && exportTable(`welly-professores-${month}.csv`, [
+    ['Professor', 'Remuneração', 'Aulas dadas', 'Aulas previstas', 'Canceladas', 'Horas dadas', 'Substituições cobertas', 'Aulas entregues', ...(isAdmin ? ['A pagar até hoje (€)', 'Previsão do mês (€)'] : [])],
+    ...data.filter((t) => t.active || t.payroll.sessionsPlanned > 0).map((t) => [
+      t.name, t.payType === 'fixed' ? 'Fixa mensal' : 'Por sessão', t.payroll.sessionsDone, t.payroll.sessionsPlanned, t.payroll.cancelled,
+      hoursLabel(t.payroll.minutesDone), t.payroll.covered, t.payroll.handedOver, ...(isAdmin ? [t.payroll.amountDue, t.payroll.amountProjected] : []),
+    ]),
+  ], toast, 'Mês dos professores');
   const totalDue = (data ?? []).reduce((n, t) => n + t.payroll.amountDue, 0);
   const totalProjected = (data ?? []).reduce((n, t) => n + t.payroll.amountProjected, 0);
   const sessions = (data ?? []).reduce((n, t) => n + t.payroll.sessionsDone, 0);
@@ -95,7 +108,7 @@ export function Teachers() {
   return (
     <div>
       <PageHeader title="Professores" description="Quem dá as aulas e quanto recebe."
-        actions={<><MonthPicker month={month} onChange={setMonth} />{isAdmin && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Novo professor</Button>}</>} />
+        actions={<><MonthPicker month={month} onChange={setMonth} /><Button icon={<Download className="size-4" />} onClick={exportMonth} disabled={!data?.length}>{STATIC ? 'Copiar para Excel' : 'Exportar mês'}</Button>{isAdmin && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Novo professor</Button>}</>} />
       {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : (
         <>
           <SummaryCards items={isAdmin ? [
@@ -118,7 +131,7 @@ export function Teachers() {
                   <th className="px-4 py-3 text-right font-medium">Dadas / previstas</th>
                   <th className="px-4 py-3 text-right font-medium">A pagar</th>
                   <th className="px-4 py-3 text-right font-medium">Previsão</th>
-                  {isAdmin && <th className="w-12 px-2 py-3"><span className="sr-only">Ações</span></th>}
+                  <th className="w-12 px-2 py-3"><span className="sr-only">Ações</span></th>
                 </tr></thead>
                 <tbody className="divide-y divide-line/50">
                   {data.map((t) => (
@@ -127,7 +140,10 @@ export function Teachers() {
                         <div className="flex items-center gap-3">
                           <Avatar name={t.name} color={t.color} size="sm" />
                           <div className="min-w-0">
-                            <p className="flex items-center gap-2 font-medium">{t.name}{!t.active && <Badge>Inativo</Badge>}</p>
+                            <p className="flex items-center gap-2 font-medium">
+                              <button type="button" className="rounded text-left hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setDetail(t.id)}>{t.name}</button>
+                              {!t.active && <Badge>Inativo</Badge>}
+                            </p>
                             <p className="max-w-[220px] truncate text-xs text-muted">{t.bio}</p>
                           </div>
                         </div>
@@ -141,10 +157,22 @@ export function Teachers() {
                         <p className="whitespace-nowrap">{t.payType === 'fixed' ? 'Fixa mensal' : 'Por sessão'}</p>
                         {!t.payHidden && <p className="num whitespace-nowrap text-xs text-muted">{t.payType === 'fixed' ? `${eur(t.fixedMonthly)} / mês` : `${eur(t.perSessionRate)} / aula`}</p>}
                       </td>
-                      <td className="num whitespace-nowrap px-4 py-3 text-right">{t.payroll.sessionsDone} / {t.payroll.sessionsPlanned}{t.payroll.cancelled > 0 && <span className="block text-xs text-muted">{t.payroll.cancelled} cancelada{t.payroll.cancelled > 1 ? 's' : ''}</span>}</td>
+                      <td className="num whitespace-nowrap px-4 py-3 text-right">
+                        {t.payroll.sessionsDone} / {t.payroll.sessionsPlanned}
+                        <span className="block text-xs text-muted">{[hoursLabel(t.payroll.minutesDone), t.payroll.cancelled > 0 && `${t.payroll.cancelled} cancelada${t.payroll.cancelled > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</span>
+                        {(t.payroll.covered > 0 || t.payroll.handedOver > 0) && (
+                          <button type="button" onClick={() => setDetail(t.id)} className="ml-auto mt-0.5 flex items-center gap-1 text-xs text-muted hover:text-ink hover:underline">
+                            <Repeat2 className="size-3" aria-hidden />{[t.payroll.covered && `${t.payroll.covered} coberta${t.payroll.covered > 1 ? 's' : ''}`, t.payroll.handedOver && `${t.payroll.handedOver} entregue${t.payroll.handedOver > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
+                          </button>
+                        )}
+                      </td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right font-medium">{t.payHidden ? <Lock className="ml-auto size-4 text-muted" aria-label="Protegido" /> : eur(t.payroll.amountDue)}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right text-muted">{t.payHidden ? '—' : eur(t.payroll.amountProjected)}</td>
-                      {isAdmin && <td className="px-2 py-3"><IconButton label={`Editar ${t.name}`} onClick={() => setEditing(t)}><Pencil className="size-4" /></IconButton></td>}
+                      <td className="px-2 py-3"><div className="flex justify-end gap-1">
+                        <IconButton label={`Mês de ${t.name}, aula a aula`} onClick={() => setDetail(t.id)}><ClipboardList className="size-4" /></IconButton>
+                        {can('calendario') && <IconButton label={`Calendário de ${t.name} no telemóvel`} onClick={() => setCalendar(t)}><CalendarPlus className="size-4" /></IconButton>}
+                        {isAdmin && <IconButton label={`Editar ${t.name}`} onClick={() => setEditing(t)}><Pencil className="size-4" /></IconButton>}
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -153,6 +181,8 @@ export function Teachers() {
           </div>
         </>
       )}
+      {detail && <TeacherMonthModal teacherId={detail} month={month} onClose={() => setDetail(null)} />}
+      {calendar && <CalendarLinkModal teacher={calendar} onClose={() => setCalendar(null)} />}
       {editing && <TeacherForm teacher={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );

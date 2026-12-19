@@ -1,6 +1,10 @@
 import { RemindersPanel } from '@/components/RemindersPanel';
+import { ReportPanel } from '@/components/ReportPanel';
+import { PlanPanel } from '@/components/Plans';
+import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Building2, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone } from 'lucide-react';
+import { Building2, CalendarRange, Calculator, CheckCircle2, Circle, Landmark, Lock, PlugZap, Receipt, Save, Smartphone, Ticket } from 'lucide-react';
+import { MONTHLY_PLANS } from '@/components/ClientForm';
 import type { AccountingProvider, PaymentProvider, Studio as StudioT, VatRegime } from '@shared/types';
 import {
   formatIban, isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT,
@@ -28,9 +32,10 @@ const VAT_RATES: Array<[number, string]> = [[23, '23 % · Continente'], [22, '22
 const ACCOUNTING: Array<[AccountingProvider, string]> = [['nenhum', 'Nenhum por agora'], ['moloni', 'Moloni'], ['invoicexpress', 'InvoiceXpress'], ['toconline', 'TOConline'], ['outro', 'Outro']];
 const PAYMENTS: Array<[PaymentProvider, string]> = [['nenhum', 'Nenhum por agora'], ['gocardless', 'GoCardless'], ['stripe', 'Stripe (SEPA Direct Debit)'], ['easypay', 'easypay'], ['ifthenpay', 'ifthenpay'], ['outro', 'Outro']];
 
+/** Os lembretes guardam-se no painel próprio: ficam fora do rascunho para não o darem como alterado. */
 const toDraft = (s: StudioT): Draft => {
-  const { id: _i, updatedAt: _u, updatedBy: _b, ...rest } = s;
-  void _i; void _u; void _b;
+  const { id: _i, updatedAt: _u, updatedBy: _b, remindClasses: _c, remindPayments: _p, remindBirthdays: _a, birthdayGift: _g, monthlyReport: _r, lastReportMonth: _l, subscription: _s, stripeAccountId: _sa, stripeChargesEnabled: _sc, ...rest } = s;
+  void _i; void _u; void _b; void _c; void _p; void _a; void _g; void _r; void _l; void _s; void _sa; void _sc;
   return rest;
 };
 
@@ -44,6 +49,7 @@ function validate(d: Draft): Partial<Record<Key, string>> {
   if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Email inválido.';
   if (d.country === 'PT' && d.postalCode && !isValidPostalCodePT(d.postalCode)) e.postalCode = 'Formato 0000-000.';
   if (d.iban && !isValidIban(d.iban)) e.iban = 'IBAN inválido. Confirma os dígitos.';
+  if (d.packValidityDays != null && String(d.packValidityDays) !== '' && !/^\d{1,4}$/.test(String(d.packValidityDays))) e.packValidityDays = 'Indica um número de dias.';
   if (d.mbEntity && !/^\d{5}$/.test(d.mbEntity)) e.mbEntity = 'A entidade tem 5 dígitos.';
   if (d.mbSubEntity && !/^\d{3}$/.test(d.mbSubEntity)) e.mbSubEntity = 'A subentidade tem 3 dígitos.';
   if (!!d.mbEntity !== !!d.mbSubEntity) e[d.mbEntity ? 'mbSubEntity' : 'mbEntity'] = 'Preenche a entidade e a subentidade.';
@@ -103,7 +109,7 @@ function Readiness({ icon, title, items, provider, onJump }: { icon: ReactNode; 
 }
 
 export function Studio() {
-  const { isAdmin } = useApp();
+  const { isAdmin, can } = useApp();
   const toast = useToast();
   const { data, error, loading, reload } = useOp('studio.get');
   const { run, pending } = useMutation();
@@ -253,7 +259,27 @@ export function Studio() {
           </F>
         </Section>
 
-        <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá.">
+        <Section icon={<Ticket />} title="Packs de aulas" description="Quanto tempo tem um cliente para gastar um pack, a contar da data da fatura. Duas semanas antes de caducar, o Welly avisa se ainda houver aulas por gastar.">
+          <F k="packValidityDays" label="Validade (dias)" error={err('packValidityDays')} hint="0 ou vazio: os packs não caducam.">
+            <input {...input('packValidityDays', { inputMode: 'numeric', placeholder: '60', className: cx('field num', err('packValidityDays') && 'border-danger/70') })} />
+          </F>
+        </Section>
+
+        <Section icon={<CalendarRange />} title="Mensalidades" description="Preço de cada plano mensal. Com os preços preenchidos, a faturação prepara as faturas do mês de todos os clientes de uma vez.">
+          {MONTHLY_PLANS.map((name) => {
+            const v = d.planPrices?.[name];
+            return (
+              <div key={name}>
+                <label htmlFor={`plan-${name}`} className="label">{name} (€)</label>
+                <input id={`plan-${name}`} className="field num" inputMode="decimal" placeholder="0,00" disabled={ro}
+                  value={v == null ? '' : String(v).replace('.', ',')}
+                  onChange={(e) => set('planPrices', { ...(d.planPrices ?? {}), [name]: e.target.value.replace(',', '.') as unknown as number })} />
+              </div>
+            );
+          })}
+        </Section>
+
+        <Section icon={<Smartphone />} title="Multibanco e MB WAY" description="Para as faturas levarem uma referência Multibanco e o número MB WAY. As referências são geradas pelo Welly com a entidade e a subentidade que a ifthenpay te dá. Com o aviso de pagamento da ifthenpay ligado, a fatura fica paga e o recibo sai sozinho quando o cliente paga.">
           <F k="mbEntity" label="Entidade Multibanco" error={err('mbEntity')} hint="5 dígitos.">
             <input {...input('mbEntity', { inputMode: 'numeric', maxLength: 5, placeholder: '00000', className: cx('field num', err('mbEntity') && 'border-danger/70') })} />
           </F>
@@ -283,7 +309,10 @@ export function Studio() {
             <Badge>{payLabel ? `${payLabel}: por ligar` : 'SEPA: sem prestador'}</Badge>
           </div>
         </Section>
-        <RemindersPanel />
+        <PlanPanel />
+        {isAdmin && can('faturacao') && <PaymentsPanel />}
+        {can('lembretes') && <RemindersPanel />}
+        {isAdmin && can('relatorio') && <ReportPanel />}
       </div>
 
       {isAdmin && (dirty || serverError) && (

@@ -1,7 +1,12 @@
-import { ApiError, portal, READ_OPS, resolveStudioId, runOp, type OpInput, type OpName, type OpOutput } from '@shared/services';
+import type { OpInput, OpName, OpOutput, portal } from '@shared/services';
+import { resolveStudioId } from '@shared/access';
 import { STATIC } from './env';
 import type { PublicStaff } from '@shared/types';
-import { demo } from './demo';
+
+type Engine = typeof import('./engine');
+let engine: Promise<Engine> | null = null;
+/** Carrega o motor da demo e dos serviços (uma vez). */
+export const loadEngine = () => (engine ??= import('./engine'));
 
 export type Mode = 'server' | 'demo';
 const TOKEN_KEY = 'welly-auth';
@@ -41,6 +46,9 @@ async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(studioId ? { 'x-welly-studio': studioId } : {}), ...init.headers },
     });
   } catch {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new RequestError('Estás sem rede. Os dados aparecem assim que a ligação voltar.');
+    }
     throw new RequestError('Não foi possível falar com o servidor. Verifica se a API está a correr ou usa o Modo Demo.');
   }
   const body = await res.json().catch(() => ({}));
@@ -49,11 +57,12 @@ async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function call<K extends OpName>(op: K, input?: OpInput<K>): Promise<OpOutput<K>> {
+  const { demo, runOp, ApiError, READ_OPS } = await loadEngine();
   if (mode === 'demo') {
     if (!demoUser) throw new RequestError('Sessão demo inválida.', 401);
     try {
       const user = demo.userById(demoUser.id) ?? demoUser;
-      return clone(runOp(demo.db(), { user, now: new Date(), studioId: resolveStudioId(user, studioId) }, op, input ?? {})) as OpOutput<K>;
+      return clone(runOp(demo.db(), { user, now: new Date(), studioId: resolveStudioId(user, studioId), demo: true }, op, input ?? {})) as OpOutput<K>;
     } catch (e) {
       if (e instanceof ApiError) throw new RequestError(e.message, e.status);
       throw e;
@@ -95,10 +104,13 @@ export type PortalView = ReturnType<typeof portal.view>;
  * neste browser, para se poder experimentar o link de um cliente de demonstração.
  */
 export async function portalCall(action: 'view' | 'book' | 'cancel', token: string, key = ''): Promise<PortalView> {
-  const local = () => {
+  // Os dados da demo só são carregados quando o servidor não responde pelo link.
+  const local = async () => {
+    const { demo, portal, ApiError } = await loadEngine();
     try {
       const db = demo.db();
-      return clone(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key }));
+      // Na demonstração o pagamento MB WAY é simulado, por isso o botão aparece sempre.
+      return clone({ ...(action === 'view' ? portal.view(db, token, new Date()) : portal[action](db, token, new Date(), { key })), canPayMbway: true });
     } catch (e) {
       if (e instanceof ApiError) throw new RequestError(e.message, e.status);
       throw e;
@@ -111,12 +123,109 @@ export async function portalCall(action: 'view' | 'book' | 'cancel', token: stri
       ? await http<{ data: PortalView }>(path)
       : await http<{ data: PortalView }>(path, { method: 'POST', body: JSON.stringify({ key }) });
     // Só o frontend a correr (sem API): o pedido devolve a página e não os dados.
-    return res?.data ?? local();
+    return res?.data ?? await local();
   } catch (e) {
     // Sem servidor, ou link desconhecido no servidor: pode ser um link da demo.
     // (Com o Vite sem API, o proxy responde 500.)
     if (e instanceof RequestError && (e.status === 0 || e.status === 404 || e.status >= 500)) {
-      try { return local(); } catch (d) { if (e.status !== 404) throw d; }
+      try { return await local(); } catch (d) { if (e.status !== 404) throw d; }
+    }
+    throw e;
+  }
+}
+
+export type MbwayState = { requestId: string; status: 'pendente' | 'pago' | 'recusado' | 'expirado' };
+
+/**
+ * Pagar uma fatura com MB WAY pelo link do cliente. Com servidor, a ifthenpay envia o pedido para a app MB WAY;
+ * na demonstração o pedido é simulado e fica pago ao fim de alguns segundos.
+ */
+export async function portalMbway(token: string, invoice: string, phone: string): Promise<MbwayState> {
+  const local = async () => {
+    const { demo, mbwayPrepare, mbwayRecord, ApiError } = await loadEngine();
+    try {
+      const db = demo.db();
+      const p = mbwayPrepare(db, token, { invoice, phone });
+      const row = mbwayRecord(db, new Date(), p, `demo-${Date.now().toString(36)}`);
+      return { requestId: row.requestId, status: row.status } as MbwayState;
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  };
+  if (STATIC) return local();
+  try {
+    const res = await http<{ data: MbwayState }>(`/portal/${encodeURIComponent(token)}/mbway`, { method: 'POST', body: JSON.stringify({ invoice, phone }) });
+    return res?.data ?? await local();
+  } catch (e) {
+    if (e instanceof RequestError && (e.status === 0 || e.status >= 500 && e.status !== 502)) return local();
+    throw e;
+  }
+}
+
+/** Segundos que a demonstração espera antes de dar o pedido MB WAY como aceite. */
+const DEMO_MBWAY_SECONDS = 5;
+
+export async function portalMbwayStatus(token: string, requestId: string): Promise<MbwayState> {
+  if (requestId.startsWith('demo-')) {
+    const { demo, mbwayOwn, mbwayPaid } = await loadEngine();
+    const db = demo.db();
+    let row = mbwayOwn(db, token, requestId);
+    if (row.status === 'pendente' && Date.now() - new Date(row.createdAt).getTime() > DEMO_MBWAY_SECONDS * 1000) {
+      mbwayPaid(db, new Date(), requestId);
+      row = mbwayOwn(db, token, requestId);
+    }
+    return { requestId, status: row.status };
+  }
+  const res = await http<{ data: MbwayState }>(`/portal/${encodeURIComponent(token)}/mbway/${encodeURIComponent(requestId)}`);
+  return res.data;
+}
+
+/* ───────────── Pagamentos de cada estúdio ───────────── */
+
+/**
+ * «Ligar pagamentos» (Stripe Connect). No servidor devolve o link de registo da Stripe, para onde a app vai;
+ * na demonstração a ligação é simulada e não há link.
+ */
+export async function stripeConnect(): Promise<{ url?: string }> {
+  if (mode === 'demo') { await call('payments.stripeDemo', {} as never); return {}; }
+  return (await http<{ data: { url: string } }>('/stripe/connect', { method: 'POST' })).data;
+}
+/** Pergunta à Stripe se a conta do estúdio já pode receber. */
+export async function stripeRefresh() {
+  if (mode === 'demo') return call('payments.status', {} as never);
+  return (await http<{ data: OpOutput<'payments.status'> }>('/stripe/refresh', { method: 'POST' })).data;
+}
+/** Link para o painel Stripe do estúdio (pagamentos e transferências). */
+export async function stripeDashboard(): Promise<{ url?: string }> {
+  if (mode === 'demo') return {};
+  return (await http<{ data: { url: string } }>('/stripe/dashboard', { method: 'POST' })).data;
+}
+
+/**
+ * Pagar uma fatura com cartão pelo link do cliente. No servidor devolve a página de pagamento da Stripe;
+ * na demonstração o pagamento é simulado e a fatura fica logo paga.
+ */
+export async function portalCard(token: string, invoice: string): Promise<{ url?: string; paid?: boolean }> {
+  const local = async () => {
+    const { demo, cardPrepare, cardPaid, ApiError } = await loadEngine();
+    try {
+      const db = demo.db();
+      const p = cardPrepare(db, token, { invoice });
+      cardPaid(db, new Date(), { studioId: p.studioId, invoiceId: p.invoiceId });
+      return { paid: true };
+    } catch (e) {
+      if (e instanceof ApiError) throw new RequestError(e.message, e.status);
+      throw e;
+    }
+  };
+  if (STATIC) return local();
+  try {
+    const res = await http<{ data: { url: string } }>(`/portal/${encodeURIComponent(token)}/card`, { method: 'POST', body: JSON.stringify({ invoice }) });
+    return res?.data ?? await local();
+  } catch (e) {
+    if (e instanceof RequestError && (e.status === 0 || e.status === 404 || (e.status >= 500 && e.status !== 502))) {
+      try { return await local(); } catch (d) { if (e.status !== 404) throw d; }
     }
     throw e;
   }

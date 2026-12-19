@@ -25,7 +25,7 @@ export function emailQueue(db: SqliteDb, t: Transporter | null = transport) {
       // Um email por cliente (personalizado), em série para não ultrapassar limites do servidor SMTP.
       for (const m of messages) {
         try {
-          await t.sendMail({ from: { name: m.fromName ?? 'Welly', address: FROM }, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text });
+          await t.sendMail({ from: { name: m.fromName ?? 'Welly', address: FROM }, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}) });
           delivered++;
         } catch (e) {
           failed++;

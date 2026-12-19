@@ -1,9 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { PublicStaff } from '@shared/types';
-import { auth, session, type Mode } from './api';
-import { asMember, resolveStudioId } from '@shared/services';
-import { demo } from './demo';
-import { invalidate } from './hooks';
+import { auth, call, loadEngine, RequestError, session, type Mode } from './api';
+import { DEFAULT_PLAN, hasFeature, type Feature, type PlanId } from '@shared/plans';
+
+/** Última conta com sessão no servidor, para a app instalada abrir sem rede. */
+const LAST_USER_KEY = 'welly-last-user';
+import { asMember, resolveStudioId } from '@shared/access';
+import { DEMO_KEY } from './demoKey';
+import { invalidate, useDataVersion } from './hooks';
 
 /** Temas: Lima (estilo estúdio de design, por omissão), Claro (lilás e pastel), Escuro (roxo-noite) e Azul-noite. */
 export type Theme = 'lima' | 'lima-escuro';
@@ -18,9 +22,9 @@ interface AppState {
   theme: Theme;
   setTheme: (t: Theme) => void;
   signInServer: (email: string, password: string) => Promise<void>;
-  signInDemo: (userId: string) => void;
-  switchDemoUser: (userId: string) => void;
-  resetDemo: () => void;
+  signInDemo: (userId: string) => Promise<void>;
+  switchDemoUser: (userId: string) => Promise<void>;
+  resetDemo: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Estúdio ativo e troca de estúdio (para quem tem acesso a mais do que um). */
   studioId: string | null;
@@ -29,6 +33,9 @@ interface AppState {
   changePassword: (current: string, next: string) => Promise<void>;
   version: Version;
   setVersion: (v: Version) => void;
+  /** Plano de subscrição do estúdio ativo e se inclui uma funcionalidade. */
+  plan: PlanId;
+  can: (f: Feature) => boolean;
 }
 
 /** Usa o estúdio lembrado neste browser se a pessoa lhe tiver acesso; senão o primeiro dela. */
@@ -103,12 +110,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Arranque: sessão demo guardada > token do servidor > ecrã de entrada.
   useEffect(() => {
     (async () => {
-      // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
-      try {
-        const wanted = new URLSearchParams(window.location.search).get('demo') ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
-        if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
-      } catch { /* ignore */ }
-      const demoUser = demo.currentUser();
+      // O motor da demo só é carregado quando há (ou vai haver) uma sessão demo neste browser.
+      const asked = new URLSearchParams(window.location.search).get('demo');
+      let stored = false;
+      try { stored = !!localStorage.getItem(DEMO_KEY); } catch { /* sem armazenamento */ }
+      let demoUser: PublicStaff | null = null;
+      if (asked || stored || import.meta.env.VITE_START_DEMO === '1') {
+        const { demo } = await loadEngine();
+        // Atalho de partilha: ?demo=<id do perfil> abre logo o Modo Demo com esse perfil (nunca toca no servidor).
+        try {
+          const wanted = asked ?? (import.meta.env.VITE_START_DEMO === '1' && !demo.currentUser() ? 'stf_marta' : null);
+          if (wanted && demo.staff().some((s) => s.id === wanted)) demo.signIn(wanted);
+        } catch { /* ignore */ }
+        demoUser = demo.currentUser();
+      }
       if (demoUser) {
         session.useDemo(demoUser);
         setMode('demo');
@@ -119,10 +134,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           session.useServer(token);
           try {
             const { user } = await auth.me();
+            try { localStorage.setItem(LAST_USER_KEY, JSON.stringify(user)); } catch { /* sem armazenamento */ }
             setMode('server');
             adopt(user);
-          } catch {
-            session.clear();
+          } catch (e) {
+            // Sem rede (app instalada no telemóvel): fica com a sessão e a última conta conhecida; os dados
+            // voltam quando houver ligação. Só uma resposta do servidor a recusar a sessão a termina.
+            const last = (() => { try { return JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? 'null') as PublicStaff | null; } catch { return null; } })();
+            if (e instanceof RequestError && e.status === 0 && last) { setMode('server'); adopt(last); }
+            else session.clear();
           }
         }
       }
@@ -132,13 +152,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signInServer = useCallback(async (email: string, password: string) => {
     const { token, user } = await auth.login(email, password);
+    try { localStorage.setItem(LAST_USER_KEY, JSON.stringify(user)); } catch { /* sem armazenamento */ }
     session.useServer(token);
     setMode('server');
     adopt(user);
     invalidate();
   }, [adopt]);
 
-  const signInDemo = useCallback((userId: string) => {
+  const signInDemo = useCallback(async (userId: string) => {
+    const { demo } = await loadEngine();
     demo.signIn(userId);
     const u = demo.currentUser() ?? demo.staff().find((s) => s.id === userId)!;
     session.useDemo(u);
@@ -147,7 +169,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     invalidate();
   }, [adopt]);
 
-  const resetDemo = useCallback(() => {
+  const resetDemo = useCallback(async () => {
+    const { demo } = await loadEngine();
     demo.reset();
     const u = demo.currentUser();
     if (u) { session.useDemo(u); adopt(u); }
@@ -155,8 +178,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [adopt]);
 
   const signOut = useCallback(async () => {
-    if (session.mode === 'demo') demo.signOut();
+    if (session.mode === 'demo') (await loadEngine()).demo.signOut();
     else await auth.logout();
+    try { localStorage.removeItem(LAST_USER_KEY); } catch { /* sem armazenamento */ }
     session.clear();
     adopt(null);
   }, [adopt]);
@@ -178,6 +202,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
   }, []);
 
+  // Plano do estúdio ativo: volta a ler quando muda o estúdio ou os dados (por exemplo, depois de mudar de plano).
+  const [plan, setPlan] = useState<PlanId>(DEFAULT_PLAN);
+  const dataVersion = useDataVersion();
+  useEffect(() => {
+    if (!user || !studioId) return;
+    let live = true;
+    call('studio.list').then((list) => {
+      const p = list.find((x) => x.id === studioId)?.plan;
+      if (live && p) setPlan(p);
+    }).catch(() => { /* sem rede: fica com o último */ });
+    return () => { live = false; };
+  }, [user, studioId, dataVersion]);
+  const can = useCallback((f: Feature) => hasFeature(plan, f), [plan]);
+
   // A pessoa tal como age no estúdio ativo: papel e função dependem do estúdio.
   let active: PublicStaff | null = user;
   if (user && studioId) { try { active = asMember(user, studioId); } catch { active = user; } }
@@ -186,7 +224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ready, user: active, mode, isAdmin: active?.role === 'admin', theme,
     setTheme, version, setVersion,
     signInServer, signInDemo, switchDemoUser: signInDemo, resetDemo, signOut,
-    studioId, switchStudio, replaceUser, changePassword,
+    studioId, switchStudio, replaceUser, changePassword, plan, can,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

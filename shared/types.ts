@@ -64,9 +64,29 @@ export interface Studio {
   mbSubEntity?: string;
   /** Número de telemóvel para onde os clientes enviam pagamentos MB WAY. */
   mbwayPhone?: string;
+  /** Dias para gastar um pack de aulas, a contar da fatura. 0 ou vazio = sem validade. */
+  packValidityDays?: number;
+  /** Preço de cada mensalidade (nome do plano → euros), para faturar o mês todo de uma vez. */
+  planPrices?: Record<string, number>;
   /** Lembretes automáticos por email: aula do dia seguinte e pagamentos em atraso. */
   remindClasses?: boolean;
   remindPayments?: boolean;
+  /** Email de parabéns no dia de anos, e a oferta que leva (só para quem aceitou comunicações). */
+  remindBirthdays?: boolean;
+  birthdayGift?: string;
+  /** Relatório mensal por email aos administradores, e o último mês enviado (para não repetir). */
+  monthlyReport?: boolean;
+  /** Plano de subscrição (essencial, estudio ou multi). Vazio = multi (estúdios anteriores aos planos). */
+  subscription?: string | null;
+  /** Chave MB WAY da conta ifthenpay do estúdio. Segredo: nunca sai do servidor (a app só sabe se existe). */
+  ifthenpayMbwayKey?: string | null;
+  /** Chave anti-phishing dos avisos de pagamento da ifthenpay deste estúdio. Segredo. */
+  ifthenpayAntiPhishingKey?: string | null;
+  /** Conta Stripe Connect (Express) do estúdio, para pagamentos com cartão. O dinheiro vai para esta conta. */
+  stripeAccountId?: string | null;
+  /** A Stripe já deixa esta conta receber pagamentos (registo terminado e verificado). */
+  stripeChargesEnabled?: boolean;
+  lastReportMonth?: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -96,7 +116,7 @@ export interface Client {
   consentAt: string | null;
   anonymizedAt: string | null;
   tags: string[];
-  /** Desconto na mensalidade: percentagem ou valor fixo em euros. `null` = sem desconto. */
+  /** Desconto na mensalidade: percentagem, valor fixo em euros ou preço especial. `null` = sem desconto. */
   discountType: DiscountType | null;
   discountValue: number;
   /** Motivo do desconto (ex.: Família, Estudante). Aparece na fatura. */
@@ -111,7 +131,8 @@ export interface Client {
   bookingToken?: string | null;
 }
 
-export type DiscountType = 'percent' | 'amount';
+/** Percentagem, valor fixo a abater, ou preço especial (a mensalidade passa a custar esse valor). */
+export type DiscountType = 'percent' | 'amount' | 'price';
 
 /** Cliente tal como é devolvido ao frontend (as notas de saúde podem estar ocultas). */
 export interface ClientView extends Omit<Client, 'healthNotes'> {
@@ -135,6 +156,8 @@ export interface PackBalance {
   since: string;
   invoiceNumber: string;
   paid: boolean;
+  /** Último dia em que as aulas do pack podem ser usadas. `null` = sem validade. */
+  expiresOn: string | null;
 }
 
 export type PayType = 'fixed' | 'per_session';
@@ -153,6 +176,8 @@ export interface Teacher {
   perSessionRate: number;
   modalityIds: string[];
   active: boolean;
+  /** Segredo do endereço do calendário do professor (para subscrever as aulas no telemóvel). */
+  calendarToken?: string | null;
 }
 
 export interface Modality {
@@ -252,11 +277,27 @@ export interface Booking {
 }
 
 /** Lembrete automático já enviado (evita repetir o mesmo aviso). */
+/** Pedido de pagamento MB WAY feito pelo cliente no link de marcações. */
+export interface MbwayRequest {
+  id: string;
+  studioId?: string;
+  invoiceId: string;
+  clientId: string;
+  /** Identificador devolvido pela ifthenpay (ou pela demonstração). */
+  requestId: string;
+  /** Telemóvel com os últimos 3 dígitos visíveis (nunca o número inteiro). */
+  phone: string;
+  amount: number;
+  status: 'pendente' | 'pago' | 'recusado' | 'expirado';
+  createdAt: string;
+  paidAt: string | null;
+}
+
 export interface Reminder {
   id: string;
   studioId?: string;
-  kind: 'aula' | 'pagamento';
-  /** Aula (chave da sessão) ou fatura a que o lembrete se refere. */
+  kind: 'aula' | 'pagamento' | 'aniversario';
+  /** Aula (chave da sessão), fatura ou ano (aniversário) a que o lembrete se refere. */
   ref: string;
   clientId: string;
   to: string;
@@ -468,6 +509,7 @@ export interface Tables {
   contacts: ClientContact;
   bookings: Booking;
   reminders: Reminder;
+  mbway: MbwayRequest;
 }
 
 export type TableName = keyof Tables;
@@ -487,12 +529,18 @@ export interface Ctx {
   sendEmails?: (messages: OutgoingEmail[]) => void;
   /** Endereço público da app (ex.: https://app.estudio.pt), para pôr o link de marcações nos lembretes. */
   publicUrl?: string;
+  /** O que o servidor tem ligado para pagamentos (a Stripe da plataforma, a comissão e a chave MB WAY antiga). */
+  payments?: { stripe: boolean; feePercent: number; legacyMbway?: boolean };
+  /** Modo Demo: os pagamentos são simulados neste browser. */
+  demo?: boolean;
 }
 
 export interface OutgoingEmail {
   to: string;
   subject: string;
   text: string;
+  /** Versão HTML opcional (o texto simples vai sempre junto). */
+  html?: string;
   replyTo?: string;
   fromName?: string;
 }

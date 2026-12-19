@@ -8,6 +8,8 @@ import { useToast } from './toast';
 import { DiscountFields, parseValue, type DiscountDraft } from './DiscountFields';
 
 export const PLANS = ['Aula experimental', 'Mensal 1x/semana', 'Mensal 2x/semana', 'Ilimitado', 'Pack 10 aulas', 'Aula avulsa'];
+/** Planos pagos ao mês (com preço na ficha do estúdio). */
+export const MONTHLY_PLANS = ['Mensal 1x/semana', 'Mensal 2x/semana', 'Ilimitado'];
 export const STATUS_LABEL: Record<ClientStatus, string> = { ativo: 'Ativo', experimental: 'Experimental', pausado: 'Pausado', inativo: 'Inativo' };
 
 type Draft = {
@@ -96,8 +98,8 @@ export function ClientForm({ open, onClose, client, onSaved }: { open: boolean; 
         </fieldset>
 
         <fieldset className="space-y-3 rounded-2xl border border-line p-4 sm:col-span-2">
-          <legend className="px-1 text-sm font-medium">Desconto na mensalidade</legend>
-          <p className="text-xs text-muted">{isAdmin ? 'Aplicado automaticamente a todas as faturas deste cliente enquanto for válido.' : 'Só administradores podem dar ou alterar descontos.'}</p>
+          <legend className="px-1 text-sm font-medium">Mensalidade: desconto ou preço especial</legend>
+          <p className="text-xs text-muted">{isAdmin ? 'Aplicado automaticamente às faturas deste cliente enquanto for válido. O preço especial substitui a mensalidade do plano, por exemplo numa promoção.' : 'Só administradores podem dar ou alterar descontos.'}</p>
           <DiscountFields value={d.discount} onChange={(v) => set('discount', v)} disabled={!isAdmin} withUntil />
         </fieldset>
 

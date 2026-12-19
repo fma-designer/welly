@@ -4,19 +4,18 @@
 import { scopedDb, type Db } from './db';
 import type {
   Activity, Attendance, AttendanceStatus, ChatMessage, Client, ClientContact, ClientView, ContactChannel, Ctx, FollowUpReason, DayPart, Invoice,
-  InvoiceItem, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
+  InvoiceItem, MbwayRequest, Modality, PackBalance, Booking, Reminder, PaymentMethod, PublicStaff, Receipt, Series, Session, Staff, Task, TaskPriority,
   Campaign, CampaignKind, ClientStatus, DiscountType, Expense, ExpenseCategory, Membership, OutgoingEmail, MonthlyGoal, Role, Studio, TaskStatus, Teacher, WaitlistEntry, WaitlistStatus,
 } from './types';
-import { addDays, addMinutes, diffDays, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
+import { addDays, addMinutes, diffDays, isoWeekday, monthBounds, nowTime, startOfWeek, todayISO } from './dates';
 import { leavingMap, parseSessionKey, peakFrom, projectOne, projectSessions, seatedOn, sessionKey } from './projection';
+import { buildIcs, type IcsEvent } from './ics';
 import { formatMbReference, isMbEntity, isMbSubEntity, mbReference } from './multibanco';
 import { isValidBic, isValidCae, isValidCreditorId, isValidIban, isValidNif, isValidPostalCodePT } from './validation';
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
+import { ApiError, asMember, resolveStudioId } from './access';
+import { ESSENTIAL_TEAM_MAX, PLANS as SUB_PLANS, featureOfOp, hasFeature, isPlan, lockedMessage, planOf, type Feature, type PlanId } from './plans';
+export { ApiError, asMember, resolveStudioId };
 
 export const uid = (prefix: string) =>
   `${prefix}_${(globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 12)}`;
@@ -24,6 +23,7 @@ export const uid = (prefix: string) =>
 const iso = (ctx: Ctx) => ctx.now.toISOString();
 const today = (ctx: Ctx) => todayISO(ctx.now);
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
 const ptDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 function requireAdmin(ctx: Ctx, what = 'esta ação') {
@@ -108,6 +108,10 @@ const team = {
     const role: Role = input.role === 'admin' ? 'admin' : 'member';
     const title = (input.title ?? '').trim().slice(0, 60) || (role === 'admin' ? 'Administração' : 'Equipa');
     const membership: Membership = { studioId: ctx.studioId, role, title };
+    const st = currentStudio(db, ctx);
+    if (!hasFeature(st.subscription, 'equipaIlimitada') && db.all('staff').filter((x) => membershipIn(x, ctx.studioId)).length >= ESSENTIAL_TEAM_MAX) {
+      throw new ApiError(402, `O plano Essencial tem até ${ESSENTIAL_TEAM_MAX} pessoas na equipa. Para juntar mais, muda para o plano Estúdio.`);
+    }
     const existing = db.all('staff').find((s) => s.email.toLowerCase() === email);
     if (existing) {
       if (membershipIn(existing, ctx.studioId)) throw new ApiError(409, `${existing.name.split(' ')[0]} já faz parte desta equipa.`);
@@ -175,22 +179,6 @@ export function currentStudio(db: Db, ctx: Ctx): Studio {
   return must(db.get('studios', ctx.studioId), 'Estúdio');
 }
 
-/** Escolhe o estúdio ativo: o pedido, se a pessoa tiver acesso, senão o primeiro a que pertence. */
-export function resolveStudioId(user: Pick<PublicStaff, 'memberships'>, requested?: string | null): string {
-  const ids = (user.memberships ?? []).map((m) => m.studioId);
-  if (requested && ids.includes(requested)) return requested;
-  if (requested && !ids.includes(requested)) throw new ApiError(403, 'Não tens acesso a esse estúdio.');
-  if (!ids.length) throw new ApiError(403, 'A tua conta não está associada a nenhum estúdio.');
-  return ids[0];
-}
-
-/** A pessoa tal como age num estúdio: papel e função vêm do acesso a esse estúdio. */
-export function asMember<T extends PublicStaff>(user: T, studioId: string): T {
-  const m = (user.memberships ?? []).find((x) => x.studioId === studioId);
-  if (!m) throw new ApiError(403, 'Não tens acesso a esse estúdio.');
-  return { ...user, role: m.role, title: m.title };
-}
-
 export const VAT_EXEMPTIONS: Record<string, string> = {
   M10: 'Regime de isenção (art. 53.º do CIVA)',
   M07: 'Isento nos termos do art. 9.º do CIVA',
@@ -224,7 +212,7 @@ type StudioInput = Partial<Omit<Studio, 'id' | 'updatedAt' | 'updatedBy'>>;
 const STUDIO_FIELDS: Array<keyof StudioInput> = [
   'name', 'legalName', 'legalForm', 'nif', 'cae', 'email', 'phone', 'website', 'address', 'postalCode', 'city', 'country',
   'vatRegime', 'defaultVatRate', 'vatExemptionCode', 'accountHolder', 'iban', 'bic', 'bankName', 'sepaCreditorId',
-  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone',
+  'accountingProvider', 'accountingCompanyId', 'accountingDocumentSeries', 'paymentProvider', 'mbEntity', 'mbSubEntity', 'mbwayPhone', 'packValidityDays', 'planPrices',
 ];
 
 function cleanStudio(input: StudioInput): StudioInput {
@@ -241,6 +229,16 @@ function cleanStudio(input: StudioInput): StudioInput {
   if (out.sepaCreditorId !== undefined) out.sepaCreditorId = out.sepaCreditorId.replace(/\s+/g, '').toUpperCase();
   if (out.country !== undefined) out.country = out.country.toUpperCase() || 'PT';
   if (out.defaultVatRate !== undefined) out.defaultVatRate = Number(out.defaultVatRate);
+  if (out.planPrices !== undefined) {
+    const raw = (out.planPrices && typeof out.planPrices === 'object' ? out.planPrices : {}) as Record<string, unknown>;
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const name = String(k).trim().slice(0, 60), n = Number(String(v ?? '').replace(',', '.'));
+      if (name && n > 0) clean[name] = round2(n);
+    }
+    out.planPrices = clean;
+  }
+  if (out.packValidityDays !== undefined) out.packValidityDays = Math.max(0, Math.round(Number(String(out.packValidityDays).replace(',', '.')) || 0));
   return out;
 }
 
@@ -260,7 +258,6 @@ export function paymentInfo(st: Studio, inv: Pick<Invoice, 'number' | 'total'>) 
 /** As mesmas instruções em texto, para emails e mensagens. */
 export function paymentText(st: Studio, inv: Pick<Invoice, 'number' | 'total'>): string {
   const p = paymentInfo(st, inv);
-  const eurS = (n: number) => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
   const lines: string[] = [];
   if (p.multibanco) lines.push(`- Multibanco: Entidade ${p.multibanco.entity} · Referência ${p.multibanco.reference} · Valor ${eurS(p.multibanco.amount)}`);
   if (p.mbway) lines.push(`- MB WAY para o ${p.mbway}, com a referência ${inv.number}`);
@@ -288,13 +285,20 @@ function checkStudio(s: Studio) {
   if (s.sepaCreditorId && !isValidCreditorId(s.sepaCreditorId)) fail('O identificador de credor SEPA não é válido (ex.: PT00ZZZ000000).');
 }
 
+/** A ficha do estúdio sem os segredos de pagamento (as chaves ficam só no servidor). */
+export function publicStudio(s: Studio): Studio {
+  const { ifthenpayMbwayKey: _k, ifthenpayAntiPhishingKey: _a, ...rest } = s;
+  void _k; void _a;
+  return rest;
+}
+
 const studio = {
   /** Estúdios a que a pessoa tem acesso, para o seletor. */
   list(db: Db, ctx: Ctx) {
     return db.all('studios')
       .flatMap((s) => {
         const m = ctx.user.memberships.find((x) => x.studioId === s.id);
-        return m ? [{ id: s.id, name: s.name, city: s.city, role: m.role }] : [];
+        return m ? [{ id: s.id, name: s.name, city: s.city, role: m.role, plan: planOf(s.subscription) }] : [];
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   },
@@ -310,16 +314,30 @@ const studio = {
       email: '', phone: '', website: '', address: '', postalCode: '', city: (input.city ?? '').trim(), country: 'PT',
       vatRegime: 'normal', defaultVatRate: 23, vatExemptionCode: '', accountHolder: '', iban: '', bic: '', bankName: '',
       sepaCreditorId: '', accountingProvider: 'nenhum', accountingCompanyId: '', accountingDocumentSeries: '', paymentProvider: 'nenhum',
+      // O estúdio novo fica no mesmo plano de quem o cria (só o Multi-espaço chega aqui).
+      subscription: planOf(currentStudio(db, ctx).subscription),
       updatedAt: iso(ctx), updatedBy: ctx.user.name,
     };
     db.insert('studios', s);
     const me = must(db.get('staff', ctx.user.id), 'Utilizador');
     const updated = db.update('staff', me.id, { memberships: [...(me.memberships ?? []), { studioId: s.id, role: 'admin', title: 'Administração' }] });
-    return { studio: { id: s.id, name: s.name, city: s.city, role: 'admin' as Role }, user: publicStaff(updated) };
+    return { studio: { id: s.id, name: s.name, city: s.city, role: 'admin' as Role, plan: planOf(s.subscription) }, user: publicStaff(updated) };
   },
   get(db: Db, ctx: Ctx) {
     const s = currentStudio(db, ctx);
-    return { studio: s, readiness: studioReadiness(s) };
+    return { studio: publicStudio(s), readiness: studioReadiness(s), plan: planOf(s.subscription) };
+  },
+  /**
+   * Muda o plano de subscrição do estúdio. Sem cobrança ligada ainda: o administrador escolhe e fica.
+   */
+  setPlan(db: Db, ctx: Ctx, input: { plan: PlanId }) {
+    requireAdmin(ctx, 'a mudança de plano');
+    if (!isPlan(input.plan)) throw new ApiError(400, 'Plano inválido.');
+    const s = currentStudio(db, ctx);
+    // Descer para o Essencial com mais pessoas do que o limite não tira acessos: só deixa de dar para juntar mais.
+    db.update('studios', s.id, { subscription: input.plan });
+    log(db, ctx, 'automacao', `${ctx.user.name} mudou o plano do estúdio para ${SUB_PLANS[input.plan].name}.`);
+    return { plan: input.plan };
   },
   update(db: Db, ctx: Ctx, input: StudioInput) {
     requireAdmin(ctx, 'alterações à ficha do estúdio');
@@ -331,7 +349,7 @@ const studio = {
     checkStudio(next);
     const saved = db.update('studios', current.id, { ...patch, updatedAt: iso(ctx), updatedBy: ctx.user.name });
     log(db, ctx, 'cliente', `Ficha do estúdio atualizada por ${ctx.user.name}.`);
-    return { studio: saved, readiness: studioReadiness(saved) };
+    return { studio: publicStudio(saved), readiness: studioReadiness(saved) };
   },
 };
 
@@ -345,11 +363,36 @@ interface ClientStats {
 }
 
 
-/** «resta 1 aula de 10», «pack de 10 aulas gasto». */
-export function packLabel(p: PackBalance): string {
+/** Dias antes de caducar a partir dos quais um pack com aulas por gastar pede atenção. */
+export const PACK_EXPIRY_WARN = 14;
+
+/**
+ * Estado de um pack num dia: se pede atenção (a acabar, gasto, a caducar ou caducado), o texto curto e o tom.
+ * Partilhado pelo servidor e pela interface, para dizerem sempre o mesmo.
+ */
+export function packState(p: PackBalance, today: string) {
   const over = p.used - p.size;
-  if (over > 0) return `pack de ${p.size} aulas gasto, mais ${over === 1 ? '1 aula' : `${over} aulas`} sem pack`;
-  return p.left === 0 ? `pack de ${p.size} aulas gasto` : `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}`;
+  const expired = !!p.expiresOn && p.expiresOn < today;
+  const daysLeft = p.expiresOn ? diffDays(today, p.expiresOn) : null;
+  const aulas = (n: number) => (n === 1 ? '1 aula' : `${n} aulas`);
+  if (expired) {
+    return { attention: p.left > 0, tone: 'danger' as const, short: 'Pack caducado',
+      label: p.left > 0 ? `pack caducou a ${ptDate(p.expiresOn!)} com ${aulas(p.left)} por gastar` : `pack de ${p.size} aulas gasto` };
+  }
+  if (over > 0) return { attention: true, tone: 'danger' as const, short: 'Pack gasto', label: `pack de ${p.size} aulas gasto, mais ${aulas(over)} sem pack` };
+  if (p.left === 0) return { attention: true, tone: 'danger' as const, short: 'Pack gasto', label: `pack de ${p.size} aulas gasto` };
+  if (daysLeft !== null && daysLeft <= PACK_EXPIRY_WARN) {
+    return { attention: true, tone: 'warn' as const, short: `Caduca a ${ptDate(p.expiresOn!)}`,
+      label: `${aulas(p.left)} por gastar até ${ptDate(p.expiresOn!)}` };
+  }
+  const low = p.left <= PACK_LOW;
+  return { attention: low, tone: low ? 'warn' as const : 'neutral' as const, short: `Pack: ${p.left === 1 ? 'resta 1' : `restam ${p.left}`}`,
+    label: `${p.left === 1 ? 'resta 1 aula' : `restam ${p.left} aulas`} de ${p.size}` };
+}
+
+/** «resta 1 aula de 10», «pack de 10 aulas gasto», «pack caducou a 12/01 com 3 aulas por gastar». */
+export function packLabel(p: PackBalance, today: string): string {
+  return packState(p, today).label;
 }
 
 /** A partir de quantas aulas por gastar o pack aparece como «a acabar». */
@@ -377,10 +420,15 @@ function packBalances(db: Db, groups: Map<string, Attendance[]>): Map<string, Pa
     const cur = latest.get(inv.clientId);
     if (!cur || inv.issueDate > cur.inv.issueDate || (inv.issueDate === cur.inv.issueDate && inv.number > cur.inv.number)) latest.set(inv.clientId, { inv, size });
   }
+  // A validade é a do estúdio dono da fatura (a vista do estúdio vê todos os estúdios na tabela studios).
+  const validityOf = new Map(db.all('studios').map((st) => [st.id, Number(st.packValidityDays ?? 0)]));
   const out = new Map<string, PackBalance>();
   for (const [clientId, { inv, size }] of latest) {
-    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && a.status !== 'justificada').length;
-    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago' });
+    const validity = validityOf.get(inv.studioId ?? '') ?? 0;
+    const expiresOn = validity > 0 ? addDays(inv.issueDate, validity - 1) : null;
+    // Depois de caducar, as aulas já não contam contra o pack.
+    const used = (groups.get(clientId) ?? []).filter((a) => a.date >= inv.issueDate && (!expiresOn || a.date <= expiresOn) && a.status !== 'justificada').length;
+    out.set(clientId, { size, used, left: Math.max(0, size - used), since: inv.issueDate, invoiceNumber: inv.number, paid: inv.status === 'pago', expiresOn });
   }
   return out;
 }
@@ -452,18 +500,22 @@ export function activeDiscount(c: Pick<Client, 'discountType' | 'discountValue' 
 /** Euros a abater a um subtotal. Nunca passa do subtotal. */
 export function discountAmount(subtotal: number, d: Pick<DiscountRule, 'type' | 'value'> | null): number {
   if (!d || !(d.value > 0) || subtotal <= 0) return 0;
+  // Preço especial: abate a diferença para esse valor (nunca aumenta o que se paga).
+  if (d.type === 'price') return round2(Math.max(0, subtotal - d.value));
   return round2(Math.min(subtotal, d.type === 'percent' ? (subtotal * d.value) / 100 : d.value));
 }
 
 export const discountLabel = (d: Pick<DiscountRule, 'type' | 'value' | 'reason'>) =>
+  d.type === 'price' ? `preço especial de ${d.value.toFixed(2).replace('.', ',')} €${d.reason ? ` · ${d.reason}` : ''}` :
   `${d.type === 'percent' ? `${String(d.value).replace('.', ',')} %` : `${d.value.toFixed(2).replace('.', ',')} €`}${d.reason ? ` · ${d.reason}` : ''}`;
 
 function checkDiscount(type: unknown, value: unknown) {
   if (type === null || type === undefined || type === '') return;
-  if (type !== 'percent' && type !== 'amount') throw new ApiError(400, 'Tipo de desconto inválido.');
+  if (type !== 'percent' && type !== 'amount' && type !== 'price') throw new ApiError(400, 'Tipo de desconto inválido.');
   const v = Number(value);
   if (type === 'percent' && !(v > 0 && v <= 100)) throw new ApiError(400, 'A percentagem de desconto fica entre 1 e 100.');
   if (type === 'amount' && !(v > 0 && v <= 10_000)) throw new ApiError(400, 'Indica um valor de desconto maior do que zero.');
+  if (type === 'price' && !(v > 0 && v <= 10_000)) throw new ApiError(400, 'Indica o preço especial da mensalidade, maior do que zero.');
 }
 
 const DISCOUNT_FIELDS = ['discountType', 'discountValue', 'discountReason', 'discountUntil'] as const;
@@ -669,6 +721,11 @@ export interface Payroll {
   cancelled: number;
   amountDue: number;
   amountProjected: number;
+  /** Minutos das aulas já dadas. */
+  minutesDone: number;
+  /** Aulas que deu (ou vai dar) no lugar de outro professor, e aulas suas entregues a outro. */
+  covered: number;
+  handedOver: number;
 }
 
 function isPast(ctx: Ctx, s: Session) {
@@ -684,6 +741,9 @@ export function payrollFor(ctx: Ctx, teacher: Teacher, monthSessions: Session[],
   const fixed = teacher.payType === 'fixed';
   return {
     month,
+    minutesDone: active.filter((s) => isPast(ctx, s)).reduce((n, s) => n + s.durationMin, 0),
+    covered: active.filter((s) => s.originalTeacherId !== teacher.id).length,
+    handedOver: monthSessions.filter((s) => !s.cancelled && s.originalTeacherId === teacher.id && s.teacherId !== teacher.id).length,
     sessionsDone: done,
     sessionsPlanned: active.length,
     cancelled: mine.length - active.length,
@@ -709,6 +769,43 @@ const teachers = {
         return { ...t, fixedMonthly: 0, perSessionRate: 0, payroll: { ...payroll, amountDue: 0, amountProjected: 0 }, payHidden: true };
       });
   },
+  /**
+   * O mês de um professor, aula a aula: dadas, previstas, canceladas e substituições (as que cobriu e as que entregou).
+   * Os valores só aparecem a administradores.
+   */
+  month(db: Db, ctx: Ctx, input: { id: string; month?: string }) {
+    const teacher = must(db.get('teachers', input.id), 'Professor');
+    const month = input.month ?? today(ctx).slice(0, 7);
+    const { from, to } = monthBounds(month);
+    const sessions = decorate(db, projectSessions(db, from, to));
+    const payroll = payrollFor(ctx, teacher, sessions, month);
+    const admin = ctx.user.role === 'admin';
+    const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+    const names = new Map(db.all('teachers').map((x) => [x.id, x.name]));
+    const rate = teacher.payType === 'per_session' ? teacher.perSessionRate : 0;
+    const rows = sessions
+      .filter((x) => x.teacherId === teacher.id || x.originalTeacherId === teacher.id)
+      .map((x) => {
+        const handed = x.teacherId !== teacher.id;
+        const status: 'dada' | 'prevista' | 'cancelada' | 'entregue' = handed ? 'entregue' : x.cancelled ? 'cancelada' : isPast(ctx, x) ? 'dada' : 'prevista';
+        return {
+          key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, durationMin: x.durationMin,
+          modality: mods.get(x.modalityId) ?? 'Aula', room: x.room, status,
+          /** Com quem trocou: quem cobriu a aula (se a entregou) ou de quem era (se a cobriu). */
+          swapWith: handed ? names.get(x.teacherId) ?? '—' : x.originalTeacherId !== teacher.id ? names.get(x.originalTeacherId) ?? '—' : null,
+          present: x.present, booked: x.booked,
+          amount: admin && status === 'dada' ? rate : 0,
+        };
+      })
+      .filter((r) => !(r.status === 'entregue' && sessions.find((x) => x.key === r.key)?.cancelled));
+    return {
+      teacher: { id: teacher.id, name: teacher.name, color: teacher.color, payType: teacher.payType, fixedMonthly: admin ? teacher.fixedMonthly : 0, perSessionRate: admin ? rate : 0 },
+      month,
+      rows,
+      payroll: admin ? payroll : { ...payroll, amountDue: 0, amountProjected: 0 },
+      payHidden: !admin,
+    };
+  },
   create(db: Db, ctx: Ctx, input: TeacherInput) {
     requireAdmin(ctx, 'a gestão de professores');
     const t: Teacher = {
@@ -725,6 +822,15 @@ const teachers = {
       active: input.active ?? true,
     };
     return db.insert('teachers', t);
+  },
+  /** Endereço do calendário do professor (para subscrever no telemóvel). `renew` troca o segredo. */
+  calendarLink(db: Db, ctx: Ctx, input: { id: string; renew?: boolean }) {
+    const t = must(db.get('teachers', input.id), 'Professor');
+    if (t.calendarToken && !input.renew) return { token: t.calendarToken };
+    const token = newToken();
+    db.update('teachers', t.id, { calendarToken: token });
+    if (input.renew) log(db, ctx, 'agenda', `${ctx.user.name} renovou o link do calendário de ${t.name}.`);
+    return { token };
   },
   update(db: Db, ctx: Ctx, input: TeacherInput & { id: string }) {
     requireAdmin(ctx, 'a gestão de professores');
@@ -1334,6 +1440,24 @@ function nextNumber(rows: { number: string }[], prefix: string, year: string) {
 
 const PAYMENT_METHODS: PaymentMethod[] = ['MB WAY', 'Multibanco', 'Numerário', 'Transferência', 'Cartão'];
 
+/** Regista o pagamento de uma fatura em aberto e emite o recibo interno numerado. */
+function issueReceipt(db: Db, ctx: Ctx, inv: Invoice, method: PaymentMethod, note = '') {
+  const r: Receipt = {
+    id: uid('rec'),
+    number: nextNumber(db.all('receipts'), 'RI', today(ctx).slice(0, 4)),
+    invoiceId: inv.id,
+    clientId: inv.clientId,
+    amount: inv.total,
+    method,
+    issuedAt: iso(ctx),
+    issuedBy: ctx.user.id,
+  };
+  db.insert('receipts', r);
+  db.update('invoices', inv.id, { status: 'pago', paidAt: iso(ctx), method, receiptId: r.id });
+  log(db, ctx, 'pagamento', `Recibo ${r.number} emitido (${inv.number})${note}.`);
+  return r;
+}
+
 const billing = {
   list(db: Db, ctx: Ctx, input: { status?: string; month?: string } = {}) {
     const names = new Map(db.all('clients').map((c) => [c.id, c.name]));
@@ -1406,26 +1530,58 @@ const billing = {
     log(db, ctx, 'pagamento', `Fatura ${inv.number} emitida a ${c.name}.`);
     return inv;
   },
+  /**
+   * Faturas do mês para quem paga mensalidade: clientes ativos com um plano que tem preço na ficha do estúdio,
+   * que ainda não têm a fatura desse plano no mês e não saem antes de o mês começar. O desconto da ficha entra.
+   */
+  prepareMonth(db: Db, ctx: Ctx, input: { month: string }) {
+    const month = String(input?.month ?? '');
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiError(400, 'Mês inválido.');
+    const { from } = monthBounds(month);
+    const prices = currentStudio(db, ctx).planPrices ?? {};
+    const label = new Date(`${from}T12:00:00`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+    const billed = new Set(db.all('invoices')
+      // A linha da fatura leva o plano e o mês («Mensal 2x/semana · janeiro de 2027»), seja qual for a data de emissão.
+      .filter((i) => i.status !== 'anulado')
+      .flatMap((i) => i.items.map((it) => `${i.clientId}|${it.description}`)));
+    const rows = db.all('clients')
+      .filter((c) => c.status === 'ativo' && !c.anonymizedAt && !(c.leavingOn && c.leavingOn < from))
+      .map((c) => {
+        const description = `${c.plan} · ${label}`;
+        const rule = activeDiscount(c, from > today(ctx) ? from : today(ctx));
+        // Com preço especial a mensalidade sai mesmo que o plano não tenha preço na ficha do estúdio.
+        const price = prices[c.plan] > 0 ? prices[c.plan] : rule?.type === 'price' ? rule.value : 0;
+        if (!(price > 0)) return null;
+        const discount = discountAmount(price, rule);
+        return { clientId: c.id, name: c.name, plan: c.plan, description, price, discount, total: round2(price - discount), special: rule?.type === 'price' ? rule.reason || 'Preço especial' : null, done: billed.has(`${c.id}|${description}`) };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, 'pt'));
+    const todo = rows.filter((r) => !r.done);
+    return { month, label, rows, pending: todo.length, total: round2(todo.reduce((n, r) => n + r.total, 0)), plansWithoutPrice: Object.keys(prices).length === 0 };
+  },
+  /** Emite as faturas do mês escolhidas (ignora quem entretanto já foi faturado). */
+  issueMonth(db: Db, ctx: Ctx, input: { month: string; clientIds: string[] }) {
+    const plan = billing.prepareMonth(db, ctx, { month: input.month });
+    const wanted = new Set(input.clientIds ?? []);
+    const rows = plan.rows.filter((r) => !r.done && wanted.has(r.clientId));
+    if (!rows.length) throw new ApiError(400, 'Não há faturas por emitir.');
+    const { from } = monthBounds(plan.month);
+    const issueDate = today(ctx);
+    const out = db.transaction(() => rows.map((r) => billing.create(db, ctx, {
+      clientId: r.clientId, items: [{ description: r.description, quantity: 1, unitPrice: r.price }], issueDate,
+      dueDate: addDays(from > issueDate ? from : issueDate, 8),
+    })));
+    log(db, ctx, 'pagamento', `Mensalidades de ${plan.label}: ${out.length} faturas emitidas.`);
+    return { count: out.length, total: round2(out.reduce((n, i) => n + i.total, 0)) };
+  },
   /** Regista o pagamento e emite o recibo interno numerado. */
   markPaid(db: Db, ctx: Ctx, input: { id: string; method: PaymentMethod }) {
     return db.transaction(() => {
       const inv = must(db.get('invoices', input.id), 'Fatura');
       if (inv.status !== 'pendente') throw new ApiError(409, `A fatura ${inv.number} já está ${inv.status}.`);
       if (!PAYMENT_METHODS.includes(input.method)) throw new ApiError(400, 'Método de pagamento inválido.');
-      const r: Receipt = {
-        id: uid('rec'),
-        number: nextNumber(db.all('receipts'), 'RI', today(ctx).slice(0, 4)),
-        invoiceId: inv.id,
-        clientId: inv.clientId,
-        amount: inv.total,
-        method: input.method,
-        issuedAt: iso(ctx),
-        issuedBy: ctx.user.id,
-      };
-      db.insert('receipts', r);
-      db.update('invoices', inv.id, { status: 'pago', paidAt: iso(ctx), method: input.method, receiptId: r.id });
-      log(db, ctx, 'pagamento', `Recibo ${r.number} emitido (${inv.number}).`);
-      return r;
+      return issueReceipt(db, ctx, inv, input.method);
     });
   },
   cancel(db: Db, ctx: Ctx, input: { id: string; reason?: string }) {
@@ -1455,7 +1611,7 @@ const billing = {
     const by = db.get('staff', r.issuedBy);
     const st = currentStudio(db, ctx);
     return {
-      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? '—',
+      receipt: r, invoice: inv, client: c ? { name: c.name, nif: c.nif, address: c.address } : null, issuedBy: by?.name ?? (r.issuedBy === IFTHENPAY_USER ? 'ifthenpay (automático)' : r.issuedBy === STRIPE_USER ? 'Stripe (automático)' : '—'),
       studio: { name: st.name, legalName: st.legalName, nif: st.nif, address: st.address, postalCode: st.postalCode, city: st.city },
     };
   },
@@ -1963,8 +2119,8 @@ const dashboard = {
       .map((c) => ({ id: c.id, name: c.name, streak: stats.get(c.id)!.absenceStreak }))
       .sort((a, b) => b.streak - a.streak);
     const packsLow = allClients
-      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && stats.get(c.id)!.pack!.left <= PACK_LOW)
-      .map((c) => { const p = stats.get(c.id)!.pack!; return { id: c.id, name: c.name, left: p.left, size: p.size, over: Math.max(0, p.used - p.size) }; })
+      .filter((c) => c.status !== 'inativo' && !c.anonymizedAt && stats.get(c.id)?.pack && packState(stats.get(c.id)!.pack!, t).attention)
+      .map((c) => { const p = stats.get(c.id)!.pack!; const ps = packState(p, t); return { id: c.id, name: c.name, left: p.left, size: p.size, label: ps.label, tone: ps.tone }; })
       .sort((a, b) => a.left - b.left);
     return {
       today: t,
@@ -1989,6 +2145,64 @@ const dashboard = {
       myTasks: tasks.list(db, ctx).filter((x) => x.status !== 'feito' && x.assigneeId === ctx.user.id).slice(0, 5),
       activity: db.all('activity').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8),
       topWaitlist: waitlist.list(db, ctx).slice(0, 3),
+    };
+  },
+};
+
+/* ───────────────────────────── Todos os estúdios ───────────────────────────── */
+
+/** Operações que veem vários estúdios: recebem a base de dados inteira e filtram pelos acessos da pessoa. */
+const CROSS_STUDIO = new Set(['studios.overview']);
+
+const studios = {
+  /**
+   * Os números principais de cada estúdio a que a pessoa tem acesso, lado a lado, e o total.
+   * Os valores em euros só aparecem nos estúdios onde a pessoa é administradora.
+   */
+  overview(db: Db, ctx: Ctx) {
+    const prevMonth = (m: string) => addDays(`${m}-01`, -1).slice(0, 7);
+    const rows = db.all('studios')
+      .flatMap((st) => {
+        const m = ctx.user.memberships.find((x) => x.studioId === st.id);
+        if (!m) return [];
+        const sdb = scopedDb(db, st.id);
+        const sctx: Ctx = { ...ctx, studioId: st.id, user: asMember(ctx.user, st.id) };
+        const o = dashboard.overview(sdb, sctx);
+        const admin = m.role === 'admin';
+        const month = today(sctx).slice(0, 7);
+        const last = billing.summary(sdb, sctx, { month: prevMonth(month) });
+        const now = billing.summary(sdb, sctx, { month });
+        return [{
+          id: st.id, name: st.name, city: st.city, role: m.role, current: st.id === ctx.studioId,
+          activeClients: o.kpis.activeClients,
+          trialClients: o.kpis.trialClients,
+          sessionsToday: o.kpis.sessionsToday,
+          occupancy: o.kpis.occupancy,
+          attendanceRate: o.kpis.attendanceRate,
+          waiting: o.kpis.waiting,
+          openTasks: o.kpis.openTasks,
+          alerts: { atRisk: o.atRisk.length, packsLow: o.packsLow.length, overdue: o.kpis.overdueCount },
+          money: admin ? { collected: now.collected, collectedLastMonth: last.collected, pending: now.pending, overdue: now.overdue } : null,
+        }];
+      })
+      .sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name, 'pt'));
+    const sum = (f: (r: typeof rows[number]) => number) => round2(rows.reduce((n, r) => n + f(r), 0));
+    const withMoney = rows.filter((r) => r.money);
+    return {
+      studios: rows,
+      totals: {
+        activeClients: sum((r) => r.activeClients),
+        trialClients: sum((r) => r.trialClients),
+        sessionsToday: sum((r) => r.sessionsToday),
+        waiting: sum((r) => r.waiting),
+        alerts: sum((r) => r.alerts.atRisk + r.alerts.packsLow + r.alerts.overdue),
+        money: withMoney.length ? {
+          collected: round2(withMoney.reduce((n, r) => n + r.money!.collected, 0)),
+          collectedLastMonth: round2(withMoney.reduce((n, r) => n + r.money!.collectedLastMonth, 0)),
+          pending: round2(withMoney.reduce((n, r) => n + r.money!.pending, 0)),
+          partial: withMoney.length < rows.length,
+        } : null,
+      },
     };
   },
 };
@@ -2053,7 +2267,7 @@ const followup = {
         add('pagamento', `${total.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })} desde ${ptDate(oldest)}`);
       }
       if (c.status !== 'inativo' && (st?.absenceStreak ?? 0) >= 2) add('faltas', `${st!.absenceStreak} faltas sem aviso`);
-      if (c.status !== 'inativo' && st?.pack && st.pack.left <= PACK_LOW) add('pack', packLabel(st.pack));
+      if (c.status !== 'inativo' && st?.pack && packState(st.pack, t).attention) add('pack', packLabel(st.pack, t));
       if (c.status === 'experimental') add('experimental', st?.lastVisit ? `veio a ${ptDate(st.lastVisit)}` : 'ainda sem aula registada');
       if (c.status === 'ativo') {
         const away = st?.lastVisit ? diffDays(st.lastVisit, t) : null;
@@ -2164,6 +2378,7 @@ function portalClient(db: Db, token: string): { client: Client; sdb: Db; studio:
     throw new ApiError(404, 'Este link de marcações já não é válido. Pede um novo ao estúdio.');
   }
   const studio = must(db.get('studios', client.studioId), 'Estúdio');
+  if (!hasFeature(studio.subscription, 'portal')) throw new ApiError(404, 'Este link de marcações já não está ativo. Fala com o estúdio.');
   return { client, sdb: scopedDb(db, client.studioId), studio };
 }
 
@@ -2188,7 +2403,7 @@ function portalSessions(sdb: Db, clientId: string, now: Date) {
     const extra = books.some((b) => b.sessionKey === x.key && b.kind === 'extra');
     const mine = (own && !away) || extra;
     return {
-      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room,
+      key: x.key, date: x.date, startTime: x.startTime, endTime: x.endTime, room: x.room, modalityId: x.modalityId,
       modality: mods.get(x.modalityId)?.name ?? 'Aula', color: mods.get(x.modalityId)?.color ?? '#999999',
       teacher: (tchs.get(x.teacherId)?.name ?? '').split(' ')[0],
       free: Math.max(0, x.capacity - x.booked),
@@ -2199,26 +2414,52 @@ function portalSessions(sdb: Db, clientId: string, now: Date) {
 }
 
 /**
+ * Modalidades com vagas no link, para o filtro: primeiro as do cliente (as das turmas onde está inscrito,
+ * ou, sem turma fixa, as que frequentou nos últimos 60 dias), depois as outras por ordem alfabética.
+ */
+function portalModalities(sdb: Db, clientId: string, today: string, open: Array<{ modalityId: string; modality: string; color: string }>) {
+  const ownMods = new Set(sdb.all('series').filter((s) => s.clientIds.includes(clientId)).map((s) => s.modalityId));
+  if (!ownMods.size) {
+    const since = addDays(today, -60);
+    const series = new Map(sdb.all('series').map((s) => [s.id, s.modalityId]));
+    for (const a of sdb.all('attendance')) {
+      if (a.clientId !== clientId || a.status !== 'presente' || a.date < since) continue;
+      const m = series.get(parseSessionKey(a.sessionKey).seriesId);
+      if (m) ownMods.add(m);
+    }
+  }
+  const seen = new Map<string, { id: string; name: string; color: string; mine: boolean }>();
+  for (const x of open) if (!seen.has(x.modalityId)) seen.set(x.modalityId, { id: x.modalityId, name: x.modality, color: x.color, mine: ownMods.has(x.modalityId) });
+  return [...seen.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || a.name.localeCompare(b.name, 'pt'));
+}
+
+/**
  * Página pública do cliente. Não passa pelo `runOp` (não há pessoa da equipa autenticada): o segredo do link
  * identifica o cliente e cada função só lê e escreve no estúdio dele. Mostra o mínimo: primeiro nome, aulas e vagas.
  */
 export const portal = {
-  view(db: Db, token: string, now: Date) {
+  view(db: Db, token: string, now: Date, opts: { mbway?: boolean; card?: boolean } = {}) {
     const { client, sdb, studio } = portalClient(db, token);
     const list = portalSessions(sdb, client.id, now);
     const pack = statsByClient(sdb).get(client.id)?.pack ?? null;
+    const open = list.filter((x) => !x.mine && x.free > 0);
     return {
       studio: { name: studio.name, phone: studio.phone, email: studio.email },
       client: { firstName: client.name.split(' ')[0], plan: client.plan },
-      pack: pack && { left: pack.left, size: pack.size },
+      pack: pack && { left: pack.left, size: pack.size, expiresOn: pack.expiresOn, expired: !!pack.expiresOn && pack.expiresOn < todayISO(now) },
       cancelHours: PORTAL_CANCEL_HOURS,
+      /** O estúdio aceita pagamentos MB WAY no link (chave ifthenpay do estúdio, a antiga do servidor, ou a demonstração). */
+      canPayMbway: !!studio.ifthenpayMbwayKey || !!opts.mbway,
+      /** O estúdio tem a conta Stripe ligada e o servidor tem a Stripe (ou é a demonstração). */
+      canPayCard: !!studio.stripeAccountId && !!studio.stripeChargesEnabled && (opts.card ?? true),
       days: PORTAL_DAYS,
       // Faturas em aberto, com os dados para pagar (o valor e o número, nunca o detalhe das outras pessoas).
       invoices: sdb.all('invoices').filter((i) => i.clientId === client.id && i.status === 'pendente')
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
         .map((i) => ({ number: i.number, total: i.total, dueDate: i.dueDate, overdue: i.dueDate < todayISO(now), pay: paymentInfo(studio, i) })),
       mine: list.filter((x) => x.mine),
-      open: list.filter((x) => !x.mine && x.free > 0),
+      open,
+      modalities: portalModalities(sdb, client.id, todayISO(now), open),
     };
   },
   book(db: Db, token: string, now: Date, input: { key: string }) {
@@ -2239,12 +2480,12 @@ export const portal = {
     });
     return portal.view(db, token, now);
   },
-  cancel(db: Db, token: string, now: Date, input: { key: string }) {
+  cancel(db: Db, token: string, now: Date, input: { key: string }, opts: Pick<Ctx, 'sendEmails' | 'publicUrl'> = {}) {
     const { client, sdb } = portalClient(db, token);
     const x = portalSessions(sdb, client.id, now).find((y) => y.key === input?.key);
     if (!x || !x.mine) throw new ApiError(404, 'Não tens esta aula marcada.');
     if (!x.canCancel) throw new ApiError(409, `Já só podes desmarcar até ${PORTAL_CANCEL_HOURS} horas antes. Liga para o estúdio.`);
-    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId! };
+    const ctx: Ctx = { user: { id: 'cliente' } as PublicStaff, now, studioId: client.studioId!, ...opts };
     sdb.transaction(() => {
       const extra = sdb.all('bookings').find((b) => b.sessionKey === x.key && b.clientId === client.id && b.kind === 'extra');
       if (extra) sdb.remove('bookings', extra.id);
@@ -2253,10 +2494,355 @@ export const portal = {
         sdb.insert('bookings', { id: uid('bkg'), sessionKey: x.key, seriesId, date, clientId: client.id, kind: 'ausencia', createdAt: iso(ctx), createdBy: 'cliente' });
       }
       log(sdb, ctx, 'agenda', `${client.name} desmarcou ${x.modality} de ${ptDate(x.date)} às ${x.startTime} pelo link${x.own ? ': o lugar ficou livre' : ''}.`);
+      offerFreedSeat(sdb, ctx, x.key, client.id);
     });
     return portal.view(db, token, now);
   },
 };
+
+/**
+ * Um lugar ficou livre numa aula: oferece-o a quem está há mais tempo na lista de espera para essa modalidade,
+ * dia e período. Cria uma tarefa para a equipa e, com email configurado, envia já o link de marcações à pessoa.
+ */
+function offerFreedSeat(db: Db, ctx: Ctx, key: string, freedBy: string) {
+  const s = projectOne(db, key);
+  if (!s || s.cancelled) return null;
+  const [x] = decorate(db, [s]);
+  if (x.capacity - x.booked <= 0) return null;
+  const seated = new Set(seatedIds(s, db.all('attendance').filter((a) => a.sessionKey === key), db.all('bookings').filter((b) => b.sessionKey === key)));
+  const wd = isoWeekday(s.date), part = dayPartOf(s.startTime);
+  const entry = db.all('waitlist')
+    .filter((w) => w.status === 'à espera' && w.modalityId === s.modalityId && (w.weekday == null || w.weekday === wd) && (w.dayPart == null || w.dayPart === part)
+      && w.clientId !== freedBy && !seated.has(w.clientId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .find((w) => { const c = db.get('clients', w.clientId); return !!c && !c.anonymizedAt && c.status !== 'inativo'; });
+  if (!entry) return null;
+  const c = db.get('clients', entry.clientId)!;
+  const mod = db.get('modalities', s.modalityId)?.name ?? 'aula';
+  const when = `${ptDate(s.date)} às ${s.startTime}`;
+  const autoKey = `vaga:${key}:${c.id}`;
+  if (db.all('tasks').some((t) => t.automationKey === autoKey)) return null;
+  let emailed = false;
+  if (ctx.sendEmails && ctx.publicUrl && c.email) {
+    let token = c.bookingToken;
+    if (!token) { token = newToken(); db.update('clients', c.id, { bookingToken: token }); }
+    const st = currentStudio(db, ctx);
+    ctx.sendEmails([{
+      to: c.email, replyTo: st.email || undefined, fromName: st.name,
+      subject: `Abriu uma vaga: ${mod}, ${when}`,
+      text: `Olá ${c.name.split(' ')[0]}!\n\nEstavas na lista de espera e abriu um lugar em ${mod}, ${when}. Quem marcar primeiro fica com ele:\n${ctx.publicUrl.replace(/\/$/, '')}/marcar/${token}\n\nAté já,\n${st.name}`,
+    }]);
+    db.update('waitlist', entry.id, { status: 'contactado' });
+    emailed = true;
+  }
+  createTask(db, ctx, {
+    title: `Vaga libertada: oferecer a ${c.name}`,
+    description: `Abriu um lugar em ${mod}, ${when}. ${c.name.split(' ')[0]} é a primeira da lista de espera para esta aula.${emailed ? ' Já recebeu o link de marcações por email; confirma se marcou.' : ' Envia-lhe o link de marcações (ficha do cliente) ou liga.'}`,
+    priority: 'normal', assigneeId: null, clientId: c.id, dueDate: today(ctx), source: 'follow-up', automationKey: autoKey,
+  });
+  log(db, ctx, 'automacao', `Vaga em ${mod} (${when}) oferecida a ${c.name}, da lista de espera${emailed ? ' por email' : ''}.`);
+  return c.id;
+}
+
+/* ───────────────────────────── Pagamentos automáticos (ifthenpay) ───────────────────────────── */
+
+/** Quem fica como emissor dos recibos passados pelo aviso da ifthenpay. */
+export const IFTHENPAY_USER = 'ifthenpay';
+
+export type IfthenpayResult =
+  | { status: 'pago'; invoice: string; receipt: string }
+  | { status: 'já paga'; invoice: string }
+  | { status: 'ambígua'; invoices: string[] }
+  | { status: 'desconhecida' };
+
+/**
+ * Aviso de pagamento da ifthenpay (callback): um cliente pagou uma referência Multibanco.
+ * Procura a fatura em aberto do estúdio com essa entidade, referência e valor, marca-a como paga e emite o recibo.
+ * A chave anti-phishing é verificada antes, no servidor. Repetir o mesmo aviso não paga duas vezes.
+ */
+export function ifthenpayPaid(db: Db, now: Date, input: { entity: string; reference: string; amount: string | number; paidAt?: string }, opts: { studioId?: string } = {}): IfthenpayResult {
+  const entity = String(input.entity ?? '').trim();
+  const reference = String(input.reference ?? '').replace(/\D/g, '');
+  const amount = round2(Number(String(input.amount ?? '').replace(',', '.')));
+  if (!/^\d{5}$/.test(entity) || !/^\d{9}$/.test(reference) || !(amount > 0)) throw new ApiError(400, 'Aviso de pagamento incompleto.');
+  const refOf = (st: Studio, inv: Invoice) => paymentInfo(st, inv).multibanco?.reference.replace(/\D/g, '');
+  const hits: { st: Studio; inv: Invoice }[] = [];
+  for (const st of db.all('studios').filter((x) => x.mbEntity === entity && hasFeature(x.subscription, 'pagamentosAuto') && (!opts.studioId || x.id === opts.studioId))) {
+    const sdb = scopedDb(db, st.id);
+    for (const inv of sdb.all('invoices')) {
+      if (inv.status !== 'anulado' && round2(inv.total) === amount && refOf(st, inv) === reference) hits.push({ st, inv });
+    }
+  }
+  const open = hits.filter((h) => h.inv.status === 'pendente');
+  if (!open.length) {
+    const paid = hits.find((h) => h.inv.status === 'pago');
+    return paid ? { status: 'já paga', invoice: paid.inv.number } : { status: 'desconhecida' };
+  }
+  if (open.length > 1) {
+    // A referência só usa os últimos 4 dígitos do número da fatura: com duas faturas iguais em aberto, decide a equipa.
+    for (const { st, inv } of open) {
+      const sdb = scopedDb(db, st.id);
+      const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: st.id };
+      const autoKey = `mb:${reference}:${inv.id}`;
+      if (sdb.all('tasks').some((t) => t.automationKey === autoKey)) continue;
+      createTask(sdb, ctx, {
+        title: `Confirmar pagamento Multibanco de ${eurS(amount)}`,
+        description: `A ifthenpay avisou um pagamento na referência ${formatMbReference(reference)} (${eurS(amount)}), que serve a mais do que uma fatura em aberto (${open.map((h) => h.inv.number).join(', ')}). Vê no extrato qual foi e marca-a como paga.`,
+        priority: 'alta', assigneeId: null, clientId: inv.clientId, dueDate: today(ctx), source: 'follow-up', automationKey: autoKey,
+      });
+    }
+    return { status: 'ambígua', invoices: open.map((h) => h.inv.number) };
+  }
+  const { st, inv } = open[0];
+  const sdb = scopedDb(db, st.id);
+  const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: st.id };
+  const r = sdb.transaction(() => issueReceipt(sdb, ctx, inv, 'Multibanco', ', pago por Multibanco e confirmado pela ifthenpay'));
+  return { status: 'pago', invoice: inv.number, receipt: r.number };
+}
+
+/* ───────────────────────────── Pagamentos de cada estúdio ───────────────────────────── */
+
+/** Quem fica como emissor dos recibos dos pagamentos com cartão confirmados pela Stripe. */
+export const STRIPE_USER = 'stripe';
+
+/** Chaves e conta de pagamentos de um estúdio. Só para o servidor: nunca vão para a app. */
+export function studioSecrets(db: Db, studioId: string | null | undefined) {
+  const st = studioId ? db.get('studios', studioId) : undefined;
+  return {
+    mbwayKey: st?.ifthenpayMbwayKey || '',
+    antiPhishingKey: st?.ifthenpayAntiPhishingKey || '',
+    stripeAccountId: st?.stripeAccountId || '',
+    stripeChargesEnabled: !!st?.stripeChargesEnabled,
+    studio: st,
+  };
+}
+
+/** Guarda a conta Stripe criada para o estúdio (ainda sem poder receber até a Stripe aprovar). */
+export function stripeAccountSaved(db: Db, studioId: string, accountId: string) {
+  db.update('studios', studioId, { stripeAccountId: accountId, stripeChargesEnabled: false });
+}
+
+/** A Stripe avisou que a conta mudou (registo terminado, verificação, bloqueio). */
+export function stripeAccountUpdated(db: Db, accountId: string, chargesEnabled: boolean) {
+  const st = db.all('studios').find((s) => s.stripeAccountId === accountId);
+  if (!st) return null;
+  if (!!st.stripeChargesEnabled !== chargesEnabled) {
+    db.update('studios', st.id, { stripeChargesEnabled: chargesEnabled });
+    const ctx: Ctx = { user: { id: STRIPE_USER, name: 'Stripe' } as PublicStaff, now: new Date(), studioId: st.id };
+    log(scopedDb(db, st.id), ctx, 'pagamento', chargesEnabled ? 'Pagamentos com cartão ligados: a Stripe aprovou a conta do estúdio.' : 'A Stripe suspendeu os pagamentos com cartão deste estúdio.');
+  }
+  return st.id;
+}
+
+/** Comissão da Welly num pagamento, em cêntimos (0 enquanto a percentagem for 0). */
+export const platformFeeCents = (amountCents: number, feePercent: number) => (feePercent > 0 ? Math.round((amountCents * feePercent) / 100) : 0);
+
+/** Confirma que a fatura é do cliente, está por pagar e o estúdio aceita cartão; devolve o que pedir à Stripe. */
+export function cardPrepare(db: Db, token: string, input: { invoice: string }) {
+  const { client, sdb, studio } = portalClient(db, token);
+  if (!studio.stripeAccountId || !studio.stripeChargesEnabled) throw new ApiError(404, 'Este estúdio ainda não aceita cartão pelo link.');
+  const inv = sdb.all('invoices').find((i) => i.clientId === client.id && i.number === String(input?.invoice ?? ''));
+  if (!inv || inv.status !== 'pendente') throw new ApiError(404, 'Esta fatura já não está por pagar.');
+  return {
+    invoiceId: inv.id, studioId: studio.id, accountId: studio.stripeAccountId, amountCents: Math.round(inv.total * 100),
+    description: `${studio.name} · ${inv.number}`.slice(0, 100), email: client.email || undefined,
+  };
+}
+
+/** Pagamento com cartão confirmado (aviso da Stripe): marca a fatura como paga e emite o recibo, uma só vez. */
+export function cardPaid(db: Db, now: Date, input: { studioId: string; invoiceId: string; accountId?: string }) {
+  const st = db.get('studios', input.studioId);
+  if (!st) return { status: 'desconhecida' as const };
+  // O aviso tem de vir da conta deste estúdio.
+  if (input.accountId && st.stripeAccountId !== input.accountId) return { status: 'desconhecida' as const };
+  const sdb = scopedDb(db, st.id);
+  return sdb.transaction(() => {
+    const inv = sdb.get('invoices', input.invoiceId);
+    if (!inv) return { status: 'desconhecida' as const };
+    if (inv.status !== 'pendente') return { status: 'já paga' as const, invoice: inv.number };
+    const ctx: Ctx = { user: { id: STRIPE_USER } as PublicStaff, now, studioId: st.id };
+    const r = issueReceipt(sdb, ctx, inv, 'Cartão', ', pago com cartão pelo link do cliente');
+    return { status: 'pago' as const, invoice: inv.number, receipt: r.number };
+  });
+}
+
+const mask = (v: string | null | undefined) => (v ? `••••${v.slice(-4)}` : '');
+
+const payments = {
+  /** Estado dos pagamentos do estúdio, sem mostrar as chaves (só os 4 últimos caracteres). */
+  status(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    const stripeAvailable = !!ctx.demo || !!ctx.payments?.stripe;
+    return {
+      demo: !!ctx.demo,
+      ifthenpay: {
+        entity: s.mbEntity, subEntity: s.mbSubEntity,
+        mbwayKey: mask(s.ifthenpayMbwayKey), antiPhishingKey: mask(s.ifthenpayAntiPhishingKey),
+        legacyMbway: !!ctx.payments?.legacyMbway,
+        callbackPath: `/api/ifthenpay/callback/${s.id}`,
+        autoConfirm: hasFeature(s.subscription, 'pagamentosAuto'),
+      },
+      stripe: {
+        available: stripeAvailable,
+        account: s.stripeAccountId ? mask(s.stripeAccountId) : '',
+        state: !s.stripeAccountId ? 'desligado' as const : s.stripeChargesEnabled ? 'ligado' as const : 'por terminar' as const,
+        feePercent: ctx.payments?.feePercent ?? 0,
+      },
+    };
+  },
+  /** Guarda as chaves ifthenpay do estúdio. Campo vazio = fica como está; `null` = apaga. */
+  setIfthenpay(db: Db, ctx: Ctx, input: { mbwayKey?: string | null; antiPhishingKey?: string | null }) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    const patch: Partial<Studio> = {};
+    const clean = (v: string) => v.replace(/\s+/g, '');
+    if (input.mbwayKey === null) patch.ifthenpayMbwayKey = null;
+    else if (input.mbwayKey) {
+      const k = clean(input.mbwayKey);
+      if (!/^[A-Za-z0-9-]{6,64}$/.test(k)) throw new ApiError(400, 'A chave MB WAY não parece certa. Copia-a do backoffice da ifthenpay (ex.: ABC-123456).');
+      patch.ifthenpayMbwayKey = k;
+    }
+    if (input.antiPhishingKey === null) patch.ifthenpayAntiPhishingKey = null;
+    else if (input.antiPhishingKey) {
+      const k = clean(input.antiPhishingKey);
+      if (k.length < 8 || k.length > 128) throw new ApiError(400, 'A chave anti-phishing tem de ter entre 8 e 128 caracteres.');
+      patch.ifthenpayAntiPhishingKey = k;
+    }
+    if (Object.keys(patch).length) {
+      db.update('studios', s.id, patch);
+      log(db, ctx, 'pagamento', `${ctx.user.name} atualizou as chaves da ifthenpay.`);
+    }
+    return payments.status(db, ctx);
+  },
+  /** Só na demonstração: simula a ligação à Stripe (o registo a sério é feito no servidor). */
+  stripeDemo(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    if (!ctx.demo) throw new ApiError(400, 'Liga a conta Stripe pelo botão «Ligar pagamentos».');
+    const s = currentStudio(db, ctx);
+    db.update('studios', s.id, { stripeAccountId: `acct_demo${s.id.slice(-6)}`, stripeChargesEnabled: true });
+    log(db, ctx, 'pagamento', `${ctx.user.name} ligou os pagamentos com cartão (demonstração).`);
+    return payments.status(db, ctx);
+  },
+  /** Desliga a conta Stripe deste estúdio na Welly (a conta continua a existir na Stripe). */
+  stripeDisconnect(db: Db, ctx: Ctx) {
+    requireAdmin(ctx, 'os pagamentos do estúdio');
+    const s = currentStudio(db, ctx);
+    db.update('studios', s.id, { stripeAccountId: null, stripeChargesEnabled: false });
+    log(db, ctx, 'pagamento', `${ctx.user.name} desligou os pagamentos com cartão.`);
+    return payments.status(db, ctx);
+  },
+};
+
+/* ───────────────────────────── MB WAY pelo link do cliente ───────────────────────────── */
+
+/** Telemóvel português de 9 dígitos (aceita +351 e espaços). */
+export function mbwayPhone(raw: string): string | null {
+  const d = String(raw ?? '').replace(/\D/g, '').replace(/^00351|^351/, '');
+  return /^9\d{8}$/.test(d) ? d : null;
+}
+
+/** Confirma que a fatura é do cliente e está por pagar, e devolve o pedido a fazer à ifthenpay. */
+export function mbwayPrepare(db: Db, token: string, input: { invoice: string; phone: string }) {
+  const { client, sdb, studio } = portalClient(db, token);
+  const inv = sdb.all('invoices').find((i) => i.clientId === client.id && i.number === String(input?.invoice ?? ''));
+  if (!inv || inv.status !== 'pendente') throw new ApiError(404, 'Esta fatura já não está por pagar.');
+  const phone = mbwayPhone(input?.phone);
+  if (!phone) throw new ApiError(400, 'Indica o teu telemóvel com MB WAY (9 dígitos).');
+  return {
+    invoiceId: inv.id, clientId: client.id, studioId: studio.id, phone,
+    orderId: inv.number.replace(/\D/g, '').slice(-15), amount: inv.total.toFixed(2),
+    description: `${studio.name} · ${inv.number}`.slice(0, 100), email: client.email || undefined,
+  };
+}
+
+/** Guarda o pedido feito (só os 3 últimos dígitos do telemóvel). */
+export function mbwayRecord(db: Db, now: Date, p: ReturnType<typeof mbwayPrepare>, requestId: string) {
+  const sdb = scopedDb(db, p.studioId);
+  const row: MbwayRequest = {
+    id: uid('mbw'), invoiceId: p.invoiceId, clientId: p.clientId, requestId, phone: `•••••${p.phone.slice(-3)}`,
+    amount: Number(p.amount), status: 'pendente', createdAt: now.toISOString(), paidAt: null,
+  };
+  sdb.insert('mbway', row);
+  return row;
+}
+
+/** Pedido MB WAY de um cliente, pelo segredo do link. */
+export function mbwayOwn(db: Db, token: string, requestId: string) {
+  const { client, sdb } = portalClient(db, token);
+  const row = sdb.all('mbway').find((r) => r.requestId === requestId && r.clientId === client.id);
+  if (!row) throw new ApiError(404, 'Pedido MB WAY desconhecido.');
+  return row;
+}
+
+/** Pagamento MB WAY confirmado: marca a fatura como paga e emite o recibo (uma só vez). */
+export function mbwayPaid(db: Db, now: Date, requestId: string) {
+  const row = db.all('mbway').find((r) => r.requestId === requestId);
+  if (!row || !row.studioId) return { status: 'desconhecido' as const };
+  const sdb = scopedDb(db, row.studioId);
+  return sdb.transaction(() => {
+    if (row.status === 'pago') return { status: 'já paga' as const };
+    sdb.update('mbway', row.id, { status: 'pago', paidAt: now.toISOString() });
+    const inv = sdb.get('invoices', row.invoiceId);
+    if (!inv || inv.status !== 'pendente') return { status: 'já paga' as const };
+    const ctx: Ctx = { user: { id: IFTHENPAY_USER } as PublicStaff, now, studioId: row.studioId! };
+    const r = issueReceipt(sdb, ctx, inv, 'MB WAY', ', pago por MB WAY pelo link do cliente');
+    return { status: 'pago' as const, receipt: r.number };
+  });
+}
+
+/** O cliente recusou ou deixou expirar o pedido. */
+export function mbwayClosed(db: Db, requestId: string, status: 'recusado' | 'expirado') {
+  const row = db.all('mbway').find((r) => r.requestId === requestId);
+  if (row && row.studioId && row.status === 'pendente') scopedDb(db, row.studioId).update('mbway', row.id, { status });
+}
+
+/* ───────────────────────────── Calendários para subscrever (iCalendar) ───────────────────────────── */
+
+/** Dias para trás e para a frente que entram no calendário subscrito. */
+const ICS_PAST = 14, ICS_AHEAD = 90;
+
+/** Aulas do cliente (as fixas e as marcadas pelo link, sem as desmarcadas), para o calendário do telemóvel. */
+export function clientCalendar(db: Db, token: string, now: Date): string {
+  const { client, sdb, studio } = portalClient(db, token);
+  const from = addDays(todayISO(now), -ICS_PAST), to = addDays(todayISO(now), ICS_AHEAD);
+  const books = sdb.all('bookings').filter((b) => b.clientId === client.id);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m.name]));
+  const tchs = new Map(sdb.all('teachers').map((t) => [t.id, t.name.split(' ')[0]]));
+  const events: IcsEvent[] = projectSessions(sdb, from, to)
+    .filter((s) => {
+      const away = books.some((b) => b.sessionKey === s.key && b.kind === 'ausencia');
+      const extra = books.some((b) => b.sessionKey === s.key && b.kind === 'extra');
+      return (s.clientIds.includes(client.id) && !away) || extra;
+    })
+    .map((s) => ({
+      uid: `${s.key}-${client.id}`, date: s.date, start: s.startTime, end: s.endTime, cancelled: s.cancelled,
+      title: `${mods.get(s.modalityId) ?? 'Aula'} · ${studio.name}`, location: [s.room, studio.address, studio.city].filter(Boolean).join(', '),
+      description: `Com ${tchs.get(s.teacherId) ?? 'a equipa'}. Para desmarcar usa o teu link de marcações.`,
+    }));
+  return buildIcs(`${studio.name} · as minhas aulas`, events, now);
+}
+
+/** Aulas de um professor (com as substituições do dia), para o calendário do telemóvel. */
+export function teacherCalendar(db: Db, token: string, now: Date): string {
+  const t = String(token ?? '');
+  const teacher = t.length >= 24 ? db.all('teachers').find((x) => x.calendarToken === t) : undefined;
+  if (!teacher || !teacher.studioId) throw new ApiError(404, 'Este calendário já não existe.');
+  const sdb = scopedDb(db, teacher.studioId);
+  const studio = must(db.get('studios', teacher.studioId), 'Estúdio');
+  if (!hasFeature(studio.subscription, 'calendario')) throw new ApiError(404, 'Este calendário já não está ativo.');
+  const from = addDays(todayISO(now), -ICS_PAST), to = addDays(todayISO(now), ICS_AHEAD);
+  const mods = new Map(sdb.all('modalities').map((m) => [m.id, m.name]));
+  const events: IcsEvent[] = decorate(sdb, projectSessions(sdb, from, to))
+    .filter((s) => s.teacherId === teacher.id)
+    .map((s) => ({
+      uid: `${s.key}-${teacher.id}`, date: s.date, start: s.startTime, end: s.endTime, cancelled: s.cancelled,
+      title: `${mods.get(s.modalityId) ?? 'Aula'}${s.originalTeacherId !== teacher.id ? ' (substituição)' : ''}`,
+      location: [s.room, studio.name].filter(Boolean).join(', '),
+      description: `${s.booked} de ${s.capacity} lugares ocupados.`,
+    }));
+  return buildIcs(`${studio.name} · aulas de ${teacher.name.split(' ')[0]}`, events, now);
+}
 
 /* ───────────────────────────── Lembretes automáticos ───────────────────────────── */
 
@@ -2266,6 +2852,17 @@ export const REMIND_PAYMENT_HOUR = 10;
 /** Dias entre lembretes da mesma fatura, e o máximo de lembretes por fatura. */
 const REMIND_PAYMENT_EVERY = 7;
 const REMIND_PAYMENT_MAX = 3;
+/** Hora dos parabéns (de manhã, para chegar no próprio dia). */
+export const REMIND_BIRTHDAY_HOUR = 9;
+/** Tamanho máximo do texto da oferta de anos. */
+const BIRTHDAY_GIFT_MAX = 140;
+
+/** O dia de anos este ano (quem faz anos a 29 de fevereiro, nos anos comuns, recebe a 28). */
+export function birthdayThisYear(birthDate: string, year: number): string {
+  const md = birthDate.slice(5, 10);
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return `${year}-${md === '02-29' && !leap ? '02-28' : md}`;
+}
 
 interface PlannedReminder {
   kind: Reminder['kind'];
@@ -2323,7 +2920,36 @@ function plannedReminders(db: Db, ctx: Ctx): PlannedReminder[] {
       text: `Olá ${c.name.split(' ')[0]},\n\num lembrete simpático: a fatura ${inv.number}, de ${amount}, venceu a ${ptDate(inv.dueDate)} e ainda está em aberto.\n\nPodes pagar:\n${paymentText(st, inv)}\n\nSe já pagaste, ignora esta mensagem. Obrigado!${sign}`,
     });
   }
+
+  for (const c of clients.values()) {
+    if (!c.birthDate || c.status === 'inativo' || birthdayThisYear(c.birthDate, Number(t.slice(0, 4))) !== t) continue;
+    const year = t.slice(0, 4);
+    if (sent.some((r) => r.kind === 'aniversario' && r.ref === year && r.clientId === c.id)) continue;
+    out.push({ kind: 'aniversario', ref: year, clientId: c.id, clientName: c.name, to: c.email, ...birthdayEmail(st, c) });
+  }
   return out;
+}
+
+/** Email de parabéns. A oferta só vai para quem aceitou comunicações do estúdio. */
+function birthdayEmail(st: Studio, c: Client): { subject: string; text: string } {
+  const first = c.name.split(' ')[0];
+  const gift = st.birthdayGift?.trim() && c.consentMarketing
+    ? `\n\nPara festejar, temos um miminho para ti: ${st.birthdayGift.trim().replace(/\.$/, '')}. É só dizeres na receção.` : '';
+  return {
+    subject: `Parabéns, ${first}!`,
+    text: `Olá ${first}!\n\nHoje o dia é teu: toda a equipa do ${st.name} te deseja um feliz aniversário, com muita saúde e boas aulas.${gift}\n\nUm abraço,\n${st.name}${st.phone ? `\n${st.phone}` : ''}`,
+  };
+}
+
+/** Exemplo de parabéns para a pré-visualização: o próximo aniversário (com consentimento, para mostrar a oferta). */
+function birthdaySample(db: Db, ctx: Ctx): PlannedReminder | null {
+  const st = currentStudio(db, ctx);
+  const t = today(ctx);
+  const next = (c: Client) => { const b = birthdayThisYear(c.birthDate!, Number(t.slice(0, 4))); return b >= t ? b : birthdayThisYear(c.birthDate!, Number(t.slice(0, 4)) + 1); };
+  const c = db.all('clients')
+    .filter((x) => !x.anonymizedAt && x.email && x.birthDate && x.status !== 'inativo')
+    .sort((a, b) => Number(b.consentMarketing) - Number(a.consentMarketing) || next(a).localeCompare(next(b)))[0];
+  return c ? { kind: 'aniversario', ref: next(c).slice(0, 4), clientId: c.id, clientName: c.name, to: c.email, ...birthdayEmail(st, c) } : null;
 }
 
 const reminders = {
@@ -2336,21 +2962,33 @@ const reminders = {
     return {
       remindClasses: !!st.remindClasses,
       remindPayments: !!st.remindPayments,
+      remindBirthdays: !!st.remindBirthdays,
+      birthdayGift: st.birthdayGift ?? '',
+      birthdayHour: REMIND_BIRTHDAY_HOUR,
+      birthdaysThisWeek: db.all('clients')
+        .filter((c) => !c.anonymizedAt && c.email && c.birthDate && c.status !== 'inativo')
+        .filter((c) => { const t = today(ctx); const b = birthdayThisYear(c.birthDate!, Number(t.slice(0, 4))); return b >= t && b <= addDays(t, 6); }).length,
       canSend: !!ctx.sendEmails,
       classHour: REMIND_CLASS_HOUR,
       paymentHour: REMIND_PAYMENT_HOUR,
       planned: planned.map(({ text: _t, ...r }) => { void _t; return r; }),
-      sample: { aula: planned.find((r) => r.kind === 'aula') ?? null, pagamento: planned.find((r) => r.kind === 'pagamento') ?? null },
+      sample: {
+        aula: planned.find((r) => r.kind === 'aula') ?? null,
+        pagamento: planned.find((r) => r.kind === 'pagamento') ?? null,
+        aniversario: birthdaySample(db, ctx),
+      },
       recent: recent.slice(0, 10).map((r) => ({ ...r, clientName: names.get(r.clientId) ?? '—' })),
       sentThisWeek: recent.filter((r) => r.sentAt.slice(0, 10) >= addDays(today(ctx), -6)).length,
     };
   },
-  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean }) {
+  settings(db: Db, ctx: Ctx, input: { remindClasses?: boolean; remindPayments?: boolean; remindBirthdays?: boolean; birthdayGift?: string }) {
     requireAdmin(ctx, 'alterações aos lembretes');
     const st = currentStudio(db, ctx);
     const patch: Partial<Studio> = {};
     if (typeof input.remindClasses === 'boolean') patch.remindClasses = input.remindClasses;
     if (typeof input.remindPayments === 'boolean') patch.remindPayments = input.remindPayments;
+    if (typeof input.remindBirthdays === 'boolean') patch.remindBirthdays = input.remindBirthdays;
+    if (typeof input.birthdayGift === 'string') patch.birthdayGift = input.birthdayGift.trim().slice(0, BIRTHDAY_GIFT_MAX);
     db.update('studios', st.id, patch);
     return reminders.preview(db, ctx);
   },
@@ -2363,15 +3001,237 @@ const reminders = {
     const st = currentStudio(db, ctx);
     const hour = ctx.now.getHours();
     const due = plannedReminders(db, ctx).filter((r) =>
-      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR : st.remindPayments && hour >= REMIND_PAYMENT_HOUR);
+      r.kind === 'aula' ? st.remindClasses && hour >= REMIND_CLASS_HOUR
+        : r.kind === 'pagamento' ? st.remindPayments && hour >= REMIND_PAYMENT_HOUR
+          : st.remindBirthdays && hour >= REMIND_BIRTHDAY_HOUR);
     if (!due.length) return { sent: 0 };
     db.transaction(() => {
       for (const r of due) db.insert('reminders', { id: uid('rmd'), kind: r.kind, ref: r.ref, clientId: r.clientId, to: r.to, sentAt: iso(ctx) });
     });
     ctx.sendEmails(due.map((r) => ({ to: r.to, subject: r.subject, text: r.text, replyTo: st.email || undefined, fromName: st.name })));
-    const n = { aula: due.filter((r) => r.kind === 'aula').length, pagamento: due.filter((r) => r.kind === 'pagamento').length };
-    log(db, ctx, 'automacao', `Lembretes enviados por email: ${[n.aula && `${n.aula} de aulas`, n.pagamento && `${n.pagamento} de pagamentos`].filter(Boolean).join(' e ')}.`);
+    const n = (k: Reminder['kind']) => due.filter((r) => r.kind === k).length;
+    const parts = [n('aula') && `${n('aula')} de aulas`, n('pagamento') && `${n('pagamento')} de pagamentos`, n('aniversario') && `${n('aniversario')} de parabéns`].filter(Boolean);
+    log(db, ctx, 'automacao', `Lembretes enviados por email: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : parts[0]}.`);
     return { sent: due.length };
+  },
+};
+
+/* ───────────────────────────── Relatório mensal ───────────────────────────── */
+
+/** Dia e hora a partir dos quais sai o relatório do mês anterior. */
+export const REPORT_DAY = 1;
+export const REPORT_HOUR = 8;
+
+// Separador de milhares sempre (o pt-PT omite-o nos números de 4 dígitos: «4039 €» → «4 039 €»).
+const eurTxt = (n: number) => `${Math.round(n).toLocaleString('pt-PT', { useGrouping: 'always' as unknown as boolean })} €`;
+const signedEur = (n: number) => (n < -0.5 ? `−${eurTxt(Math.abs(n))}` : eurTxt(Math.max(0, n)));
+const pctTxt = (n: number | null) => (n === null ? '—' : `${Math.round(n * 100)} %`);
+const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+/** Diferença em texto curto: «+12 %», «−3 pp», «igual». */
+function delta(now: number, before: number, kind: 'pct' | 'pp' | 'n'): string {
+  if (kind === 'pp') { const d = Math.round((now - before) * 100); return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)} pp`; }
+  if (kind === 'n') { const d = Math.round(now - before); return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`; }
+  if (!before) return now ? 'novo' : 'igual';
+  const d = Math.round(((now - before) / Math.abs(before)) * 100);
+  return d === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(d)} %`;
+}
+
+/** Os números de um mês fechado, para o relatório: dinheiro, clientes, aulas, metas e o que pede atenção. */
+function monthlyReport(db: Db, ctx: Ctx, month: string) {
+  const st = currentStudio(db, ctx);
+  const { from, to } = monthBounds(month);
+  const pm = prevMonth(month);
+  const stats = monthStats(db, month, to), prevStats = monthStats(db, pm, monthBounds(pm).to);
+  const health = monthHealth(db, month, to);
+  const profit = profitFor(db, ctx, month), prevProfit = profitFor(db, ctx, pm);
+  const goal = db.get('goals', `${ctx.studioId}@${month}`);
+  const sessions = projectSessions(db, from, to);
+  const clients = db.all('clients').filter((c) => !c.anonymizedAt);
+  const t = today(ctx);
+  const pending = db.all('invoices').filter((i) => i.status === 'pendente');
+  const overdue = pending.filter((i) => i.dueDate < t);
+  const statsBy = statsByClient(db);
+  const mods = new Map(db.all('modalities').map((m) => [m.id, m.name]));
+  const teacherRows = db.all('teachers')
+    .map((tc) => ({ name: tc.name, done: payrollFor(ctx, tc, sessions, month).sessionsDone }))
+    .filter((x) => x.done > 0).sort((a, b) => b.done - a.done);
+  return {
+    month, label: monthName(month), studio: st.name,
+    money: {
+      collected: stats.revenue, prevCollected: prevStats.revenue,
+      expenses: profit.expenses, teachers: profit.teachers, profit: profit.profit, prevProfit: prevProfit.profit, margin: profit.margin,
+      issued: health.collection.issued, collectionRate: health.collection.rate,
+      pendingNow: round2(pending.reduce((n, i) => n + i.total, 0)),
+      overdueNow: round2(overdue.reduce((n, i) => n + i.total, 0)), overdueCount: overdue.length,
+    },
+    clients: {
+      active: clients.filter((c) => c.status === 'ativo').length,
+      trials: clients.filter((c) => c.status === 'experimental').length,
+      newClients: stats.newClients, prevNew: prevStats.newClients,
+      left: clients.filter((c) => c.leavingOn && c.leavingOn >= from && c.leavingOn <= to).length,
+      retention: health.retention.rate,
+    },
+    classes: {
+      given: sessions.filter((x) => !x.cancelled).length, cancelled: sessions.filter((x) => x.cancelled).length,
+      occupancy: stats.occupancy, prevOccupancy: prevStats.occupancy, attendance: health.attendance.rate,
+      top: stats.byModality.slice(0, 3).map((m) => ({ name: mods.get(m.modalityId) ?? 'Aula', rate: m.rate })),
+      teachers: teacherRows,
+    },
+    goals: goal ? [
+      { label: 'Recebido', target: eurTxt(goal.revenue), actual: eurTxt(stats.revenue), hit: stats.revenue >= goal.revenue },
+      { label: 'Clientes novos', target: String(goal.newClients), actual: String(stats.newClients), hit: stats.newClients >= goal.newClients },
+      { label: 'Ocupação', target: pctTxt(goal.occupancy), actual: pctTxt(stats.occupancy), hit: stats.occupancy >= goal.occupancy },
+    ] : [],
+    attention: {
+      overdue: overdue.length,
+      atRisk: clients.filter((c) => c.status === 'ativo' && (statsBy.get(c.id)?.absenceStreak ?? 0) >= 2).length,
+      packsLow: clients.filter((c) => c.status !== 'inativo' && statsBy.get(c.id)?.pack && packState(statsBy.get(c.id)!.pack!, t).attention).length,
+      waiting: db.all('waitlist').filter((w) => w.status === 'à espera').length,
+    },
+  };
+}
+type MonthlyReport = ReturnType<typeof monthlyReport>;
+
+const escHtml = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** O relatório como email: assunto, texto simples e HTML com estilos em linha (funciona no Gmail e no Outlook). */
+function renderReport(r: MonthlyReport, publicUrl?: string) {
+  const m = r.money, c = r.clients, k = r.classes, a = r.attention;
+  const label = r.label.replace(/^./, (x) => x.toUpperCase());
+  const subject = `${r.studio} · relatório de ${r.label}`;
+  const attention = [
+    a.overdue && `${a.overdue} ${a.overdue === 1 ? 'fatura em atraso' : 'faturas em atraso'} (${eurTxt(m.overdueNow)})`,
+    a.atRisk && `${a.atRisk} ${a.atRisk === 1 ? 'cliente com faltas seguidas' : 'clientes com faltas seguidas'}`,
+    a.packsLow && `${a.packsLow} ${a.packsLow === 1 ? 'pack a acabar' : 'packs a acabar'}`,
+    a.waiting && `${a.waiting} ${a.waiting === 1 ? 'pessoa' : 'pessoas'} na lista de espera`,
+  ].filter(Boolean) as string[];
+  const app = publicUrl ? publicUrl.replace(/\/$/, '') : '';
+
+  const lines = [
+    `${label} em ${r.studio}`,
+    '',
+    'DINHEIRO',
+    `Recebido: ${eurTxt(m.collected)} (${delta(m.collected, m.prevCollected, 'pct')} face ao mês anterior)`,
+    `Despesas: ${eurTxt(m.expenses)} · Professores: ${eurTxt(m.teachers)}`,
+    `Resultado: ${signedEur(m.profit)}${m.margin !== null && m.profit > 0 ? ` (margem de ${pctTxt(m.margin)})` : ''} · mês anterior: ${signedEur(m.prevProfit)}`,
+    `Faturado no mês: ${eurTxt(m.issued)}, ${pctTxt(m.collectionRate)} já pago. Por receber hoje: ${eurTxt(m.pendingNow)}.`,
+    '',
+    'CLIENTES',
+    `Ativos: ${c.active} · Em aula experimental: ${c.trials}`,
+    `Novos no mês: ${c.newClients} (${delta(c.newClients, c.prevNew, 'n')}) · Saídas: ${c.left}`,
+    `Voltaram do mês anterior: ${pctTxt(c.retention)}`,
+    '',
+    'AULAS',
+    `Dadas: ${k.given}${k.cancelled ? ` · Canceladas: ${k.cancelled}` : ''}`,
+    `Ocupação: ${pctTxt(k.occupancy)} (${delta(k.occupancy, k.prevOccupancy, 'pp')}) · Assiduidade: ${pctTxt(k.attendance)}`,
+    ...(k.top.length ? [`Mais cheias: ${k.top.map((x) => `${x.name} ${pctTxt(x.rate)}`).join(', ')}`] : []),
+    ...(k.teachers.length ? [`Por professor: ${k.teachers.map((x) => `${x.name.split(' ')[0]} ${x.done}`).join(', ')}`] : []),
+    ...(r.goals.length ? ['', 'METAS', ...r.goals.map((g) => `${g.hit ? '✓' : '·'} ${g.label}: ${g.actual} de ${g.target}`)] : []),
+    '',
+    'A PEDIR ATENÇÃO',
+    ...(attention.length ? attention.map((x) => `· ${x}`) : ['Nada pendente. Bom mês!']),
+    ...(app ? ['', `Abrir o Welly: ${app}`] : []),
+    '',
+    'Relatório automático do Welly. Para deixar de o receber, desliga-o na ficha do estúdio.',
+  ];
+
+  const ink = '#3C315B', muted = '#706B85', soft = '#F3F1F7', lilac = '#AB9FF2', loss = '#A63E6C';
+  const tile = (title: string, value: string, note: string, color = ink) =>
+    `<td style="width:33%;padding:6px;vertical-align:top"><div style="background:${soft};border-radius:16px;padding:14px 16px">
+      <div style="font-size:12px;color:${muted}">${escHtml(title)}</div>
+      <div style="font-size:22px;font-weight:600;color:${color};margin-top:4px">${escHtml(value)}</div>
+      <div style="font-size:12px;color:${muted};margin-top:2px">${escHtml(note)}</div></div></td>`;
+  const section = (title: string, rows: Array<[string, string]>) => `
+    <h2 style="font-size:14px;color:${ink};margin:24px 0 8px">${escHtml(title)}</h2>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px">
+      ${rows.map(([k2, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #E5E2EC;color:${muted}">${escHtml(k2)}</td><td style="padding:8px 0;border-top:1px solid #E5E2EC;color:${ink};text-align:right;font-weight:500">${escHtml(v)}</td></tr>`).join('')}
+    </table>`;
+  const html = `<!doctype html><html lang="pt-PT"><body style="margin:0;background:#FFFDF8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${ink}">
+  <div style="max-width:600px;margin:0 auto;padding:28px 20px">
+    <div style="font-size:13px;color:${muted}">${escHtml(r.studio)} · relatório mensal</div>
+    <h1 style="font-size:26px;margin:6px 0 18px;color:${ink}">${escHtml(label)}</h1>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 -6px"><tr>
+      ${tile('Recebido', eurTxt(m.collected), `${delta(m.collected, m.prevCollected, 'pct')} face ao mês anterior`)}
+      ${tile('Resultado', signedEur(m.profit), m.profit < 0 ? 'prejuízo no mês' : m.margin !== null ? `margem de ${pctTxt(m.margin)}` : 'sem receita', m.profit < 0 ? loss : ink)}
+      ${tile('Ocupação', pctTxt(k.occupancy), `${delta(k.occupancy, k.prevOccupancy, 'pp')} face ao mês anterior`)}
+    </tr></table>
+    ${section('Dinheiro', [
+      ['Recebido', eurTxt(m.collected)], ['Despesas', eurTxt(m.expenses)], ['Professores', eurTxt(m.teachers)],
+      ['Resultado', signedEur(m.profit)], ['Faturado no mês', `${eurTxt(m.issued)} · ${pctTxt(m.collectionRate)} pago`], ['Por receber hoje', eurTxt(m.pendingNow)],
+    ])}
+    ${section('Clientes', [
+      ['Ativos', String(c.active)], ['Em aula experimental', String(c.trials)], ['Novos no mês', `${c.newClients} (${delta(c.newClients, c.prevNew, 'n')})`],
+      ['Saídas', String(c.left)], ['Voltaram do mês anterior', pctTxt(c.retention)],
+    ])}
+    ${section('Aulas', [
+      ['Dadas', `${k.given}${k.cancelled ? ` · ${k.cancelled} canceladas` : ''}`], ['Assiduidade', pctTxt(k.attendance)],
+      ...k.top.map((x, i) => [i === 0 ? 'Mais cheias' : '', `${x.name} · ${pctTxt(x.rate)}`] as [string, string]),
+      ...(k.teachers.length ? [['Aulas por professor', k.teachers.map((x) => `${x.name.split(' ')[0]} ${x.done}`).join(' · ')] as [string, string]] : []),
+    ])}
+    ${r.goals.length ? section('Metas', r.goals.map((g) => [`${g.hit ? '✓ ' : ''}${g.label}`, `${g.actual} de ${g.target}`] as [string, string])) : ''}
+    <h2 style="font-size:14px;color:${ink};margin:24px 0 8px">A pedir atenção</h2>
+    <div style="background:${attention.length ? '#FBEFF4' : soft};border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6">
+      ${attention.length ? attention.map((x) => `• ${escHtml(x)}`).join('<br>') : 'Nada pendente. Bom mês!'}
+    </div>
+    ${app ? `<p style="margin:24px 0 0"><a href="${escHtml(app)}" style="display:inline-block;background:${lilac};color:${ink};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px">Abrir o Welly</a></p>` : ''}
+    <p style="font-size:12px;color:${muted};margin-top:28px">Relatório automático do Welly. Para deixar de o receber, desliga-o na ficha do estúdio.</p>
+  </div></body></html>`;
+  return { subject, text: lines.join('\n'), html };
+}
+
+/** Quem recebe: os administradores do estúdio com email. */
+const reportRecipients = (db: Db, ctx: Ctx) => db.all('staff')
+  .filter((s) => membershipIn(s, ctx.studioId)?.role === 'admin' && /^\S+@\S+\.\S+$/.test(s.email ?? ''))
+  .map((s) => ({ name: s.name, email: s.email }));
+
+function sendReport(db: Db, ctx: Ctx, month: string) {
+  const to = reportRecipients(db, ctx);
+  if (!to.length) throw new ApiError(400, 'Nenhum administrador deste estúdio tem email.');
+  const st = currentStudio(db, ctx);
+  const mail = renderReport(monthlyReport(db, ctx, month), ctx.publicUrl);
+  ctx.sendEmails!(to.map((r) => ({ to: r.email, subject: mail.subject, text: mail.text, html: mail.html, fromName: `Welly · ${st.name}` })));
+  db.update('studios', st.id, { lastReportMonth: month });
+  return to.length;
+}
+
+const report = {
+  /** O relatório de um mês (por omissão o anterior), as opções e quem o recebe. Só administradores. */
+  preview(db: Db, ctx: Ctx, input: { month?: string } = {}) {
+    requireAdmin(ctx, 'a consulta do relatório mensal');
+    const st = currentStudio(db, ctx);
+    const month = isMonth(input.month) ? input.month : prevMonth(today(ctx).slice(0, 7));
+    const data = monthlyReport(db, ctx, month);
+    return {
+      month, data, ...renderReport(data, ctx.publicUrl),
+      monthlyReport: !!st.monthlyReport, lastReportMonth: st.lastReportMonth ?? null,
+      recipients: reportRecipients(db, ctx), canSend: !!ctx.sendEmails, day: REPORT_DAY, hour: REPORT_HOUR,
+    };
+  },
+  settings(db: Db, ctx: Ctx, input: { monthlyReport: boolean }) {
+    requireAdmin(ctx, 'alterações ao relatório mensal');
+    const st = currentStudio(db, ctx);
+    db.update('studios', st.id, { monthlyReport: !!input.monthlyReport });
+    return { monthlyReport: !!input.monthlyReport };
+  },
+  /** Envia já o relatório de um mês aos administradores. */
+  send(db: Db, ctx: Ctx, input: { month?: string } = {}) {
+    requireAdmin(ctx, 'o envio do relatório mensal');
+    if (!ctx.sendEmails) throw new ApiError(400, 'O envio de emails não está configurado no servidor.');
+    const month = isMonth(input.month) ? input.month : prevMonth(today(ctx).slice(0, 7));
+    const sent = sendReport(db, ctx, month);
+    log(db, ctx, 'automacao', `${ctx.user.name} enviou o relatório de ${monthName(month)} a ${sent} ${sent === 1 ? 'administrador' : 'administradores'}.`);
+    return { sent };
+  },
+  /** Chamado pelo servidor: no dia 1, a partir das 8h, envia o relatório do mês anterior uma só vez. */
+  run(db: Db, ctx: Ctx) {
+    if (!ctx.sendEmails) return { sent: 0 };
+    const st = currentStudio(db, ctx);
+    const month = prevMonth(today(ctx).slice(0, 7));
+    if (!st.monthlyReport || st.lastReportMonth === month || ctx.now.getDate() < REPORT_DAY || (ctx.now.getDate() === REPORT_DAY && ctx.now.getHours() < REPORT_HOUR)) return { sent: 0 };
+    if (!reportRecipients(db, ctx).length) return { sent: 0 };
+    const sent = sendReport(db, ctx, month);
+    log(db, ctx, 'automacao', `Relatório de ${monthName(month)} enviado por email a ${sent} ${sent === 1 ? 'administrador' : 'administradores'}.`);
+    return { sent };
   },
 };
 
@@ -2382,7 +3242,13 @@ export const services = {
   'studio.list': studio.list,
   'studio.create': studio.create,
   'studio.update': studio.update,
+  'studio.setPlan': studio.setPlan,
+  'payments.status': payments.status,
+  'payments.setIfthenpay': payments.setIfthenpay,
+  'payments.stripeDemo': payments.stripeDemo,
+  'payments.stripeDisconnect': payments.stripeDisconnect,
   'dashboard.overview': dashboard.overview,
+  'studios.overview': studios.overview,
   'goals.month': goals.month,
   'goals.set': goals.set,
   'staff.list': staff.list,
@@ -2401,11 +3267,17 @@ export const services = {
   'billing.paymentInfo': billing.paymentInfo,
   'reminders.settings': reminders.settings,
   'reminders.run': reminders.run,
+  'report.preview': report.preview,
+  'report.settings': report.settings,
+  'report.send': report.send,
+  'report.run': report.run,
   'clients.anonymize': clients.anonymize,
   'clients.export': clients.export,
   'teachers.list': teachers.list,
+  'teachers.month': teachers.month,
   'teachers.create': teachers.create,
   'teachers.update': teachers.update,
+  'teachers.calendarLink': teachers.calendarLink,
   'modalities.list': modalities.list,
   'modalities.create': modalities.create,
   'modalities.update': modalities.update,
@@ -2431,6 +3303,8 @@ export const services = {
   'billing.summary': billing.summary,
   'billing.create': billing.create,
   'billing.markPaid': billing.markPaid,
+  'billing.prepareMonth': billing.prepareMonth,
+  'billing.issueMonth': billing.issueMonth,
   'billing.cancel': billing.cancel,
   'billing.receipt': billing.receipt,
   'billing.receipts': billing.receipts,
@@ -2468,14 +3342,26 @@ export type OpOutput<K extends OpName> = ReturnType<Services[K]>;
 /** Operações de leitura (GET); todas as outras são escritas (POST). */
 export const READ_OPS = new Set<OpName>([
   'studio.get', 'studio.list', 'reminders.preview', 'billing.paymentInfo', 'team.list', 'team.me', 'goals.month',
-  'dashboard.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list',
+  'dashboard.overview', 'studios.overview', 'staff.list', 'clients.list', 'clients.get', 'clients.export', 'teachers.list', 'teachers.month',
   'modalities.list', 'agenda.range', 'agenda.series', 'agenda.openings', 'attendance.day', 'attendance.session', 'waitlist.list',
-  'billing.list', 'billing.summary', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
+  'billing.list', 'billing.summary', 'billing.prepareMonth', 'billing.receipt', 'billing.receipts', 'tasks.list', 'chat.channels', 'chat.messages', 'followup.list', 'followup.history', 'expenses.month', 'report.preview', 'payments.status', 'campaigns.list', 'campaigns.audience', 'campaigns.get',
 ]);
+
+/** Recusa (402) uma funcionalidade que o plano do estúdio não inclui. */
+export function requireFeature(db: Db, studioId: string, f: Feature) {
+  const st = db.get('studios', studioId);
+  if (!hasFeature(st?.subscription, f)) throw new ApiError(402, lockedMessage(f));
+}
+/** Se o plano do estúdio inclui a funcionalidade (para os envios automáticos e as rotas públicas). */
+export const studioHas = (db: Db, studioId: string, f: Feature) => hasFeature(db.get('studios', studioId)?.subscription, f);
 
 export function runOp(db: Db, ctx: Ctx, op: string, input: unknown): unknown {
   const fn = (services as Record<string, Fn>)[op];
   if (!fn) throw new ApiError(404, `Operação desconhecida: ${op}`);
+  // O plano do estúdio decide que operações estão disponíveis.
+  const feature = featureOfOp(op);
+  if (feature) requireFeature(db, ctx.studioId, feature);
+  if (CROSS_STUDIO.has(op)) return fn(db, ctx, input ?? {});
   // Cada operação só vê os dados do estúdio ativo, e a pessoa age com o papel que tem nesse estúdio.
   return fn(scopedDb(db, ctx.studioId), { ...ctx, user: asMember(ctx.user, ctx.studioId) }, input ?? {});
 }

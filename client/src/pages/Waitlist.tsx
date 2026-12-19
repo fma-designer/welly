@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ClientLink } from '@/components/ClientLink';
 import { SummaryCards } from '@/components/SummaryCards';
 import { Layers } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -158,7 +159,7 @@ function OpenClassModal({ group, onClose }: { group: Group; onClose: () => void 
                     <input type="checkbox" className="size-4 accent-[rgb(var(--ink))]" checked={on}
                       onChange={() => setPicked((p) => on ? p.filter((x) => x !== e.clientId) : [...p, e.clientId])} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-ink">{e.clientName}</span>
+                      <ClientLink id={e.clientId} name={e.clientName} className="block truncate text-sm text-ink" />
                       <span className="block text-xs text-muted">{e.waitingDays === 0 ? 'Desde hoje' : `À espera há ${plural(e.waitingDays, 'dia', 'dias')}`}{e.note && ` · ${e.note}`}</span>
                     </span>
                   </label>

@@ -1,10 +1,11 @@
 import type { PackBalance } from '@shared/types';
-import { PACK_LOW } from '@shared/services';
+import { packState } from '@shared/services';
+import { todayISO } from '@shared/dates';
 import { dateShort } from '@/lib/format';
 import { Badge, cx } from './ui';
 
-const tone = (p: PackBalance): 'danger' | 'warn' | 'neutral' => (p.left === 0 ? 'danger' : p.left <= PACK_LOW ? 'warn' : 'neutral');
-const short = (p: PackBalance) => (p.left === 0 ? 'Pack gasto' : `Pack: ${p.left === 1 ? 'resta 1' : `restam ${p.left}`}`);
+const tone = (p: PackBalance) => packState(p, todayISO()).tone;
+const short = (p: PackBalance) => packState(p, todayISO()).short;
 
 /** Etiqueta curta com as aulas que restam no pack (na chamada e na lista de clientes). */
 export function PackBadge({ pack, className }: { pack: PackBalance; className?: string }) {
@@ -29,7 +30,7 @@ export function PackMeter({ pack }: { pack: PackBalance }) {
       </div>
       <p className="num mt-3 text-xs text-muted">
         {pack.used > pack.size && <span className="font-medium text-danger">Veio a mais {pack.used - pack.size} {pack.used - pack.size === 1 ? 'aula' : 'aulas'} depois de o pack acabar. </span>}
-        {pack.invoiceNumber} de {dateShort(pack.since)}{pack.paid ? '' : ' · por pagar'}. Contam as presenças e as faltas sem aviso; as justificadas não gastam aulas.
+        {pack.invoiceNumber} de {dateShort(pack.since)}{pack.paid ? '' : ' · por pagar'}{pack.expiresOn ? `, válido até ${dateShort(pack.expiresOn)}` : ''}. Contam as presenças e as faltas sem aviso; as justificadas não gastam aulas.
       </p>
     </div>
   );

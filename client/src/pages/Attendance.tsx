@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ClientLink } from '@/components/ClientLink';
 import { SummaryCards } from '@/components/SummaryCards';
 import { CalendarCheck2, ClipboardList, UserCheck, UserX } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -111,7 +112,7 @@ function Roster({ sessionKey }: { sessionKey: string }) {
               <Avatar name={r.name} size="sm" />
               <div className="min-w-[160px] flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {r.name}
+                  <ClientLink id={r.clientId} name={r.name} />
                   {isAdmin && r.hasHealthNotes && <span title="Tem notas de saúde"><HeartPulse className="size-3.5 text-danger" aria-label="Tem notas de saúde" /></span>}
                 </p>
                 <p className="mt-0.5 flex flex-wrap gap-1.5">
