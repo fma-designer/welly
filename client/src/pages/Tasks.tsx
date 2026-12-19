@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TextWithClients } from '@/components/ClientLink';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AlertTriangle, CheckCircle2, Loader } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -90,7 +91,7 @@ export function Tasks() {
                       <li key={t.id} className="group rounded-xl border border-line/70 bg-surface p-3.5 shadow-soft">
                         <div className="flex items-start gap-2">
                           {t.source !== 'manual' && <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Criada por automação" />}
-                          <p className={cx('flex-1 text-sm font-medium leading-snug', t.status === 'feito' && 'text-muted line-through')}>{t.title}</p>
+                          <p className={cx('flex-1 text-sm font-medium leading-snug', t.status === 'feito' && 'text-muted line-through')}>{t.clientId && t.clientName ? <TextWithClients text={t.title} clients={[{ id: t.clientId, name: t.clientName }]} /> : t.title}</p>
                         </div>
                         {t.description && t.status !== 'feito' && <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted">{t.description}</p>}
                         <div className="mt-3 flex flex-wrap items-center gap-1.5">

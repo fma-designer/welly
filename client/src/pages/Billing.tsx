@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ClientLink } from '@/components/ClientLink';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AlertTriangle, Clock3, Wallet } from 'lucide-react';
 import { Ban, Banknote, CalendarRange, FileText, Plus, Printer, Receipt as ReceiptIcon, Send, Trash2 } from 'lucide-react';
@@ -146,7 +147,7 @@ function MonthInvoicesModal({ onClose }: { onClose: () => void }) {
               <label className={cx('flex items-center gap-3 px-4 py-2.5 text-sm', r.done ? 'text-muted' : 'cursor-pointer hover:bg-raised/60')}>
                 <input type="checkbox" disabled={r.done} checked={!r.done && !off.has(r.clientId)} onChange={() => toggle(r.clientId)} className="size-4 shrink-0 accent-[rgb(var(--accent))]" />
                 <span className="min-w-0 flex-1">
-                  <span className={cx('block truncate font-medium', !r.done && 'text-ink')}>{r.name}</span>
+                  <ClientLink id={r.clientId} name={r.name} className={cx('block truncate font-medium', !r.done && 'text-ink')} />
                   <span className="block truncate text-xs text-muted">{r.plan}{r.special ? ` · preço especial (${r.special})` : r.discount > 0 && ` · desconto de ${eur(r.discount)}`}</span>
                 </span>
                 {r.done ? <Badge>Já faturada</Badge> : <span className="num font-medium text-ink">{eur(r.total)}</span>}
@@ -263,7 +264,7 @@ export function Billing() {
                   {invoices.data.map((i) => (
                     <tr key={i.id} className={i.status === 'anulado' ? 'opacity-60' : ''}>
                       <td className="num whitespace-nowrap px-4 py-3"><p className="font-medium">{i.number}</p><p className="text-xs text-muted">emitida a {dateFull(i.issueDate)}</p></td>
-                      <td className="px-4 py-3"><p>{i.clientName}</p><p className="max-w-[260px] truncate text-xs text-muted">{i.items.map((x) => x.description).join(', ')}</p></td>
+                      <td className="px-4 py-3"><p><ClientLink id={i.clientId} name={i.clientName} /></p><p className="max-w-[260px] truncate text-xs text-muted">{i.items.map((x) => x.description).join(', ')}</p></td>
                       <td className={`num whitespace-nowrap px-4 py-3 ${i.overdue ? 'text-danger' : 'text-muted'}`}>{dateFull(i.dueDate)}</td>
                       <td className="num whitespace-nowrap px-4 py-3 text-right font-medium">{eur(i.total)}{(i.discount ?? 0) > 0 && <span className="block text-xs font-normal text-muted" title={i.discountNote}>com desconto de {eur(i.discount ?? 0)}</span>}</td>
                       <td className="px-4 py-3">{i.status === 'pago' ? <Badge tone="ok">Paga · {i.method}</Badge> : i.status === 'anulado' ? <Badge>Anulada</Badge> : i.overdue ? <Badge tone="danger">Em atraso</Badge> : <Badge tone="warn">Pendente</Badge>}</td>
@@ -296,7 +297,7 @@ export function Billing() {
                 <tbody className="divide-y divide-line/50">
                   {receipts.data.map((r) => (
                     <tr key={r.id}>
-                      <td className="num whitespace-nowrap px-4 py-3 font-medium">{r.number}</td><td className="px-4 py-3">{r.clientName}</td>
+                      <td className="num whitespace-nowrap px-4 py-3 font-medium">{r.number}</td><td className="px-4 py-3"><ClientLink id={r.clientId} name={r.clientName} /></td>
                       <td className="num px-4 py-3 text-muted">{dateFull(r.issuedAt)}</td><td className="px-4 py-3 text-muted">{r.method}</td>
                       <td className="num px-4 py-3 text-right font-medium">{eur(r.amount)}</td>
                       <td className="px-4 py-3 text-right"><Button size="sm" onClick={() => setReceiptId(r.id)}>Ver</Button></td>

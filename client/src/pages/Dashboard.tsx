@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { TextWithClients } from '@/components/ClientLink';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, CircleDollarSign, Hourglass,
@@ -118,6 +119,9 @@ export function Dashboard() {
   const [editing, setEditing] = useState(false);
   const [allAlerts, setAllAlerts] = useState(false);
   const ov = useOp('dashboard.overview');
+  // Para os nomes de clientes na atividade e nas tarefas abrirem a ficha.
+  const clientList = useOp('clients.list', {});
+  const people = (clientList.data ?? []).filter((c) => !c.anonymizedAt).map((c) => ({ id: c.id, name: c.name }));
   const gq = useOp('goals.month', month ? { month } : {});
   const data = ov.data;
   const g = gq.data;
@@ -378,7 +382,7 @@ export function Dashboard() {
                 <li key={t.id} className="flex items-start gap-3 px-5 py-3">
                   {t.source === 'manual' ? <ListTodo className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <Sparkles className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Criada por automação" />}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug text-ink">{t.title}</p>
+                    <p className="text-sm leading-snug text-ink">{t.clientId && t.clientName ? <TextWithClients text={t.title} clients={[{ id: t.clientId, name: t.clientName }]} /> : t.title}</p>
                     {t.dueDate && <p className={cx('num mt-0.5 text-xs', t.dueDate < data.today ? 'text-danger' : 'text-muted')}>Prazo {dateShort(t.dueDate)}</p>}
                   </div>
                   {t.priority === 'alta' && <Badge tone="danger">Alta</Badge>}
@@ -393,7 +397,7 @@ export function Dashboard() {
               <li key={a.id} className="flex items-center gap-3 px-5 py-3">
                 <span className={cx('grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4', CHIP[(ACT[a.kind] ?? ACT.agenda).chip])} aria-hidden>{(ACT[a.kind] ?? ACT.agenda).icon}</span>
                 <div className="min-w-0">
-                  <p className="text-sm leading-snug text-ink">{a.message}</p>
+                  <p className="text-sm leading-snug text-ink"><TextWithClients text={a.message} clients={people} /></p>
                   <p className="mt-0.5 text-xs text-muted">{relative(a.createdAt)}</p>
                 </div>
               </li>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ClientLink } from '@/components/ClientLink';
 import { BellRing, Mail, MessageSquareText } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { useMutation, useOp } from '@/lib/hooks';
@@ -92,7 +93,7 @@ export function RemindersPanel() {
           {data.recent.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2">
               <Badge>{r.kind === 'aula' ? 'Aula' : r.kind === 'pagamento' ? 'Pagamento' : 'Parabéns'}</Badge>
-              <span className="min-w-0 flex-1 truncate">{r.clientName}</span>
+              <span className="min-w-0 flex-1 truncate"><ClientLink id={r.clientId} name={r.clientName} /></span>
               <span className="num text-xs text-muted">{dateShort(r.sentAt.slice(0, 10))} às {time(r.sentAt)}</span>
             </li>
           ))}

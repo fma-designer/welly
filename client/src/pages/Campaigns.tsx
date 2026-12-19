@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ClientLink } from '@/components/ClientLink';
 import { Check, Copy, Info, Lock, Mail, Megaphone, Plus, Send, Trash2, Users } from 'lucide-react';
 import type { Campaign, CampaignKind, ClientStatus } from '@shared/types';
 import { personalize, type OpOutput } from '@shared/services';
@@ -199,7 +200,7 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <p className="label">{plural(data.recipients.length, 'destinatário', 'destinatários')}</p>
             <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-2xl border border-line text-sm">
               {data.recipients.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-2"><span className="truncate text-ink">{r.name}</span><span className="truncate text-xs text-muted">{r.email}</span></li>
+                <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-2"><ClientLink id={r.id} name={r.name} className="truncate text-ink" /><span className="truncate text-xs text-muted">{r.email}</span></li>
               ))}
             </ul>
           </section>
